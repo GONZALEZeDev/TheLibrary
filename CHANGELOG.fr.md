@@ -10,6 +10,10 @@ Ajouts, Modifications, Corrections et Suppressions.
 
 ## [Unreleased]
 
+### Modifications
+
+- La page que le navigateur affiche après la connexion à Steam prend l'apparence de l'app (son fond sombre, son logo, ses polices et ses couleurs), avec le texte centré.
+
 ### Corrections
 
 - À la première ouverture de l'onglet Paige après un lancement, l'onglet indique qu'il charge jusqu'à l'arrivée de ses valeurs du jour, au lieu d'afficher un instant les anciennes.

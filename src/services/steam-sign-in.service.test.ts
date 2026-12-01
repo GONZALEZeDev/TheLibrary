@@ -9,7 +9,7 @@
  *
  * @packageDocumentation
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createFixtureApi,
   FixtureHttpClient,
@@ -25,7 +25,6 @@ import { createSteamCallbackUrl, FIXTURE_STEAM_ID64 } from '../adapters/dev/fixt
 import { MemoryLogger } from '../adapters/dev/memory-logger.adapter';
 import { REQUEST_TIMEOUT_MS, userAgent } from '../core/deadlock-api/endpoints';
 import { AppError, type AppErrorKind } from '../core/errors/app-error';
-import { CALLBACK_PAGE_HTML } from '../core/steam/callback-page';
 import {
   CHECK_AUTHENTICATION_MAX_BYTES,
   NONCE_BYTES,
@@ -35,6 +34,7 @@ import {
   STEAM_OPENID_ENDPOINT,
   type CallbackRefusal,
 } from '../core/steam/steam-openid';
+import { loadCallbackPage } from './steam-callback-page';
 import { SteamSignInService } from './steam-sign-in.service';
 
 const MINUTE = 60_000;
@@ -269,6 +269,12 @@ const PRIVACY_SCENARIOS: readonly PrivacyScenario[] = [
 ];
 
 describe('SteamSignInService', () => {
+  // The page is built once per launch, its fonts imported at the first sign-in: build it before the
+  // tests, whose steps wait for promises, not for the loading of a module.
+  beforeAll(async () => {
+    await loadCallbackPage();
+  });
+
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -298,7 +304,7 @@ describe('SteamSignInService', () => {
 
       await expect(signIn).resolves.toEqual({ kind: 'signed_in', accountId: FIXTURE_ACCOUNT_ID });
       expect(service.isPending()).toBe(false);
-      expect(gateway.lastCallbackPage).toBe(CALLBACK_PAGE_HTML);
+      expect(gateway.lastCallbackPage).toBe(await loadCallbackPage());
       // The listener ends by itself after a callback: it is neither stopped nor left subscribed.
       expect(gateway.cancelledPorts).toEqual([]);
       expect(gateway.unsubscribeCalls).toBe(1);
@@ -532,7 +538,7 @@ describe('SteamSignInService', () => {
 
       const signIn = service.signIn();
       await flush();
-      expect(gateway.lastCallbackPage).toBe(CALLBACK_PAGE_HTML);
+      expect(gateway.lastCallbackPage).toBe(await loadCallbackPage());
       // The sign-in knows no port, so no callback can be this sign-in's: it cannot have come from
       // this listener, which has heard nothing (a listener of an earlier sign-in, still stopping,
       // is the likely sender). The first callback decides all the same.

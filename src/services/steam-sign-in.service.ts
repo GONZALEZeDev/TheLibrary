@@ -23,7 +23,6 @@
 import { REQUEST_TIMEOUT_MS, userAgent } from '../core/deadlock-api/endpoints';
 import type { AccountId } from '../core/domain/account';
 import { toAppError } from '../core/errors/app-error';
-import { CALLBACK_PAGE_HTML } from '../core/steam/callback-page';
 import { steamId64ToAccountId } from '../core/steam/steam-id';
 import {
   buildCheckAuthenticationBody,
@@ -42,6 +41,7 @@ import {
 import type { HttpClient } from '../ports/http-client.port';
 import type { LogContext, Logger, LogLevel } from '../ports/logger.port';
 import type { SignInGateway } from '../ports/sign-in-gateway.port';
+import { loadCallbackPage } from './steam-callback-page';
 
 /** Scope of every log line of this service. */
 const LOG_SCOPE = 'steam';
@@ -250,7 +250,7 @@ export class SteamSignInService {
 
     let port: number;
     try {
-      ({ port } = await this.#gateway.start(CALLBACK_PAGE_HTML));
+      ({ port } = await this.#gateway.start(await loadCallbackPage()));
     } catch (error) {
       this.#failToStart(attempt, 'listener', error);
       return;

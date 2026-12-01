@@ -10,6 +10,10 @@ Fixed and Removed.
 
 ## [Unreleased]
 
+### Changed
+
+- The page the browser shows after the Steam sign-in wears the look of the app (its dark background, its logo, its fonts and colours), with the text centred.
+
 ### Fixed
 
 - At the first opening of the Paige tab after a launch, the tab says it is loading until her values of the day are in, instead of showing the old ones for a moment.

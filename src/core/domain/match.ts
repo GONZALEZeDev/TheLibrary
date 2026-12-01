@@ -53,7 +53,7 @@ export function parseMatchId(value: unknown): MatchId | null {
 export const matchIdSchema = z
   .int()
   .refine((value): value is MatchId => parseMatchId(value) !== null, {
-    message: 'Invalid match id',
+    error: 'Invalid match id',
   });
 
 /** One match of a player's history, as the app stores and shows it. */

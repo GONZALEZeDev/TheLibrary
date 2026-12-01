@@ -60,7 +60,7 @@ describe('describeFirstIssue', () => {
     const secret = 'secret-123';
     const wrongType = failureOf(z.object({ name: z.int() }), { name: secret });
     const refined = failureOf(
-      z.string().refine(() => false, { message: `got ${secret}` }),
+      z.string().refine(() => false, { error: `got ${secret}` }),
       secret,
     );
 

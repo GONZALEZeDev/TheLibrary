@@ -61,7 +61,7 @@ const UPDATE_RANK =
 const accountIdSchema = z
   .int()
   .refine((value): value is AccountId => parseAccountId(value) !== null, {
-    message: 'Invalid account id',
+    error: 'Invalid account id',
   });
 
 /** Schema of the only column `currentAccountId` reads. */
@@ -87,7 +87,7 @@ const rowSchema = z
   .refine((row) => (row.avatar_base64 === null) === (row.avatar_hash === null), {
     // The hash is the one to blame: an avatar cannot be checked or refreshed without it.
     path: ['avatar_hash'],
-    message: 'An avatar and its hash go together',
+    error: 'An avatar and its hash go together',
   });
 
 /**

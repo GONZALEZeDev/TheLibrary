@@ -42,6 +42,17 @@
     {
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions"
+    },
+    {
+      "description": "Tauri's build refuses a Rust crate and its npm package on different minor releases (tauri and @tauri-apps/api, each plugin and its package), and CI never runs that build: only the release workflow does. Their updates go in one pull request, npm and Rust together, never apart. This rule comes after the npm and Rust groups, so that it takes these packages out of them.",
+      "matchPackageNames": [
+        "tauri",
+        "tauri-build",
+        "/^tauri-plugin-/",
+        "/^@tauri-apps\\//",
+        "@fabianlars/tauri-plugin-oauth"
+      ],
+      "groupName": "Tauri"
     }
   ]
 }

@@ -10,6 +10,8 @@ Fixed and Removed.
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-01
+
 ### Changed
 
 - The page the browser shows after the Steam sign-in wears the look of the app (its dark background, its logo, its fonts and colours), with the text centred.

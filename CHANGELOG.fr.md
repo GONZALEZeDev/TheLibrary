@@ -10,6 +10,8 @@ Ajouts, Modifications, Corrections et Suppressions.
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-01
+
 ### Modifications
 
 - La page que le navigateur affiche après la connexion à Steam prend l'apparence de l'app (son fond sombre, son logo, ses polices et ses couleurs), avec le texte centré.

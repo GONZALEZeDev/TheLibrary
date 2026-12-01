@@ -56,48 +56,36 @@ describe('PaigePage', () => {
     }
   });
 
-  it('shows the page kept from an earlier launch at once, then the values of this launch', async () => {
+  it('shows the loading line until the values of this launch are in, never the old ones', async () => {
     const test = createTestServices({ now: () => NOW });
     const { paige } = test.services;
-    const current = (await paige.getPaigePage('en')) ?? expect.unreachable();
-    // The page kept before a game patch: other health values.
-    const kept = {
-      ...current,
-      stats: {
-        ...current.stats,
-        vitality: current.stats.vitality.map((row) =>
-          row.key === 'health' ? { ...row, value: 680, perLevel: 31 } : row,
-        ),
-      },
-    };
-    vi.spyOn(paige, 'getPaigePage').mockResolvedValue(kept);
     // The download of this launch waits for the test.
     let release = (): void => undefined;
     const released = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const refresh = vi.spyOn(paige, 'refreshPaigePage').mockImplementation(async () => {
+    const getPage = paige.getPaigePage.bind(paige);
+    const read = vi.spyOn(paige, 'getPaigePage').mockImplementation(async (language) => {
       await released;
-      return current;
+      return getPage(language);
     });
 
     await renderPaige(test);
 
-    // The kept page shows at once, and the page asks for the one of this launch.
-    const health = (await screen.findByText('Health')).closest('li') as HTMLElement;
-    expect(within(health).getByText('680')).toBeInTheDocument();
-    expect(within(health).getByText('+31')).toBeInTheDocument();
+    // While the page of this launch is on its way: the loading line, and no value at all.
+    expect(await screen.findByText('Loading Paige…')).toBeInTheDocument();
     await waitFor(() => {
-      expect(refresh).toHaveBeenCalledWith('en');
+      expect(read).toHaveBeenCalledWith('en');
     });
+    expect(screen.queryByText('Health')).not.toBeInTheDocument();
 
-    // The new values replace the old ones as soon as they are in, once.
     release();
-    await waitFor(() => {
-      expect(within(health).getByText('625')).toBeInTheDocument();
-    });
+
+    // Then the values of this launch, at once.
+    const health = (await screen.findByText('Health')).closest('li') as HTMLElement;
+    expect(within(health).getByText('625')).toBeInTheDocument();
     expect(within(health).getByText('+33')).toBeInTheDocument();
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Loading Paige…')).not.toBeInTheDocument();
   });
 
   it('shows the deadlock.wiki artwork, and the bust of the API when it fails to load', async () => {

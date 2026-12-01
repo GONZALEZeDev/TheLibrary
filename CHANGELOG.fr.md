@@ -10,6 +10,10 @@ Ajouts, Modifications, Corrections et Suppressions.
 
 ## [Unreleased]
 
+### Corrections
+
+- À la première ouverture de l'onglet Paige après un lancement, l'onglet indique qu'il charge jusqu'à l'arrivée de ses valeurs du jour, au lieu d'afficher un instant les anciennes.
+
 ## [0.1.7] - 2026-11-27
 
 ### Corrections

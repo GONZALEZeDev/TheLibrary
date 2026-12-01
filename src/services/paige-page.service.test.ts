@@ -97,13 +97,12 @@ describe('PaigePageService.getPaigePage', () => {
     expect(page?.abilities[0]?.localised.properties.Damage?.label).toBe('Dégâts');
   });
 
-  it('gives the page kept in the cache at once, however old', async () => {
-    const { paige, relaunch, http, clock } = setUp();
+  it('reads the page kept in the cache for the rest of a launch, however old', async () => {
+    const { paige, http, clock } = setUp();
     await paige.getPaigePage('en');
     clock.now += 30 * DAY;
 
     await paige.getPaigePage('en');
-    await relaunch().getPaigePage('en');
 
     expect(http.requests).toHaveLength(6);
   });
@@ -118,18 +117,34 @@ describe('PaigePageService.getPaigePage', () => {
     await expect(paige.getPaigePage('en')).rejects.toBeInstanceOf(AppError);
   });
 
-  it('keeps the cached page when the download of a launch fails', async () => {
-    const { paige, relaunch, answer, clock, logger } = setUp();
+  it('keeps the cached page when the download of a launch fails, and tries no more in that launch', async () => {
+    const { paige, relaunch, http, answer, clock, logger } = setUp();
     await paige.getPaigePage('en');
     clock.now += DAY;
     answer.handler = () => jsonResponse({ error: 'boom' }, 500);
+    const launch = relaunch();
 
-    const page = await relaunch().refreshPaigePage('en');
+    const page = await launch.getPaigePage('en');
+    await launch.getPaigePage('en');
 
     expect(page?.hero.tags[0]).toBe('Helpful');
     expect(logger.entries.filter((entry) => entry.level === 'warn')).toMatchObject([
       { scope: 'paige', message: 'Could not refresh the Paige page, using the cached one' },
     ]);
+    // The first download, then one failed request for the attempt of this launch, not two.
+    expect(http.requests).toHaveLength(7);
+  });
+
+  it('tries again in the same launch when the attempt failed and nothing is kept', async () => {
+    const { paige, http, answer, fixtures } = setUp();
+    answer.handler = () => jsonResponse({ error: 'boom' }, 500);
+    await expect(paige.getPaigePage('en')).rejects.toBeInstanceOf(AppError);
+    answer.handler = fixtures;
+
+    const page = await paige.getPaigePage('en');
+
+    expect(page?.hero.tags[0]).toBe('Helpful');
+    expect(http.requests).toHaveLength(7);
   });
 
   it('keeps each language apart: French is downloaded even when English is cached', async () => {
@@ -145,12 +160,11 @@ describe('PaigePageService.getPaigePage', () => {
   it('downloads the page again once per launch of the app, not more', async () => {
     const { paige, relaunch, http, clock, answer, fixtures } = setUp();
     await paige.getPaigePage('en');
-    // The page downloaded because none was kept is of this launch already.
-    await paige.refreshPaigePage('en');
+    await paige.getPaigePage('en');
     expect(http.requests).toHaveLength(6);
 
-    // A game patch, then a new launch the next day: the kept page shows first, then the new one is
-    // downloaded once, however often the page asks.
+    // A game patch, then a new launch the next day: the first read downloads the page of this
+    // launch, with the new values, and the reads that follow take it from the cache.
     const patched = structuredClone(FIXTURE_PAIGE_HERO.english) as {
       starting_stats: { max_health: { value: number } };
     };
@@ -159,13 +173,11 @@ describe('PaigePageService.getPaigePage', () => {
       request.url.includes('/v1/assets/heroes/67') ? jsonResponse(patched) : fixtures(request);
     clock.now += DAY;
     const launch = relaunch();
-    const kept = await launch.getPaigePage('en');
-    const fresh = await launch.refreshPaigePage('en');
-    await launch.refreshPaigePage('en');
-    await launch.getPaigePage('en');
+    const fresh = await launch.getPaigePage('en');
+    const again = await launch.getPaigePage('en');
 
-    expect(kept?.stats.vitality[0]).toMatchObject({ key: 'health', value: 625 });
     expect(fresh?.stats.vitality[0]).toMatchObject({ key: 'health', value: 700 });
+    expect(again?.stats.vitality[0]).toMatchObject({ key: 'health', value: 700 });
     expect(http.requests).toHaveLength(12);
   });
 

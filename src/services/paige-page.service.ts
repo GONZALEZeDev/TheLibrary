@@ -8,11 +8,11 @@
  * the tab works before any account is linked), and it is not kept for a week: a game patch changes
  * the values the page shows, and the player must see them without updating the app.
  *
- * So the page is read in two steps, which the tab chains (`usePaigePage`):
- * - {@link PaigePageService.getPaigePage} gives the page kept in the cache at once, however old, so
- *   that the tab never waits for the network; it downloads only when nothing is kept yet;
- * - {@link PaigePageService.refreshPaigePage} downloads it again once per launch of the app: only
- *   when the page kept was downloaded before this launch. The tab then shows the new values.
+ * So the first read of a language in a launch of the app downloads the page again, unless the page
+ * kept was downloaded during this launch already: the tab shows its loading line meanwhile, and the
+ * player never sees the values of before a patch. The reads that follow, in the same launch, take
+ * the page kept, however old: one attempt per launch and language, whether it succeeded or not. A
+ * failed attempt shows the page kept (a warning is logged), and the next launch tries again.
  *
  * That is one download per launch and language at most (six to ten small requests, within the asset
  * budget), and none in a launch where the tab is not opened.
@@ -98,7 +98,7 @@ export interface PaigePageServiceDependencies {
 
 /**
  * How a read of the page treats the page kept in the cache:
- * - `kept`: served whatever its age (the page shows at once);
+ * - `kept`: served whatever its age, downloaded only when nothing is kept;
  * - `launch`: served only when downloaded during this launch of the app, downloaded again otherwise.
  */
 type ReadMode = 'kept' | 'launch';
@@ -116,6 +116,9 @@ export class PaigePageService {
    */
   readonly #readers = new Map<`${Language}:${ReadMode}`, () => Promise<readonly PaigeData[]>>();
 
+  /** The languages whose download of this launch has been tried, whether it succeeded or not. */
+  readonly #triedThisLaunch = new Set<Language>();
+
   /**
    * @param dependencies - See {@link PaigePageServiceDependencies}.
    */
@@ -125,32 +128,28 @@ export class PaigePageService {
   }
 
   /**
-   * The Paige page in a language, as kept in the cache: at once, however old.
+   * The Paige page in a language: the one of this launch of the app at the first read of the
+   * language, the one kept in the cache afterwards.
    *
    * @param language - The UI language.
-   * @returns The page kept in the cache, or the downloaded one when none is kept yet, whether an
-   *   account is linked or not. `null` only if the cache rules ever gave no page without an error,
-   *   which the page treats as a failure.
-   * @throws AppError when no page is kept and none can be downloaded. Concurrent calls in one
-   *   language share one run.
+   * @returns The page, whether an account is linked or not: downloaded at the first read of the
+   *   language in this launch (unless the page kept is of this launch already), or the page kept when
+   *   that download fails or has been tried already; downloaded too whenever nothing is kept. `null`
+   *   only if the cache rules ever gave no page without an error, which the page treats as a failure.
+   * @throws AppError when no page is kept and none can be downloaded (a later call tries again).
+   *   Concurrent calls in one language share one run.
    */
   async getPaigePage(language: Language): Promise<PaigePageView | null> {
-    return viewOf(await this.#readerOf(language, 'kept')());
-  }
-
-  /**
-   * The Paige page in a language, downloaded during this launch of the app: downloaded now when the
-   * page kept in the cache comes from an earlier launch, read from the cache otherwise.
-   *
-   * @param language - The UI language.
-   * @returns The page of this launch, or the page kept in the cache when it cannot be downloaded (a
-   *   warning is logged then, and the next call tries again). `null` as for
-   *   {@link PaigePageService.getPaigePage}.
-   * @throws AppError when no page is kept and none can be downloaded. Concurrent calls in one
-   *   language share one run.
-   */
-  async refreshPaigePage(language: Language): Promise<PaigePageView | null> {
-    return viewOf(await this.#readerOf(language, 'launch')());
+    if (this.#triedThisLaunch.has(language)) {
+      return viewOf(await this.#readerOf(language, 'kept')());
+    }
+    try {
+      return viewOf(await this.#readerOf(language, 'launch')());
+    } finally {
+      // Tried, however it ended: the reads that follow take the page kept, and a failure that kept
+      // nothing is tried again by them, since nothing is kept.
+      this.#triedThisLaunch.add(language);
+    }
   }
 
   /**

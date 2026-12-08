@@ -5142,7 +5142,7 @@ dependencies = [
 
 [[package]]
 name = "the-library"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "log",
  "serde_json",

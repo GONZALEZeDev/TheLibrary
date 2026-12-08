@@ -11,7 +11,7 @@ app; do not edit it by hand.
 - @fabianlars/tauri-plugin-oauth 2.1.0 — MIT OR Apache-2.0 — licence text not shipped by the package
 - @fontsource/alegreya-sans 5.3.0 — OFL-1.1 — [text 2](#text-2)
 - @fontsource/alegreya-sc 5.3.0 — OFL-1.1 — [text 3](#text-3)
-- @hpcc-js/wasm-zstd 1.17.0 — Apache-2.0 — [text 4](#text-4)
+- @hpcc-js/wasm-zstd 1.19.0 — Apache-2.0 — [text 4](#text-4)
 - @tanstack/history 1.162.5 — MIT — [text 5](#text-5)
 - @tanstack/query-core 5.108.4 — MIT — [text 5](#text-5)
 - @tanstack/react-query 5.108.4 — MIT — [text 5](#text-5)
@@ -31,7 +31,7 @@ app; do not edit it by hand.
 - html-parse-stringify 4.0.1 — MIT — [text 10](#text-10)
 - i18next 26.7.2 — MIT — [text 11](#text-11)
 - isbot 5.2.3 — Unlicense — [text 12](#text-12)
-- lucide-react 1.83.0 — ISC — [text 13](#text-13)
+- lucide-react 1.87.0 — ISC — [text 13](#text-13)
 - react 19.3.1 — MIT — [text 14](#text-14)
 - react-dom 19.3.1 — MIT — [text 14](#text-14)
 - react-i18next 17.1.13 — MIT — [text 15](#text-15)
@@ -40,7 +40,7 @@ app; do not edit it by hand.
 - seroval-plugins 1.8.0 — MIT — [text 16](#text-16)
 - use-sync-external-store 1.7.0 — MIT — [text 14](#text-14)
 - zod 4.6.7 — MIT — [text 17](#text-17)
-- zstd (Zstandard, compiled into @hpcc-js/wasm-zstd) in 1.17.0 — BSD-3-Clause — [text 18](#text-18)
+- zstd (Zstandard, compiled into @hpcc-js/wasm-zstd) in 1.19.0 — BSD-3-Clause — [text 18](#text-18)
 
 ## Rust crates
 
@@ -282,7 +282,7 @@ app; do not edit it by hand.
 - serde_core 1.0.229 — MIT OR Apache-2.0 — [text 4](#text-4), [text 20](#text-20)
 - serde_derive 1.0.229 — MIT OR Apache-2.0 — [text 4](#text-4), [text 20](#text-20)
 - serde_derive_internals 0.29.1 — MIT OR Apache-2.0 — [text 4](#text-4), [text 20](#text-20)
-- serde_json 1.0.154 — MIT OR Apache-2.0 — [text 4](#text-4), [text 20](#text-20)
+- serde_json 1.0.157 — MIT OR Apache-2.0 — [text 4](#text-4), [text 20](#text-20)
 - serde_repr 0.1.21 — MIT OR Apache-2.0 — [text 4](#text-4), [text 20](#text-20)
 - serde_spanned 1.1.2 — MIT OR Apache-2.0 — [text 4](#text-4), [text 154](#text-154)
 - serde_urlencoded 0.7.1 — MIT/Apache-2.0 — [text 4](#text-4), [text 155](#text-155)

@@ -10,6 +10,20 @@ Ajouts, Modifications, Corrections et Suppressions.
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-08
+
+### Ajouts
+
+- Un onglet Builds. Il montre les objets les plus achetés sur Paige ces 7 derniers jours, rangés comme la page des objets populaires du jeu, et ses 5 builds les plus joués. Chaque build s'ouvre sur son contenu complet : ses catégories, les optionnelles, la compétence à imprégner et les notes de l'auteur. Chaque objet montre sa fiche complète au survol.
+
+### Modifications
+
+- Les catalogues d'objets sont téléchargés à nouveau dès la sortie d'une nouvelle version du jeu, au lieu d'attendre la fin de leur semaine.
+
+### Corrections
+
+- Les bibliothèques avec lesquelles l'app est construite sont à jour, dont une (`serde_json`) avec un correctif de sécurité.
+
 ## [0.1.8] - 2026-12-01
 
 ### Modifications

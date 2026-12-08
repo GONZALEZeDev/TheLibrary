@@ -10,6 +10,20 @@ Fixed and Removed.
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-08
+
+### Added
+
+- A Builds tab. It shows the items most bought on Paige over the last 7 days, laid out like the game's own popular items page, and her 5 most-played builds. Each build opens on its full content: its categories, the optional ones, the ability to imbue and the author's notes. Every item shows its full card when hovered.
+
+### Changed
+
+- The item catalogues are downloaded again as soon as a new version of the game comes out, instead of waiting for the end of their week.
+
+### Fixed
+
+- The libraries the app is built with are up to date, one of them (`serde_json`) with a security fix.
+
 ## [0.1.8] - 2026-12-01
 
 ### Changed

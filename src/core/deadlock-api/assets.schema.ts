@@ -123,6 +123,15 @@ const itemEntrySchema = z.object({
   image_webp: imageFieldSchema,
   shop_image: imageFieldSchema,
   shop_image_webp: imageFieldSchema,
+  // The soul cost of a shop item: a whole number of souls, or none.
+  cost: z.int().nonnegative().nullable().optional().catch(null),
+  // Whether the item has an active effect the player triggers (the game's ACTIVE tag).
+  is_active_item: z.boolean().optional().catch(false),
+  // What the item imbues, for an item tied to an ability (the game's IMBUE tag); absent otherwise.
+  imbue: z.string().nullable().optional().catch(null),
+  // The class names of the items this one is built from (e.g. Superior Duration from Duration
+  // Extender); absent for an item built from nothing.
+  component_items: z.array(z.string()).nullable().optional().catch(null),
 });
 
 /** One validated entry of the item catalogue. */
@@ -151,6 +160,17 @@ export interface CatalogueItem {
   readonly tier: number | null;
   /** Image link on the asset bucket, or `null` when the entry has none (or none the app may load). */
   readonly imageUrl: string | null;
+  /** Soul cost of a shop item, or `null` for an ability, a weapon or an item without one. */
+  readonly cost: number | null;
+  /** Whether the item has an active effect (the game's ACTIVE tag). */
+  readonly isActive: boolean;
+  /** Whether the item imbues an ability (the game's IMBUE tag). */
+  readonly isImbue: boolean;
+  /**
+   * Class names of the items this one is built from: buying it consumes them. Empty for an item
+   * built from nothing, and for an ability or a weapon.
+   */
+  readonly componentClassNames: readonly string[];
 }
 
 /**
@@ -186,6 +206,11 @@ function toCatalogueItem(entry: ItemEntry): CatalogueItem {
     slot: entry.item_slot_type,
     tier: entry.item_tier,
     imageUrl: itemImageUrl(entry),
+    cost: entry.cost ?? null,
+    isActive: entry.is_active_item === true,
+    // Any non-empty imbue value ties the item to an ability; its content is the game's business.
+    isImbue: entry.imbue !== null && entry.imbue !== undefined && entry.imbue !== '',
+    componentClassNames: entry.component_items ?? [],
   };
 }
 

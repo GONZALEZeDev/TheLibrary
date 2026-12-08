@@ -11,6 +11,7 @@ import {
   type FixtureHandler,
 } from '../adapters/dev/fixture-http-client.adapter';
 import {
+  FIXTURE_BUILD_ONLY_ITEM_IDS,
   FIXTURE_EXPRESS_SHOT_ID,
   FIXTURE_PAIGE_ABILITY_IDS,
   FIXTURE_RESISTANCE_ITEM_IDS,
@@ -28,10 +29,14 @@ import { DEFAULT_PAUSE_MS } from '../core/deadlock-api/api-response';
 import { ASSET_IMAGE_ORIGIN } from '../core/deadlock-api/assets.schema';
 import { ANALYTICS_RATE_LIMIT } from '../core/deadlock-api/budgets';
 import {
+  clientVersionsRequest,
+  heroBuildRequest,
+  heroBuildStatsRequest,
   itemsRequest,
   MAX_RESPONSE_BYTES,
   mapRequest,
   matchMetadataRequest,
+  popularItemsRequest,
   ranksRequest,
   type CohortQuery,
 } from '../core/deadlock-api/endpoints';
@@ -636,9 +641,13 @@ describe('DeadlockApiService asset requests', () => {
     // Every id is unique: `item_id` and `ability_id` of a match name one entry.
     expect(new Set(items.map((item) => item.id)).size).toBe(items.length);
     // The exported shop ids are the shop items of the catalogue, Express Shot among them, over the
-    // three slots and the tiers 1 to 4, each shown by an image of the asset bucket.
+    // three slots and the tiers 1 to 4, each shown by an image of the asset bucket; the items only
+    // the builds use come after them.
     const shopItems = items.filter((item) => item.kind === 'upgrade');
-    expect(shopItems.map((item) => item.id)).toEqual(FIXTURE_SHOP_ITEM_IDS);
+    expect(shopItems.map((item) => item.id)).toEqual([
+      ...FIXTURE_SHOP_ITEM_IDS,
+      ...FIXTURE_BUILD_ONLY_ITEM_IDS,
+    ]);
     expect(FIXTURE_SHOP_ITEM_IDS).toContain(FIXTURE_EXPRESS_SHOT_ID);
     expect(new Set(shopItems.map((item) => item.slot))).toEqual(
       new Set(['weapon', 'vitality', 'spirit']),
@@ -2098,5 +2107,148 @@ describe('DeadlockApiService community requests', () => {
         expect(logger.entries.length).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe('DeadlockApiService builds requests', () => {
+  /** The start of the period of the tests: a UTC midnight, in Unix seconds. */
+  const SINCE = 1796083200;
+
+  /** A build answer with one build of Paige, in the shape of the API. */
+  const BUILD_BODY = [
+    {
+      hero_build: {
+        hero_id: PAIGE_HERO_ID,
+        hero_build_id: 42,
+        name: 'Support',
+        version: 3,
+        details: { mod_categories: [{ name: 'Lane', mods: [{ ability_id: 7 }] }] },
+      },
+    },
+  ];
+
+  /**
+   * Answer the three builds requests of the tests, and nothing else.
+   *
+   * @param request - The request.
+   * @returns The answer.
+   */
+  const handler: FixtureHandler = (request) => {
+    if (request.url === heroBuildStatsRequest(PAIGE_HERO_ID, SINCE).url) {
+      return jsonResponse([{ hero_build_id: 42, matches: 10, wins: 6, losses: 4 }]);
+    }
+    if (request.url === popularItemsRequest(PAIGE_HERO_ID, SINCE).url) {
+      return jsonResponse([{ item_id: 7, matches: 5, wins: 3 }]);
+    }
+    if (request.url === heroBuildRequest(PAIGE_HERO_ID, 42).url) {
+      return jsonResponse(BUILD_BODY);
+    }
+    return jsonResponse([]);
+  };
+
+  it('fetches the build statistics of the hero', async () => {
+    const { api, http } = setUp(handler);
+
+    await expect(api.fetchHeroBuildStats(PAIGE_HERO_ID, SINCE)).resolves.toEqual({
+      kind: 'fetched',
+      value: [{ buildId: 42, matches: 10, wins: 6 }],
+    });
+    expect(http.requests.map((request) => request.url)).toEqual([
+      heroBuildStatsRequest(PAIGE_HERO_ID, SINCE).url,
+    ]);
+  });
+
+  it('fetches the items the players of the hero bought', async () => {
+    const { api } = setUp(handler);
+
+    await expect(api.fetchPopularItems(PAIGE_HERO_ID, SINCE)).resolves.toEqual({
+      kind: 'fetched',
+      value: [{ itemId: 7, matches: 5 }],
+    });
+  });
+
+  it('fetches one build of the hero, or none when the build is gone', async () => {
+    const { api } = setUp(handler);
+
+    await expect(api.fetchHeroBuild(PAIGE_HERO_ID, 42)).resolves.toMatchObject({
+      buildId: 42,
+      name: 'Support',
+      categories: [{ name: 'Lane', mods: [{ itemId: 7 }] }],
+    });
+    await expect(api.fetchHeroBuild(PAIGE_HERO_ID, 43)).resolves.toBeNull();
+  });
+});
+
+describe('DeadlockApiService game versions and item cards', () => {
+  /** An item of the catalogue with a card, in the shape of the API. */
+  const CARD_ENTRY = {
+    id: 7,
+    class_name: 'upgrade_test',
+    name: 'Objet test',
+    type: 'upgrade',
+    tooltip_sections: [
+      {
+        section_type: 'passive',
+        section_attributes: [{ loc_string: 'Un effet.', properties: [] }],
+      },
+    ],
+    properties: {},
+  };
+
+  /**
+   * Answer the requests of the tests: the versions, and the catalogue of any language and version.
+   *
+   * @param request - The request.
+   * @returns The answer.
+   */
+  const handler: FixtureHandler = (request) => {
+    if (request.url === clientVersionsRequest().url) {
+      return jsonResponse([6897, 6899]);
+    }
+    if (request.url.includes('/v1/assets/items?')) {
+      return jsonResponse([CARD_ENTRY]);
+    }
+    return jsonResponse([], 404);
+  };
+
+  it('reads the latest game version', async () => {
+    const { api } = setUp(handler);
+
+    await expect(api.fetchLatestClientVersion()).resolves.toBe(6899);
+  });
+
+  it('asks for the item catalogue of a game version', async () => {
+    const { api, http } = setUp(handler);
+
+    await api.fetchItemCatalogue(6899);
+
+    expect(http.requests.map((request) => request.url)).toEqual([
+      itemsRequest({ clientVersion: 6899 }).url,
+    ]);
+  });
+
+  it('reads the item cards of a language and a game version', async () => {
+    const { api, http } = setUp(handler);
+
+    const cards = await api.fetchItemTooltips('french', 6899);
+
+    expect(cards).toEqual([
+      {
+        itemId: 7,
+        sections: [
+          {
+            kind: 'passive',
+            description: 'Un effet.',
+            cooldown: null,
+            stats: [],
+            highlights: [],
+            statuses: [],
+          },
+        ],
+      },
+    ]);
+    expect(http.requests.map((request) => request.url)).toEqual([
+      itemsRequest({ language: 'french', clientVersion: 6899 }).url,
+    ]);
   });
 });

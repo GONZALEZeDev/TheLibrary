@@ -19,6 +19,8 @@ import {
 import { z } from 'zod';
 import { PAIGE_HERO_ID } from '../../core/domain/hero';
 import { parseMatchId } from '../../core/domain/match';
+import { BuildDetailPage } from '../features/builds/BuildDetailPage';
+import { BuildsPage } from '../features/builds/BuildsPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { MatchDetailPage } from '../features/match-detail/MatchDetailPage';
 import { MatchesPage } from '../features/matches/MatchesPage';
@@ -100,6 +102,31 @@ const paigeRoute = createRoute({
   component: PaigePage,
 });
 
+// Paige's most played builds and her popular items.
+const buildsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/builds',
+  component: BuildsPage,
+});
+
+// The detail of one of those builds, by its id (a build id is unique for Paige).
+const buildDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/builds/$buildId',
+  // The page receives a whole positive number; anything else is not a build.
+  params: {
+    parse: ({ buildId }) => {
+      const parsed = Number(buildId);
+      if (!/^\d+$/.test(buildId) || !Number.isSafeInteger(parsed) || parsed <= 0) {
+        throw notFound();
+      }
+      return { buildId: parsed };
+    },
+    stringify: ({ buildId }) => ({ buildId: String(buildId) }),
+  },
+  component: BuildDetailPage,
+});
+
 const matchesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/matches',
@@ -145,6 +172,8 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   dashboardRoute,
   paigeRoute,
+  buildsRoute,
+  buildDetailRoute,
   matchesRoute,
   matchDetailRoute,
   reviewRoute,

@@ -32,6 +32,7 @@ import { ASSET_IMAGE_ORIGIN } from '../../../core/deadlock-api/assets.schema';
 import { DEADLOCK_API_BASE_URL } from '../../../core/deadlock-api/endpoints';
 import { PAIGE_HERO_ID } from '../../../core/domain/hero';
 import { FIXTURE_PAIGE_ITEMS, fixtureHeroItems } from './heroes.fixture';
+import { itemCard, type FixtureLanguage } from './item-cards.fixture';
 
 /** Folder of the ability and weapon images on the asset bucket. */
 const ABILITY_IMAGES = `${ASSET_IMAGE_ORIGIN}assets-api-res/images/abilities`;
@@ -74,11 +75,21 @@ interface RawShopItem extends RawEntry {
   /** Tier of the item, 1 to 5. */
   readonly item_tier: number;
   readonly cost: number;
+  /** Whether the item has an active effect (the game's ACTIVE tag). */
+  readonly is_active_item: boolean;
+  /** What the item imbues, for an item tied to an ability (the game's IMBUE tag), or `null`. */
+  readonly imbue: string | null;
+  /** The class names of the items this one is built from; absent for an item built from nothing. */
+  readonly component_items?: readonly string[];
   readonly shopable: boolean;
   readonly disabled: boolean;
   /** The picture of the item in the shop. */
   readonly shop_image: string;
   readonly shop_image_webp: string;
+  /** The sections of the card of the item, in the language of the catalogue. */
+  readonly tooltip_sections: readonly unknown[];
+  /** The values the sections of the card name. */
+  readonly properties: Readonly<Record<string, unknown>>;
 }
 
 /** An entry of the item catalogue, in the raw shape of the API (subset of the fields). */
@@ -156,6 +167,12 @@ interface ShopItemSpec {
    * `upgrade_tech_purge`). Left out, the item follows the pattern.
    */
   readonly className?: string;
+  /** Whether the item has an active effect; left out, it has none. */
+  readonly active?: true;
+  /** Whether the item imbues an ability; left out, it does not. */
+  readonly imbue?: true;
+  /** The class names of the items this one is built from; left out, none. */
+  readonly components?: readonly string[];
 }
 
 /**
@@ -167,9 +184,9 @@ interface ShopItemSpec {
 const SHOP_ITEM_SPECS: readonly ShopItemSpec[] = [
   { id: 9_100_001, name: 'Opening Rounds', slot: 'weapon', tier: 2 },
   { id: FIXTURE_EXPRESS_SHOT_ID, name: 'Express Shot', slot: 'weapon', tier: 3 },
-  { id: 9_100_002, name: 'Heroic Aura', slot: 'weapon', tier: 3 },
+  { id: 9_100_002, name: 'Heroic Aura', slot: 'weapon', tier: 3, active: true },
   { id: 9_100_003, name: 'Trophy Collector', slot: 'vitality', tier: 2 },
-  { id: 9_100_004, name: 'Guardian Ward', slot: 'vitality', tier: 2 },
+  { id: 9_100_004, name: 'Guardian Ward', slot: 'vitality', tier: 2, active: true },
   { id: 9_100_005, name: 'Reactive Barrier', slot: 'vitality', tier: 2 },
   {
     id: 112198670,
@@ -178,8 +195,8 @@ const SHOP_ITEM_SPECS: readonly ShopItemSpec[] = [
     tier: 2,
     className: 'upgrade_spirit_bubble',
   },
-  { id: 9_100_007, name: 'Rescue Beam', slot: 'vitality', tier: 3 },
-  { id: 9_100_008, name: 'Divine Barrier', slot: 'vitality', tier: 4 },
+  { id: 9_100_007, name: 'Rescue Beam', slot: 'vitality', tier: 3, active: true },
+  { id: 9_100_008, name: 'Divine Barrier', slot: 'vitality', tier: 4, active: true },
   {
     id: 951866250,
     name: 'Indomitable',
@@ -188,14 +205,26 @@ const SHOP_ITEM_SPECS: readonly ShopItemSpec[] = [
     className: 'upgrade_auto_cleanse',
   },
   { id: 9_100_010, name: 'Extra Charge', slot: 'spirit', tier: 1 },
-  { id: 9_100_011, name: 'Mystic Expansion', slot: 'spirit', tier: 1 },
+  { id: 9_100_011, name: 'Mystic Expansion', slot: 'spirit', tier: 1, imbue: true },
   { id: 9_100_012, name: 'Arcane Surge', slot: 'spirit', tier: 2 },
   { id: 9_100_013, name: 'Improved Spirit', slot: 'spirit', tier: 2 },
-  { id: 9_100_014, name: 'Superior Duration', slot: 'spirit', tier: 3 },
+  {
+    id: 9_100_014,
+    name: 'Superior Duration',
+    slot: 'spirit',
+    tier: 3,
+    components: ['upgrade_duration_extender'],
+  },
   { id: 9_100_015, name: 'Greater Expansion', slot: 'spirit', tier: 3 },
-  { id: 9_100_016, name: 'Knockdown', slot: 'spirit', tier: 3 },
-  { id: 9_100_017, name: 'Vortex Web', slot: 'spirit', tier: 4 },
-  { id: 9_100_018, name: 'Transcendent Cooldown', slot: 'spirit', tier: 4 },
+  { id: 9_100_016, name: 'Knockdown', slot: 'spirit', tier: 3, active: true },
+  { id: 9_100_017, name: 'Vortex Web', slot: 'spirit', tier: 4, active: true },
+  {
+    id: 9_100_018,
+    name: 'Transcendent Cooldown',
+    slot: 'spirit',
+    tier: 4,
+    components: ['upgrade_superior_cooldown'],
+  },
   { id: 9_100_019, name: 'Spirit Burn', slot: 'spirit', tier: 4 },
   // The ten other resistance items of the review, which all sit in the vitality slot.
   {
@@ -270,8 +299,48 @@ const SHOP_ITEM_SPECS: readonly ShopItemSpec[] = [
   },
 ];
 
+/**
+ * Shop items only the builds of the Builds tab use (see `builds.fixture.ts`): they complete the
+ * build of the owner's screenshot and the popular items. They are kept out of
+ * {@link FIXTURE_SHOP_ITEM_IDS}, so that the fixture matches, and every test built on them, buy
+ * exactly what they bought before. Their ids are invented (from 9,100,101).
+ */
+const BUILD_ONLY_ITEM_SPECS: readonly ShopItemSpec[] = [
+  { id: 9_100_101, name: 'Extra Spirit', slot: 'spirit', tier: 1 },
+  { id: 9_100_102, name: 'Extra Stamina', slot: 'vitality', tier: 1 },
+  { id: 9_100_103, name: 'Healing Rite', slot: 'vitality', tier: 1, active: true },
+  { id: 9_100_104, name: 'Sprint Boots', slot: 'vitality', tier: 1 },
+  { id: 9_100_105, name: 'Compress Cooldown', slot: 'spirit', tier: 2, imbue: true },
+  {
+    id: 9_100_106,
+    name: 'Superior Cooldown',
+    slot: 'spirit',
+    tier: 3,
+    components: ['upgrade_compress_cooldown'],
+  },
+  { id: 9_100_107, name: 'Healing Nova', slot: 'vitality', tier: 3, active: true },
+  { id: 9_100_108, name: 'Duration Extender', slot: 'spirit', tier: 2, imbue: true },
+  { id: 9_100_109, name: 'Healing Booster', slot: 'vitality', tier: 2 },
+  { id: 9_100_110, name: 'Healing Tempo', slot: 'vitality', tier: 3 },
+  { id: 9_100_111, name: 'Stamina Mastery', slot: 'vitality', tier: 3 },
+  {
+    id: 9_100_112,
+    name: 'Boundless Spirit',
+    slot: 'spirit',
+    tier: 4,
+    components: ['upgrade_improved_spirit'],
+  },
+  { id: 9_100_113, name: 'Curse', slot: 'spirit', tier: 4, active: true },
+  { id: 9_100_114, name: 'Scourge', slot: 'spirit', tier: 4, active: true },
+  { id: 9_100_115, name: 'Decay', slot: 'spirit', tier: 3, active: true },
+  { id: 9_100_116, name: 'Healbane', slot: 'vitality', tier: 2 },
+  { id: 9_100_117, name: 'High-Velocity Rounds', slot: 'weapon', tier: 1 },
+  { id: 9_100_119, name: 'Grit', slot: 'vitality', tier: 1 },
+  { id: 9_100_120, name: 'Rapid Recharge', slot: 'spirit', tier: 3 },
+];
+
 /** What a shop item of each tier costs, in souls (index 0 is tier 1). */
-const TIER_COSTS: readonly number[] = [500, 1_250, 3_000, 6_400];
+const TIER_COSTS: readonly number[] = [800, 1_600, 3_200, 6_400];
 
 /**
  * Build a shop item of the catalogue.
@@ -282,9 +351,10 @@ const TIER_COSTS: readonly number[] = [500, 1_250, 3_000, 6_400];
  * `className` keeps it instead of the pattern's, and its images still follow its name.
  *
  * @param spec - The item.
+ * @param language - The language of the texts of its card; English by default.
  * @returns The raw entry.
  */
-function shopItem(spec: ShopItemSpec): RawShopItem {
+function shopItem(spec: ShopItemSpec, language: FixtureLanguage = 'english'): RawShopItem {
   const slug = spec.name.toLowerCase().replaceAll(' ', '_').replaceAll("'", '');
   const folder = `${SHOP_IMAGES}/${spec.slot}`;
   return {
@@ -295,6 +365,11 @@ function shopItem(spec: ShopItemSpec): RawShopItem {
     item_slot_type: spec.slot,
     item_tier: spec.tier,
     cost: TIER_COSTS[spec.tier - 1] ?? 0,
+    is_active_item: spec.active === true,
+    // The real catalogue names what an imbue item changes; the app only reads that there is one.
+    imbue: spec.imbue === true ? 'imbue_modifier_value' : null,
+    // Spread only when present, as the real catalogue leaves the field out of a basic item.
+    ...(spec.components === undefined ? {} : { component_items: spec.components }),
     shopable: true,
     disabled: false,
     // A shop item is shown by its shop image: the image of the mod it applies is not needed.
@@ -302,6 +377,7 @@ function shopItem(spec: ShopItemSpec): RawShopItem {
     image_webp: null,
     shop_image: `${folder}/${slug}.png`,
     shop_image_webp: `${folder}/${slug}.webp`,
+    ...itemCard(spec, language),
   };
 }
 
@@ -363,14 +439,54 @@ export const FIXTURE_ITEM_CATALOGUE: readonly RawCatalogueItem[] = [
   // name. As on the real data, its `hero` is 1: the `hero` field cannot tell it from Infernus's own
   // abilities, which is why a hero's loadout is read from the hero catalogue instead.
   ability(9_200_002, 'citadel_ability_sprint', '', 'innate', OTHER_HERO_ID, null),
-  ...SHOP_ITEM_SPECS.map(shopItem),
+  ...SHOP_ITEM_SPECS.map((spec) => shopItem(spec)),
+  ...BUILD_ONLY_ITEM_SPECS.map((spec) => shopItem(spec)),
 ];
+
+/**
+ * The game versions the fixture API holds the game data of, oldest first, as
+ * `GET /v1/assets/client-versions` lists them: the last one is the current patch.
+ */
+export const FIXTURE_CLIENT_VERSIONS: readonly number[] = [6895, 6897, 6899];
+
+/** The latest game version of the fixture API: the last of {@link FIXTURE_CLIENT_VERSIONS}. */
+export const FIXTURE_LATEST_CLIENT_VERSION = 6899;
+
+/**
+ * The item catalogue of the fixtures in a language, as `GET /v1/assets/items?language=…` gives it.
+ * In French, the cards of the shop items are in French; the entries are the same, and the names stay
+ * those of the English catalogue (the app always shows the English names).
+ *
+ * @param language - The language of the texts.
+ * @returns The raw entries.
+ */
+export function createItemCatalogueFixture(language: FixtureLanguage): readonly RawCatalogueItem[] {
+  if (language === 'english') {
+    return FIXTURE_ITEM_CATALOGUE;
+  }
+  // The shop items again, with their cards in the language; the rest as it is.
+  const localised = new Map(
+    [...SHOP_ITEM_SPECS, ...BUILD_ONLY_ITEM_SPECS].map((spec) => [
+      spec.id,
+      shopItem(spec, language),
+    ]),
+  );
+  return FIXTURE_ITEM_CATALOGUE.map((entry) => localised.get(entry.id) ?? entry);
+}
 
 /**
  * The ids of the shop items of the catalogue, Express Shot included
  * ({@link FIXTURE_EXPRESS_SHOT_ID}): what a fixture match may buy.
  */
 export const FIXTURE_SHOP_ITEM_IDS: readonly number[] = SHOP_ITEM_SPECS.map((spec) => spec.id);
+
+/**
+ * The ids of the shop items only the builds of the Builds tab use: the catalogue holds them after
+ * {@link FIXTURE_SHOP_ITEM_IDS}, and no fixture match buys them.
+ */
+export const FIXTURE_BUILD_ONLY_ITEM_IDS: readonly number[] = BUILD_ONLY_ITEM_SPECS.map(
+  (spec) => spec.id,
+);
 
 /**
  * The ids of the twelve resistance items of the review, in the order of `RESISTANCE_ITEMS`: the

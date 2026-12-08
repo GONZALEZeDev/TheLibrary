@@ -1,0 +1,182 @@
+/**
+ * An item of the Builds tab, drawn like the game's own item tiles: tinted by its slot (orange for
+ * weapon, green for vitality, purple for spirit), with its ACTIVE or IMBUE tag.
+ *
+ * It comes in two sizes: a small icon for the summary of a collapsed build, and a tile with the
+ * name for the popular items and the detail of a build. A tile may also carry the share of matches
+ * the item is bought in, and, at its foot in a light green band, the ability its author chose to
+ * imbue. A small green mark tells that the author wrote a note on the item.
+ *
+ * Hovering a tile, or giving it the keyboard focus, opens its card at once (see `ItemHoverCard`):
+ * the effects of the item in the language of the UI, its cost and tier, and the ability to imbue and
+ * the note of the author. Escape closes it until the pointer and the focus have left.
+ *
+ * Item and ability names are always the English ones, whatever the language of the UI.
+ *
+ * @packageDocumentation
+ */
+import { MessageSquareText } from 'lucide-react';
+import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { CatalogueItem, ItemSlot } from '../../../core/deadlock-api/assets.schema';
+import { GamePicture } from '../../components/GamePicture';
+import { useHoverPanel } from '../../components/hover-panel';
+import { useItemData } from './item-data-context';
+import { itemName } from './item-name';
+import { ItemHoverCard } from './ItemHoverCard';
+
+/** The classes that tint a tile by its slot. Each is a complete literal for Tailwind. */
+const SLOT_CLASSES = {
+  weapon: 'border-stat-weapon/50 bg-stat-weapon/15',
+  vitality: 'border-stat-vitality/50 bg-stat-vitality/15',
+  spirit: 'border-stat-spirit/50 bg-stat-spirit/15',
+} as const satisfies Record<ItemSlot, string>;
+
+/** The classes of a tile whose slot is unknown. */
+const NO_SLOT_CLASSES = 'border-border bg-surface-raised';
+
+/** Props of {@link ItemCard}. */
+export interface ItemCardProps {
+  /** The item, from the item catalogue. */
+  readonly item: CatalogueItem;
+  /** `icon`: a small tinted square with the picture; `card`: the picture, the tags and the name. */
+  readonly size: 'icon' | 'card';
+  /** The author's note on the item, if any. */
+  readonly note?: string | null;
+  /** The ability the author chose to imbue with the item, if the catalogue knows it. */
+  readonly imbueTarget?: CatalogueItem | null;
+  /** The share of the matches the item is bought in, from 0 to 1 (a tile only). */
+  readonly pickRate?: number;
+}
+
+/**
+ * The face of a tile: the picture, the tag, the name, the share of matches and the imbue band.
+ *
+ * @param props - The props.
+ * @param props.item - The item.
+ * @param props.note - The author's note, if any: a green mark tells there is one.
+ * @param props.imbueTarget - The ability to imbue, if any.
+ * @param props.pickRate - The share of matches, if any.
+ * @returns The face.
+ */
+function TileFace({
+  item,
+  note,
+  imbueTarget,
+  pickRate,
+}: {
+  readonly item: CatalogueItem;
+  readonly note: string | null;
+  readonly imbueTarget: CatalogueItem | null;
+  readonly pickRate: number | undefined;
+}) {
+  const { t, i18n } = useTranslation();
+  // The tag the game prints under the picture: ACTIVE wins, as an item is rarely both.
+  let tag: string | null = null;
+  if (item.isActive) {
+    tag = t('builds.tag.active');
+  } else if (item.isImbue) {
+    tag = t('builds.tag.imbue');
+  }
+  return (
+    <>
+      {note !== null && (
+        <MessageSquareText
+          aria-hidden="true"
+          className="absolute top-1 left-1 size-3.5 text-accent-bright"
+        />
+      )}
+      <div className="flex flex-col items-center gap-1 px-1 pt-2 pb-1.5">
+        <GamePicture src={item.imageUrl} size="large" fit="contain" fallback="square" />
+        {tag !== null && (
+          <span className="rounded-sm bg-bg/70 px-1 text-[0.625rem] leading-tight font-bold tracking-wide">
+            {tag}
+          </span>
+        )}
+        <span className="text-center text-xs leading-tight font-semibold break-words">
+          {itemName(item)}
+        </span>
+        {pickRate !== undefined && (
+          <span className="text-xs text-fg-muted">
+            {new Intl.NumberFormat(i18n.language, {
+              style: 'percent',
+              maximumFractionDigits: 0,
+            }).format(pickRate)}
+          </span>
+        )}
+      </div>
+      {imbueTarget !== null && (
+        <span className="flex items-center justify-center gap-1 rounded-b border-t border-accent-bright/30 bg-accent-bright/15 px-1 py-0.5 text-center text-[0.6875rem] leading-tight font-semibold text-accent-bright">
+          <GamePicture src={imbueTarget.imageUrl} size="small" fit="contain" fallback="none" />
+          {itemName(imbueTarget)}
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
+ * One item, as an icon or as a tile, with its card on hover and on keyboard focus.
+ *
+ * @returns The tile, named after the item, with its card as its description.
+ */
+export function ItemCard({ item, size, note = null, imbueTarget = null, pickRate }: ItemCardProps) {
+  const panelId = useId();
+  const { tooltipsById, itemsByClassName } = useItemData();
+  const { wrapperRef, panelRef, dismissed, handlers } = useHoverPanel('start', item.id);
+  const tint = item.slot === null ? NO_SLOT_CLASSES : SLOT_CLASSES[item.slot];
+  // The items it is built from, as the catalogue knows them.
+  const components = item.componentClassNames.flatMap((className) => {
+    const component = itemsByClassName.get(className);
+    return component === undefined ? [] : [component];
+  });
+  const name = itemName(item);
+  return (
+    // An item is no control, but the keyboard has to reach it for its card to open without a
+    // pointer, and Escape has to close the card from there. The rule disabled here is for the cases
+    // where focus means "something to press", which this is not.
+    <div
+      ref={wrapperRef}
+      role="group"
+      aria-label={name}
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={0}
+      aria-describedby={panelId}
+      {...handlers}
+      className="group relative rounded focus-visible:outline-2"
+    >
+      {size === 'icon' ? (
+        <span
+          data-item-tile
+          className={`relative flex size-10 items-center justify-center rounded border ${tint}`}
+        >
+          <GamePicture src={item.imageUrl} size="medium" fit="contain" fallback="none" />
+          <span className="sr-only">{name}</span>
+        </span>
+      ) : (
+        <div
+          data-item-tile
+          className={`relative flex w-24 flex-col rounded border transition-colors group-hover:border-fg-muted ${tint}`}
+        >
+          <TileFace item={item} note={note} imbueTarget={imbueTarget} pickRate={pickRate} />
+        </div>
+      )}
+      <div
+        ref={panelRef}
+        id={panelId}
+        role="tooltip"
+        className={`invisible fixed top-0 left-0 z-50 w-80 overflow-hidden rounded-lg border border-border bg-surface-raised shadow-xl data-placed:visible ${
+          dismissed ? 'hidden' : 'hidden group-focus-visible:block group-hover:block'
+        }`}
+      >
+        <ItemHoverCard
+          item={item}
+          tooltip={tooltipsById.get(item.id) ?? null}
+          components={components}
+          imbueTarget={imbueTarget}
+          note={note}
+        />
+      </div>
+    </div>
+  );
+}

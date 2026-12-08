@@ -83,8 +83,13 @@ export interface CatalogueSource<Entry> {
    * rather than half-read.
    */
   readonly schema: z.ZodType<Entry[]>;
-  /** Downloads the catalogue, already validated and reduced to what the cache keeps. */
-  readonly download: () => Promise<Entry[]>;
+  /**
+   * Downloads the catalogue, already validated and reduced to what the cache keeps. A catalogue tied
+   * to the game version (see {@link CatalogueSource.gameVersion}) is given the version to download,
+   * or `null` when none could be read (the latest one is then downloaded); the others are given
+   * `null` and ignore it.
+   */
+  readonly download: (gameVersion: number | null) => Promise<Entry[]>;
   /**
    * Whether the catalogue waits for a linked account before it is downloaded; `true` by default.
    * The catalogues that name what a player's matches show wait for one, like everything the app
@@ -98,12 +103,38 @@ export interface CatalogueSource<Entry> {
    * whatever this says: the system clock moved backwards since.
    */
   readonly isFresh?: (cached: CacheTimes, now: number) => boolean;
+  /**
+   * The shape an older version of the app kept the catalogue in, read into today's entries (the
+   * fields it lacks get their "none" values). A cached entry that only fits this shape is never
+   * served as fresh, so it is downloaded again as soon as it can be; but it is served when the
+   * download fails, so that an update of the app never leaves an offline player without the
+   * catalogue it had. Left out, such an entry reads as absent.
+   */
+  readonly legacySchema?: z.ZodType<Entry[]>;
+  /**
+   * For a catalogue that changes with the game patches: gives the latest game version deadlock-api
+   * knows, or `null` when it cannot be read (offline, say). The catalogue is then kept with the
+   * version it was downloaded for, and is downloaded again as soon as the latest version differs,
+   * whatever its other freshness rule says. When no version can be read, the other rule decides.
+   * It must not throw.
+   */
+  readonly gameVersion?: () => Promise<number | null>;
 }
 
 /** The cached catalogue, with the times of its download and of the end of its freshness. */
 interface CachedEntries<Entry> extends CacheTimes {
   readonly entries: Entry[];
+  /** Whether it was read with the legacy schema: then it is never fresh. */
+  readonly legacy: boolean;
+  /** The game version it was downloaded for, for a catalogue tied to it; `null` when unknown. */
+  readonly gameVersion: number | null;
 }
+
+/** How a catalogue tied to the game version is kept: its entries with the version. */
+const versionedPayloadSchema = z.object({
+  gameVersion: z.int().positive().nullable(),
+  entries: z.unknown(),
+});
 
 /**
  * Make the reader of one catalogue.
@@ -175,12 +206,22 @@ async function readCatalogue<Entry>(
   // A catalogue downloaded after `now` means that the system clock moved backwards since: it would
   // stay fresh until the clock catches up, so it is downloaded again instead.
   const isFresh = source.isFresh ?? freshForAWeek;
-  if (cached !== null && cached.fetchedAt <= now && isFresh(cached, now)) {
+  // The latest game version, for a catalogue tied to it: a catalogue of another version is out of
+  // date, whatever its age. When no version can be read, the age alone decides.
+  const latestVersion = source.gameVersion === undefined ? null : await source.gameVersion();
+  const sameVersion = latestVersion === null || cached?.gameVersion === latestVersion;
+  if (
+    cached !== null &&
+    !cached.legacy &&
+    sameVersion &&
+    cached.fetchedAt <= now &&
+    isFresh(cached, now)
+  ) {
     return cached.entries;
   }
   let entries: Entry[];
   try {
-    entries = await source.download();
+    entries = await source.download(latestVersion);
   } catch (error) {
     // Any failure is a download that did not happen: the offline app, a pause asked by
     // deadlock-api, a spent budget or an unreadable answer all leave the catalogue as it was.
@@ -197,7 +238,10 @@ async function readCatalogue<Entry>(
   }
   try {
     await cache.put(source.cacheKey, {
-      payloadJson: JSON.stringify(entries),
+      // A catalogue tied to the game version is kept with the version it was downloaded for.
+      payloadJson: JSON.stringify(
+        source.gameVersion === undefined ? entries : { gameVersion: latestVersion, entries },
+      ),
       fetchedAt: now,
       expiresAt: now + CACHE_TTL_MS,
     });
@@ -219,9 +263,10 @@ async function readCatalogue<Entry>(
  * @param cache - Where the catalogues are kept.
  * @param source - The catalogue.
  * @returns The entries and the times of their download and of the end of their freshness, or `null`
- *   when nothing valid is cached. An entry that is not JSON, or does not fit the schema (written by
- *   an older version of the app, say), reads as absent, quietly, because it is no fault to report:
- *   the catalogue is downloaded again and replaces it.
+ *   when nothing valid is cached. An entry that is not JSON, or fits neither the schema nor the
+ *   legacy schema, reads as absent, quietly, because it is no fault to report: the catalogue is
+ *   downloaded again and replaces it. An entry that fits only the legacy schema is returned marked
+ *   as such.
  * @throws AppError of kind `storage` when the database fails.
  */
 async function readCache<Entry>(
@@ -238,8 +283,47 @@ async function readCache<Entry>(
   } catch {
     return null;
   }
-  const entries = source.schema.safeParse(payload);
-  return entries.success
-    ? { entries: entries.data, fetchedAt: entry.fetchedAt, expiresAt: entry.expiresAt }
+  const times = { fetchedAt: entry.fetchedAt, expiresAt: entry.expiresAt };
+  // A catalogue tied to the game version is kept with it; a bare list is the legacy shape.
+  const versioned =
+    source.gameVersion === undefined ? null : versionedPayloadSchema.safeParse(payload);
+  const gameVersion = versioned?.success === true ? versioned.data.gameVersion : null;
+  const current = source.schema.safeParse(
+    versioned === null ? payload : versioned.success ? versioned.data.entries : undefined,
+  );
+  if (current.success) {
+    return { entries: current.data, ...times, legacy: false, gameVersion };
+  }
+  const legacyEntries = source.legacySchema?.safeParse(payload);
+  return legacyEntries?.success === true
+    ? { entries: legacyEntries.data, ...times, legacy: true, gameVersion: null }
     : null;
+}
+
+/**
+ * The game version a catalogue tied to it was downloaded for, read from the cache without
+ * downloading anything: what tells whether a game update came out since.
+ *
+ * @param cache - Where the catalogues are kept.
+ * @param cacheKey - The cache key of the catalogue.
+ * @returns The version; `null` when it was downloaded while no version could be read; `undefined`
+ *   when nothing is kept under the key in the shape of a catalogue tied to the version (nothing at
+ *   all, or a catalogue of an earlier version of the app).
+ * @throws AppError of kind `storage` when the database fails.
+ */
+export async function cachedGameVersion(
+  cache: ApiCacheRepository,
+  cacheKey: string,
+): Promise<number | null | undefined> {
+  const entry = await cache.get(cacheKey);
+  if (entry === null) {
+    return undefined;
+  }
+  try {
+    const payload = versionedPayloadSchema.safeParse(JSON.parse(entry.payloadJson));
+    return payload.success ? payload.data.gameVersion : undefined;
+  } catch {
+    // Not JSON: nothing readable is kept.
+    return undefined;
+  }
 }

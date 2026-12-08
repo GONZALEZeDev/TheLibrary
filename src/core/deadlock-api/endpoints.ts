@@ -135,20 +135,52 @@ export function itemDetailRequest(className: string, language: ApiLanguage): Api
   };
 }
 
+/** What {@link itemsRequest} may be asked for. */
+export interface ItemsRequestOptions {
+  /** The language of the texts (names, labels, descriptions); English by default. */
+  readonly language?: ApiLanguage;
+  /**
+   * The game version the catalogue is asked for, as `/v1/assets/client-versions` lists it; the
+   * latest version deadlock-api knows when left out or `null`.
+   */
+  readonly clientVersion?: number | null;
+}
+
 /**
- * The item catalogue, in English: every ability, weapon and shop item of the game, which names and
- * illustrates the damage sources and the final build of a match.
+ * The item catalogue: every ability, weapon and shop item of the game, which names and illustrates
+ * the damage sources and the final build of a match, and gives the cards of the Builds tab.
  *
  * The answer is large (about 6.5 MB, 0.5 MB compressed on the wire) because it carries the full
- * tooltips; `parseItemCatalogue` reduces it to the few fields the app shows (see
- * `assets.schema.ts`). The endpoint has no filter that would shrink it.
+ * tooltips; the parsers reduce it to the few fields the app keeps (see `assets.schema.ts` and
+ * `item-tooltip.schema.ts`). The endpoint has no filter that would shrink it. Asked for a game
+ * version, it gives the items of that patch: the app keeps the version with the catalogue, and
+ * downloads the catalogue again when a new version comes out.
+ *
+ * @param options - The language and the game version; English and the latest version by default.
+ * @returns The request.
+ */
+export function itemsRequest(options: ItemsRequestOptions = {}): ApiRequest {
+  const { language = 'english', clientVersion = null } = options;
+  const version = clientVersion === null ? '' : `&client_version=${String(clientVersion)}`;
+  return {
+    url: `${DEADLOCK_API_BASE_URL}/v1/assets/items?language=${language}${version}`,
+    endpoint: '/v1/assets/items',
+    family: 'assets',
+  };
+}
+
+/**
+ * The game versions deadlock-api holds the game data of, oldest first: the last one is the current
+ * patch. The answer is small (about 4.5 KB) and deadlock-api caches it for an hour; comparing its
+ * last version with the one a catalogue was downloaded for tells whether a game update came out
+ * since.
  *
  * @returns The request.
  */
-export function itemsRequest(): ApiRequest {
+export function clientVersionsRequest(): ApiRequest {
   return {
-    url: `${DEADLOCK_API_BASE_URL}/v1/assets/items?language=english`,
-    endpoint: '/v1/assets/items',
+    url: `${DEADLOCK_API_BASE_URL}/v1/assets/client-versions`,
+    endpoint: '/v1/assets/client-versions',
     family: 'assets',
   };
 }
@@ -354,6 +386,69 @@ export function heroSampleRequest(query: CohortQuery): ApiRequest {
 export function itemStatsRequest(query: CohortQuery): ApiRequest {
   return {
     url: `${DEADLOCK_API_BASE_URL}/v1/analytics/item-stats?hero_ids=${String(query.heroId)}&game_mode=normal&bucket=game_time_min&min_matches=1&${cohortFilters(query)}`,
+    endpoint: '/v1/analytics/item-stats',
+    family: 'analytics',
+  };
+}
+
+/**
+ * The statistics of the builds of a hero since a moment: for each build, how many matches it was
+ * played in and how many it won. This is how the Builds tab knows which builds are the most played.
+ *
+ * The build of a match is the one the player had selected when the match started, and deadlock-api
+ * only knows it for the matches whose replay it analysed: a build is counted as chosen, whether the
+ * player followed it or not. The endpoint has no game mode parameter (its default is ranked and
+ * unranked matches).
+ *
+ * @param heroId - The hero.
+ * @param sinceUnixS - Start of the period, in Unix seconds. The caller passes a UTC midnight, so
+ *   that the URL stays the same all day and deadlock-api can answer from its cache.
+ * @returns The request.
+ */
+export function heroBuildStatsRequest(heroId: HeroId, sinceUnixS: number): ApiRequest {
+  return {
+    url: `${DEADLOCK_API_BASE_URL}/v1/analytics/hero-build-stats?hero_ids=${String(heroId)}&min_unix_timestamp=${String(sinceUnixS)}`,
+    endpoint: '/v1/analytics/hero-build-stats',
+    family: 'analytics',
+  };
+}
+
+/**
+ * The latest version of one build of a hero: its name, description and item categories.
+ *
+ * The hero is mandatory: build ids are only unique for a hero, and the same id asked without it can
+ * answer the build of another hero. The answer is a list, empty when the build was deleted or
+ * hidden. deadlock-api serves it from its own database, so the request counts against the asset
+ * budget like the other plain reads of game data.
+ *
+ * @param heroId - The hero the build is for.
+ * @param buildId - The build.
+ * @returns The request.
+ */
+export function heroBuildRequest(heroId: HeroId, buildId: number): ApiRequest {
+  return {
+    url: `${DEADLOCK_API_BASE_URL}/v1/builds?hero_id=${String(heroId)}&build_id=${String(buildId)}&only_latest=true`,
+    endpoint: '/v1/builds',
+    family: 'assets',
+  };
+}
+
+/**
+ * The purchases of every shop item by the players of a hero since a moment, all minutes of the match
+ * together: for each item, the number of matches it was bought in. Divided by the matches of the
+ * hero, it gives how popular the item is.
+ *
+ * Unlike {@link itemStatsRequest}, no bucket is sent: one row per item. `game_mode=normal` keeps the
+ * normal mode only, like every other community request of the app.
+ *
+ * @param heroId - The hero.
+ * @param sinceUnixS - Start of the period, in Unix seconds (a UTC midnight, see
+ *   {@link heroBuildStatsRequest}).
+ * @returns The request.
+ */
+export function popularItemsRequest(heroId: HeroId, sinceUnixS: number): ApiRequest {
+  return {
+    url: `${DEADLOCK_API_BASE_URL}/v1/analytics/item-stats?hero_ids=${String(heroId)}&game_mode=normal&min_unix_timestamp=${String(sinceUnixS)}`,
     endpoint: '/v1/analytics/item-stats',
     family: 'analytics',
   };

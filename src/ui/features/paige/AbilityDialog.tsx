@@ -32,7 +32,7 @@ import type { AbilityPair } from '../../../services/paige-page.service';
 import { BUTTON_CLASSES } from '../../components/button-styles';
 import { Dialog } from '../../components/Dialog';
 import { SPHERE_STYLE } from './AbilityOrbs';
-import { DescriptionText } from './DescriptionText';
+import { DescriptionText } from '../../components/DescriptionText';
 import { formatAmountWithUnit, formatStatNumber } from './stat-format';
 import { MaskedIcon, PROPERTY_ICONS, SpiritScaling } from './StatPanels';
 

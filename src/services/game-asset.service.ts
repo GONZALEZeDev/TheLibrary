@@ -1,12 +1,12 @@
 /**
- * The game assets: the item catalogue (names, kinds, slots, tiers and images of every ability,
- * weapon and shop item) and the rank catalogue (names and badges of the tiers), with which the match
- * page names and shows damage sources, builds and ranks.
+ * The game assets: the item catalogue (names, kinds, slots, tiers, images, costs and tags of every
+ * ability, weapon and shop item) and the rank catalogue (names and badges of the tiers), with which
+ * the match page names and shows damage sources, builds and ranks, and the Builds tab its items.
  *
  * Each catalogue is kept by the rules of `cached-catalogue.ts`, like the hero catalogue:
  * downloaded at most once a week, reduced to the few fields the app shows, the last one downloaded
- * used when it cannot be refreshed, nothing downloaded until an account is linked, and one run
- * shared by the callers that overlap. This module says what is kept of each catalogue and how the
+ * used when it cannot be refreshed, nothing downloaded until an account is linked (except the item
+ * catalogue, which the Builds tab needs before), and one run shared by the callers that overlap. This module says what is kept of each catalogue and how the
  * app looks into it.
  *
  * @packageDocumentation
@@ -21,12 +21,20 @@ import {
   type CatalogueItem,
   type CatalogueRank,
 } from '../core/deadlock-api/assets.schema';
+import { apiLanguage } from '../core/deadlock-api/endpoints';
+import { itemTooltipSchema, type ItemTooltip } from '../core/deadlock-api/item-tooltip.schema';
 import type { MapLayout } from '../core/deadlock-api/map.schema';
 import { AppError } from '../core/errors/app-error';
+import type { Language } from '../core/settings/language';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
 import type { ApiCacheRepository } from './api-cache.repository';
-import { cachedCatalogue, cachedImageUrlSchema } from './cached-catalogue';
+import {
+  cachedCatalogue,
+  cachedGameVersion,
+  cachedImageUrlSchema,
+  type CachedCatalogueDependencies,
+} from './cached-catalogue';
 import type { DeadlockApiService } from './deadlock-api.service';
 
 /** Scope of the log lines of this service. */
@@ -55,9 +63,88 @@ const cachedItemsSchema: z.ZodType<CatalogueItem[]> = z
       slot: z.enum(ITEM_SLOTS).nullable(),
       tier: z.int().min(MIN_ITEM_TIER).max(MAX_ITEM_TIER).nullable(),
       imageUrl: cachedImageUrlSchema,
+      // Required like the rest: a catalogue kept by an older version of the app, without them, counts
+      // as nothing cached and is downloaded again once.
+      cost: z.int().nonnegative().nullable(),
+      isActive: z.boolean(),
+      isImbue: z.boolean(),
+      componentClassNames: z.array(z.string()),
     }),
   )
   .min(1);
+
+/**
+ * Schema of the item catalogue earlier versions of the app kept, before it was tied to the game
+ * version: a bare list, of today's entries or of the older ones without the cost, the ACTIVE and
+ * IMBUE tags and the components (which then read as none). The catalogue it gives is never fresh: it
+ * is downloaded again as soon as possible, and only served meanwhile when the download fails (an
+ * offline first launch after the update), so that the match pages keep their item names and
+ * pictures.
+ */
+const olderCachedItemsSchema: z.ZodType<CatalogueItem[]> = z
+  .array(
+    z
+      .object({
+        id: z.int().positive(),
+        className: z.string().min(1),
+        name: z.string().min(1).nullable(),
+        kind: z.enum(ITEM_KINDS),
+        slot: z.enum(ITEM_SLOTS).nullable(),
+        tier: z.int().min(MIN_ITEM_TIER).max(MAX_ITEM_TIER).nullable(),
+        imageUrl: cachedImageUrlSchema,
+      })
+      .transform((item) => ({
+        ...item,
+        cost: null,
+        isActive: false,
+        isImbue: false,
+        componentClassNames: [],
+      })),
+  )
+  .min(1);
+
+/** Schema of the item catalogue kept before it was tied to the game version (see above). */
+const legacyCachedItemsSchema: z.ZodType<CatalogueItem[]> = z.union([
+  cachedItemsSchema,
+  olderCachedItemsSchema,
+]);
+
+/** Schema of the cached item cards: never empty, as a catalogue always has shop items. */
+const cachedItemTooltipsSchema: z.ZodType<ItemTooltip[]> = z.array(itemTooltipSchema).min(1);
+
+/** Schema of the cached latest game version: exactly one, the version itself. */
+const cachedGameVersionSchema = z.array(z.int().positive()).length(1);
+
+/**
+ * How long the latest game version read from deadlock-api is trusted: an hour, as long as
+ * deadlock-api caches it itself. Reading it costs one small request (about 4.5 KB), made only when a
+ * catalogue tied to the game version is read.
+ */
+const GAME_VERSION_TTL_MS = 60 * 60_000;
+
+/** The cache key of the English item catalogue. */
+const ITEMS_CACHE_KEY = 'items.english';
+
+/**
+ * The cache key of the item cards of a language.
+ *
+ * @param language - The UI language.
+ * @returns The key.
+ */
+function itemTooltipsCacheKey(language: Language): string {
+  return `item-tooltips.${apiLanguage(language)}`;
+}
+
+/** Whether the item data the app keeps matches the latest game version. */
+export interface ItemDataStatus {
+  /** The latest game version deadlock-api knows, or `null` when it cannot be read. */
+  readonly latestVersion: number | null;
+  /**
+   * Whether item data kept for an earlier game version will be downloaded again: a game update
+   * came out since. `false` on a first download, or when the latest version cannot be read.
+   */
+  readonly outdated: boolean;
+}
 
 /** Schema of the cached rank catalogue: never empty either (see {@link cachedItemsSchema}). */
 const cachedRanksSchema: z.ZodType<CatalogueRank[]> = z
@@ -133,6 +220,14 @@ export class GameAssetService {
   readonly #readRanks: () => Promise<readonly CatalogueRank[]>;
   /** Reads the map layout (a list of exactly one), sharing the run among the calls that overlap. */
   readonly #readMap: () => Promise<readonly MapLayout[]>;
+  /** Reads the latest game version (a list of exactly one), kept for an hour. */
+  readonly #readGameVersion: () => Promise<readonly number[]>;
+  /** The reader of the item cards of each language, made at its first use. */
+  readonly #tooltipReaders = new Map<Language, () => Promise<readonly ItemTooltip[]>>();
+  /** What every reader shares: the account, the cache, the logger and the clock. */
+  readonly #shared: CachedCatalogueDependencies;
+  /** Downloads the catalogues. */
+  readonly #api: DeadlockApiService;
 
   /**
    * @param dependencies - See {@link GameAssetServiceDependencies}.
@@ -140,14 +235,33 @@ export class GameAssetService {
   constructor(dependencies: GameAssetServiceDependencies) {
     const { accountSource, api, cache, logger, now = Date.now } = dependencies;
     const shared = { accountSource, cache, logger, now };
+    this.#shared = shared;
+    this.#api = api;
     // One reader per catalogue, each with its own pending run: a run is typed by the entries of its
     // catalogue, which a single map of pending runs could not say.
+    this.#readGameVersion = cachedCatalogue(shared, {
+      cacheKey: 'game-version',
+      label: 'game version',
+      logScope: LOG_SCOPE,
+      schema: cachedGameVersionSchema,
+      download: async () => [await api.fetchLatestClientVersion()],
+      // It is read for the item catalogue, which does not wait for an account either.
+      requiresAccount: false,
+      isFresh: (cached, current) => current - cached.fetchedAt < GAME_VERSION_TTL_MS,
+    });
     this.#readItems = cachedCatalogue(shared, {
-      cacheKey: 'items.english',
+      cacheKey: ITEMS_CACHE_KEY,
       label: 'item catalogue',
       logScope: LOG_SCOPE,
       schema: cachedItemsSchema,
-      download: () => api.fetchItemCatalogue(),
+      legacySchema: legacyCachedItemsSchema,
+      // The items change with the game patches: a new version makes the catalogue out of date.
+      gameVersion: () => this.latestGameVersion(),
+      download: (version) => api.fetchItemCatalogue(version),
+      // The Builds tab shows the game, not a player, and names its items before any account is
+      // linked. No other page asks for items without an account (there are no matches to show
+      // without one), so this changes nothing elsewhere.
+      requiresAccount: false,
     });
     this.#readRanks = cachedCatalogue(shared, {
       cacheKey: 'ranks.english',
@@ -167,18 +281,15 @@ export class GameAssetService {
   }
 
   /**
-   * The abilities, weapons and shop items of the game, with their English names, slots, tiers and
-   * images.
+   * The abilities, weapons and shop items of the game, with their English names, slots, tiers,
+   * images, soul costs, ACTIVE and IMBUE flags and components.
    *
    * @returns The catalogue, indexed by id and by class name: cached when fresh, downloaded
-   *   otherwise, or the stale cached one when it cannot be downloaded. Without a linked account,
-   *   nothing is downloaded: the cached catalogue whatever its age, or an empty one when nothing
-   *   is cached.
+   *   otherwise, or the stale cached one when it cannot be downloaded. Unlike the other
+   *   catalogues, it does not wait for a linked account: the Builds tab needs it before one is.
    * @throws AppError when the catalogue can be neither read from the cache nor downloaded (any
-   *   failure of the download, a pause or a spent budget included), or when the linked account
-   *   cannot be read: an unreadable link is not "no account", and the caller handles it like any
-   *   other failure of the catalogue. Concurrent calls share one run, so they all get the same
-   *   answer or fail with the same error.
+   *   failure of the download, a pause or a spent budget included). Concurrent calls share one
+   *   run, so they all get the same answer or fail with the same error.
    */
   async getItemCatalogue(): Promise<ItemCatalogue> {
     const items = await this.#readItems();
@@ -189,12 +300,102 @@ export class GameAssetService {
   }
 
   /**
+   * The latest game version deadlock-api knows: what tells the catalogues tied to it that a game
+   * update came out. It is read at most once an hour.
+   *
+   * @returns The version, or `null` when it can be neither read from the cache nor downloaded
+   *   (offline on a first launch, say): the catalogues then keep their own freshness rule.
+   */
+  async latestGameVersion(): Promise<number | null> {
+    try {
+      const [version] = await this.#readGameVersion();
+      return version ?? null;
+    } catch {
+      // No version is not an error for the catalogues: they fall back on their age.
+      return null;
+    }
+  }
+
+  /**
+   * The cards of the shop items (their sections, descriptions and values) in a language: what the
+   * Builds tab shows on hover of an item. The names of the items are not in them: the app shows the
+   * English ones, from the item catalogue.
+   *
+   * Like the item catalogue, they are kept for the game version they were downloaded for, and
+   * downloaded again after a game update (or after a week); they do not wait for a linked account.
+   *
+   * @param language - The UI language.
+   * @returns The cards, by item id.
+   * @throws AppError when the cards can be neither read from the cache nor downloaded.
+   */
+  async getItemTooltips(language: Language): Promise<ReadonlyMap<number, ItemTooltip>> {
+    const cards = await this.#tooltipReaderOf(language)();
+    return new Map(cards.map((card) => [card.itemId, card]));
+  }
+
+  /**
+   * Whether a game update came out since the item data of a language was kept, read without
+   * downloading anything but the latest game version: the Builds tab tells the player that it
+   * fetches the data of the new version.
+   *
+   * @param language - The UI language.
+   * @returns The latest version, and whether the item catalogue or the cards of the language kept
+   *   are of an earlier one. Data never kept, or kept before it was tied to the game version, is not
+   *   counted as outdated.
+   * @throws AppError of kind `storage` when the database fails.
+   */
+  async itemDataStatus(language: Language): Promise<ItemDataStatus> {
+    const latestVersion = await this.latestGameVersion();
+    if (latestVersion === null) {
+      return { latestVersion, outdated: false };
+    }
+    const { cache } = this.#shared;
+    const kept = await Promise.all([
+      cachedGameVersion(cache, ITEMS_CACHE_KEY),
+      cachedGameVersion(cache, itemTooltipsCacheKey(language)),
+    ]);
+    return {
+      latestVersion,
+      outdated: kept.some((version) => version !== undefined && version !== latestVersion),
+    };
+  }
+
+  /**
+   * The reader of the item cards of a language, made at its first use.
+   *
+   * @param language - The UI language.
+   * @returns The function that reads the cards, sharing its run among the calls that overlap.
+   */
+  #tooltipReaderOf(language: Language): () => Promise<readonly ItemTooltip[]> {
+    const known = this.#tooltipReaders.get(language);
+    if (known !== undefined) {
+      return known;
+    }
+    const api = this.#api;
+    const reader = cachedCatalogue(this.#shared, {
+      cacheKey: itemTooltipsCacheKey(language),
+      label: 'item cards',
+      logScope: LOG_SCOPE,
+      schema: cachedItemTooltipsSchema,
+      requiresAccount: false,
+      gameVersion: () => this.latestGameVersion(),
+      download: (version) => api.fetchItemTooltips(apiLanguage(language), version),
+    });
+    this.#tooltipReaders.set(language, reader);
+    return reader;
+  }
+
+  /**
    * The tiers of the ranking, with their English names and badge images.
    *
-   * @returns The catalogue by tier (0, Obscurus, to 11, Eternus), under the same rules as
-   *   {@link GameAssetService.getItemCatalogue}: an empty one without a linked account and without
-   *   a cached catalogue. Should two entries repeat a tier, the later one wins.
-   * @throws AppError under the same conditions as {@link GameAssetService.getItemCatalogue}.
+   * @returns The catalogue by tier (0, Obscurus, to 11, Eternus): cached when fresh, downloaded
+   *   otherwise, or the stale cached one when it cannot be downloaded. Unlike the item catalogue, it
+   *   waits for a linked account: without one, nothing is downloaded, and it is the cached
+   *   catalogue whatever its age, or an empty one when nothing is cached. Should two entries repeat
+   *   a tier, the later one wins.
+   * @throws AppError when the catalogue can be neither read from the cache nor downloaded, or when
+   *   the linked account cannot be read: an unreadable link is not "no account", and the caller
+   *   handles it like any other failure of the catalogue.
    */
   async getRankCatalogue(): Promise<ReadonlyMap<number, CatalogueRank>> {
     const ranks = await this.#readRanks();

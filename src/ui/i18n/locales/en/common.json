@@ -9,7 +9,8 @@
     "review": "Review",
     "settings": "Settings",
     "account": "Steam account: {{name}}",
-    "paige": "Paige"
+    "paige": "Paige",
+    "builds": "Builds"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -95,6 +96,60 @@
       "AbilityCastDelay": "Cast delay",
       "DetonationDelay": "Detonation delay"
     }
+  },
+  "builds": {
+    "title": "Builds",
+    "loading": "Loading the builds…",
+    "error": "Could not load the builds.",
+    "retry": "Retry",
+    "notice": "The builds below are the ones Paige players played most over the last {{days}} days, according to the matches deadlock-api analysed. They are not authoritative: use them to steer your build mid-match toward an effective set that fits the situation. \"Popular items\" stands apart: a reminder of the items most bought right now, sorted by soul cost.",
+    "popular": {
+      "title": "Popular items",
+      "caption": "Bought in at least {{percent}} of Paige matches over the last {{days}} days",
+      "empty": "No item reaches that share of Paige matches right now.",
+      "pickRate": "Bought in {{percent}} of matches"
+    },
+    "columns": {
+      "weapon": "Weapon",
+      "spirit": "Spirit",
+      "vitality": "Vitality"
+    },
+    "list": {
+      "title": "Most played builds",
+      "stats": "{{matches}} matches · {{winRate}} won",
+      "empty": "deadlock-api reports no Paige build for this period.",
+      "open": "Open the build {{name}}",
+      "rank": "#{{rank}}"
+    },
+    "reminder": "Deadlock is a MOBA: adapt to every match. Some popular builds give a strict purchase order with no alternatives; stay alert to that and buy what the match calls for.",
+    "detail": {
+      "back": "Back to the builds",
+      "updated": "Updated on {{date}}",
+      "notFound": "This build is no longer among the most played builds.",
+      "notFoundHint": "The list is refreshed every day with the builds played most."
+    },
+    "optional": "Optional",
+    "tag": {
+      "active": "ACTIVE",
+      "imbue": "IMBUE"
+    },
+    "phase": {
+      "early": "Early Game",
+      "mid": "Mid Game",
+      "late": "Late Game"
+    },
+    "versionUpdate": "New game version detected ({{version}}): TheLibrary is fetching the latest data…",
+    "card": {
+      "passive": "Passive",
+      "active": "Active",
+      "conditional": "Conditional",
+      "tier": "Tier {{tier}}",
+      "upgradesFrom": "Upgrades from",
+      "imbue": "Ability to imbue",
+      "note": "Author's note",
+      "noDetails": "No details for this item yet."
+    },
+    "endgame": "End-game items"
   },
   "result": {
     "winShort": "W",

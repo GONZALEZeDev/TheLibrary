@@ -15,7 +15,7 @@ import {
   heroDetailRequest,
   heroesRequest,
   itemDetailRequest,
-  itemsRequest,
+  clientVersionsRequest,
   matchHistoryRequest,
   mapRequest,
   ranksRequest,
@@ -42,10 +42,16 @@ import {
   createUnrankedPlayerRankFixture,
 } from './fixtures/analytics.fixture';
 import {
-  FIXTURE_ITEM_CATALOGUE,
+  createItemCatalogueFixture,
+  FIXTURE_CLIENT_VERSIONS,
   FIXTURE_MAP_LAYOUT,
   FIXTURE_RANK_CATALOGUE,
 } from './fixtures/assets.fixture';
+import {
+  createHeroBuildFixture,
+  createHeroBuildStatsFixture,
+  createPopularItemsFixture,
+} from './fixtures/builds.fixture';
 import { FIXTURE_HERO_CATALOGUE } from './fixtures/heroes.fixture';
 import {
   FIXTURE_PAIGE_ABILITIES,
@@ -296,6 +302,12 @@ function answerMatchMetadata(
 const STEAM_PROFILE_PATH = /^\/v1\/players\/steam\?account_ids=(\d+)(?:&refresh=true)?$/;
 
 /**
+ * The start of the URL of the item catalogue (`itemsRequest`), in any language and for any game
+ * version: the language is read from its query.
+ */
+const ITEMS_URL_PREFIX = `${DEADLOCK_API_BASE_URL}/v1/assets/items?`;
+
+/**
  * The path of the community benchmark endpoint, once the base URL is cut off, then its query when
  * there is one (`metricBenchmarkRequest`). The query is ignored: the answer is always the same.
  */
@@ -315,16 +327,29 @@ const HERO_SAMPLE_PATH = /^\/v1\/analytics\/hero-stats(?:\?.*)?$/;
 
 /**
  * The path of the item statistics endpoint, once the base URL is cut off, then its query when there
- * is one (`itemStatsRequest`). The query is ignored: the answer is always the same.
+ * is one. Only the presence of a `bucket` is read: with one (`itemStatsRequest`), the purchases by
+ * minute; without (`popularItemsRequest`), one row per item.
  */
-const ITEM_STATS_PATH = /^\/v1\/analytics\/item-stats(?:\?.*)?$/;
+const ITEM_STATS_PATH = /^\/v1\/analytics\/item-stats(?:\?(.*))?$/;
+
+/**
+ * The path of the build statistics endpoint, once the base URL is cut off, then its query when
+ * there is one (`heroBuildStatsRequest`). The query is ignored: the answer is always the same.
+ */
+const HERO_BUILD_STATS_PATH = /^\/v1\/analytics\/hero-build-stats(?:\?.*)?$/;
+
+/**
+ * The path of the build search endpoint, once the base URL is cut off, then its query
+ * (`heroBuildRequest`). Only its `hero_id` and `build_id` are read.
+ */
+const HERO_BUILD_PATH = /^\/v1\/builds\?(.*)$/;
 
 /** The path of the player rank endpoint, once the base URL is cut off: the account id is in it. */
 const PLAYER_RANK_PATH = /^\/v1\/players\/(\d+)\/rank$/;
 
 /**
  * Answer a request for community data (the benchmark, the curve, the hero statistics, the item
- * statistics or a rank).
+ * statistics, the build statistics, a build or a rank).
  *
  * The answers do not depend on the community asked for (the hero, the period, the badge range),
  * except for the length of the curve, which follows `max_duration_s` as the real API's does, and
@@ -350,8 +375,28 @@ function answerCommunityRequest(path: string, trackedAccountId: AccountId): Http
   if (HERO_SAMPLE_PATH.test(path)) {
     return jsonResponse(createHeroSamplesFixture());
   }
-  if (ITEM_STATS_PATH.test(path)) {
-    return jsonResponse(createItemStatsFixture());
+  const itemStatsRoute = ITEM_STATS_PATH.exec(path);
+  if (itemStatsRoute !== null) {
+    const [, query = ''] = itemStatsRoute;
+    return jsonResponse(
+      new URLSearchParams(query).has('bucket')
+        ? createItemStatsFixture()
+        : createPopularItemsFixture(),
+    );
+  }
+  if (HERO_BUILD_STATS_PATH.test(path)) {
+    return jsonResponse(createHeroBuildStatsFixture());
+  }
+  const buildRoute = HERO_BUILD_PATH.exec(path);
+  if (buildRoute !== null) {
+    const [, query = ''] = buildRoute;
+    const parameters = new URLSearchParams(query);
+    // Only Paige has builds in the fixtures; any other hero has none, as an unknown id.
+    return jsonResponse(
+      parameters.get('hero_id') === String(PAIGE_HERO_ID)
+        ? createHeroBuildFixture(Number(parameters.get('build_id')))
+        : [],
+    );
   }
   const rankRoute = PLAYER_RANK_PATH.exec(path);
   if (rankRoute !== null) {
@@ -481,8 +526,15 @@ export function createFixtureApi(options: FixtureApiOptions): FixtureHandler {
     if (pageEntry !== null) {
       return pageEntry;
     }
-    if (request.url === itemsRequest().url) {
-      return jsonResponse(FIXTURE_ITEM_CATALOGUE);
+    if (request.url.startsWith(ITEMS_URL_PREFIX)) {
+      // Every game version gives the same catalogue; only the language changes the texts.
+      const language = new URLSearchParams(request.url.slice(ITEMS_URL_PREFIX.length)).get(
+        'language',
+      );
+      return jsonResponse(createItemCatalogueFixture(language === 'french' ? 'french' : 'english'));
+    }
+    if (request.url === clientVersionsRequest().url) {
+      return jsonResponse(FIXTURE_CLIENT_VERSIONS);
     }
     if (request.url === ranksRequest().url) {
       return jsonResponse(FIXTURE_RANK_CATALOGUE);

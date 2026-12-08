@@ -383,6 +383,10 @@ function resistanceEntry(index: number): CatalogueItem {
     slot: 'vitality',
     tier: item.tier + 1,
     imageUrl: `https://assets-bucket.deadlock-api.com/${item.className}.webp`,
+    cost: null,
+    isActive: false,
+    isImbue: false,
+    componentClassNames: [],
   };
 }
 
@@ -408,7 +412,19 @@ function catalogueOf(entries: readonly CatalogueItem[]): ItemCatalogue {
  * @returns The entry.
  */
 function loadoutEntry(id: number, className: string, kind: 'weapon' | 'ability'): CatalogueItem {
-  return { id, className, name: className, kind, slot: null, tier: null, imageUrl: null };
+  return {
+    id,
+    className,
+    name: className,
+    kind,
+    slot: null,
+    tier: null,
+    imageUrl: null,
+    cost: null,
+    isActive: false,
+    isImbue: false,
+    componentClassNames: [],
+  };
 }
 
 /** The catalogue that knows all the resistance items and the damage sources of the loadout. */

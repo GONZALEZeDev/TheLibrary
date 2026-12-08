@@ -11,6 +11,7 @@ import type { Diagnostics } from '../ports/diagnostics.port';
 import type { Logger } from '../ports/logger.port';
 import type { AccountService } from './account.service';
 import type { AnalysisService } from './analysis.service';
+import type { BuildsPageService } from './builds-page.service';
 import type { HeroCatalogService } from './hero-catalog.service';
 import type { MatchBreakdownService } from './match-breakdown.service';
 import type { MatchDetailService } from './match-detail.service';
@@ -36,6 +37,8 @@ export interface AppServices {
   readonly heroes: HeroCatalogService;
   /** The Paige page: her stats, weapon and abilities, in the UI language. */
   readonly paige: PaigePageService;
+  /** The Builds page: Paige's most played builds and her popular items. */
+  readonly builds: BuildsPageService;
   /** Detail of the Paige matches: download, archive, and what the match page shows of it. */
   readonly details: MatchDetailService;
   /** Synchronisation of the match history with deadlock-api. */

@@ -162,6 +162,10 @@ describe('parseItemCatalogue', () => {
         slot: null,
         tier: null,
         imageUrl: `${ABILITY_IMAGES}/bookwyrm.webp`,
+        cost: null,
+        isActive: false,
+        isImbue: false,
+        componentClassNames: [],
       },
       {
         id: 4260448939,
@@ -171,6 +175,10 @@ describe('parseItemCatalogue', () => {
         slot: null,
         tier: null,
         imageUrl: `${ABILITY_IMAGES}/chapters_end.webp`,
+        cost: null,
+        isActive: false,
+        isImbue: false,
+        componentClassNames: [],
       },
       {
         id: 3000000001,
@@ -180,8 +188,48 @@ describe('parseItemCatalogue', () => {
         slot: 'weapon',
         tier: 3,
         imageUrl: `${SHOP_IMAGES}/express_shot.webp`,
+        cost: null,
+        isActive: false,
+        isImbue: false,
+        componentClassNames: [],
       },
     ]);
+  });
+
+  it('keeps the cost, the active and imbue flags and the components of a shop item', () => {
+    const [item] = parseItemCatalogue([
+      rawUpgrade({
+        cost: 3200,
+        is_active_item: true,
+        imbue: 'imbue_modifier_value',
+        component_items: ['upgrade_arcane_extension'],
+      }),
+    ]);
+
+    expect(item).toMatchObject({
+      cost: 3200,
+      isActive: true,
+      isImbue: true,
+      componentClassNames: ['upgrade_arcane_extension'],
+    });
+  });
+
+  it('reads an odd cost, active flag, imbue or component list as none', () => {
+    const [item] = parseItemCatalogue([
+      rawUpgrade({
+        cost: -5,
+        is_active_item: 'yes',
+        imbue: '',
+        component_items: 'upgrade_arcane_extension',
+      }),
+    ]);
+
+    expect(item).toMatchObject({
+      cost: null,
+      isActive: false,
+      isImbue: false,
+      componentClassNames: [],
+    });
   });
 
   it('keeps the three slots of a shop item and drops any other', () => {

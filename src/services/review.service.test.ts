@@ -19,7 +19,10 @@ import {
   type FixtureResponse,
 } from '../adapters/dev/fixture-http-client.adapter';
 import { createUnrankedPlayerRankFixture } from '../adapters/dev/fixtures/analytics.fixture';
-import { FIXTURE_ITEM_CATALOGUE } from '../adapters/dev/fixtures/assets.fixture';
+import {
+  FIXTURE_ITEM_CATALOGUE,
+  FIXTURE_LATEST_CLIENT_VERSION,
+} from '../adapters/dev/fixtures/assets.fixture';
 import { FIXTURE_HERO_CATALOGUE } from '../adapters/dev/fixtures/heroes.fixture';
 import { FIXTURE_ACCOUNT_ID } from '../adapters/dev/fixtures/match-history.fixture';
 import { durationWindowOf, type CohortRank } from '../core/analysis/cohort';
@@ -513,7 +516,7 @@ describe('ReviewService.getReview', { timeout: SLOW_TEST_MS }, () => {
   });
 
   it('answers the catalogue sections unavailable when the item catalogue is unavailable', async () => {
-    const down = new Set([itemsRequest().url]);
+    const down = new Set([itemsRequest({ clientVersion: FIXTURE_LATEST_CLIENT_VERSION }).url]);
     const context = await setUp(withUrlsDown(down));
 
     const review = ready(await context.review.getReview());
@@ -745,7 +748,9 @@ describe('ReviewService.refreshCommunity', { timeout: SLOW_TEST_MS }, () => {
   });
 
   it('skips the item stats without the item catalogue', async () => {
-    const context = await setUp(withUrlsDown(new Set([itemsRequest().url])));
+    const context = await setUp(
+      withUrlsDown(new Set([itemsRequest({ clientVersion: FIXTURE_LATEST_CLIENT_VERSION }).url])),
+    );
 
     // The windows are downloaded, and nothing is said of the items that could not be asked for.
     await expect(context.review.refreshCommunity()).resolves.toBe('updated');
@@ -780,7 +785,9 @@ describe('ReviewService.refreshCommunity', { timeout: SLOW_TEST_MS }, () => {
     );
     expect(catalogue.length).toBeLessThan(FIXTURE_ITEM_CATALOGUE.length);
     const context = await setUp((request) =>
-      request.url === itemsRequest().url ? jsonResponse(catalogue) : fixtureApi(request),
+      request.url === itemsRequest({ clientVersion: FIXTURE_LATEST_CLIENT_VERSION }).url
+        ? jsonResponse(catalogue)
+        : fixtureApi(request),
     );
     const read = vi.spyOn(ItemBenchmarkService.prototype, 'read');
     const refresh = vi.spyOn(ItemBenchmarkService.prototype, 'refresh');
@@ -861,7 +868,7 @@ describe('ReviewService', { timeout: SLOW_TEST_MS }, () => {
     const context = await setUpWithWindowAnswering(
       0,
       () => jsonResponse({}, 500),
-      withUrlsDown(new Set([itemsRequest().url])),
+      withUrlsDown(new Set([itemsRequest({ clientVersion: FIXTURE_LATEST_CLIENT_VERSION }).url])),
     );
 
     await context.review.refreshCommunity();

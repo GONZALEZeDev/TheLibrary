@@ -19,7 +19,10 @@ import {
   jsonResponse,
   type FixtureHandler,
 } from '../adapters/dev/fixture-http-client.adapter';
-import { FIXTURE_ITEM_CATALOGUE } from '../adapters/dev/fixtures/assets.fixture';
+import {
+  FIXTURE_ITEM_CATALOGUE,
+  FIXTURE_LATEST_CLIENT_VERSION,
+} from '../adapters/dev/fixtures/assets.fixture';
 import { FIXTURE_HERO_CATALOGUE } from '../adapters/dev/fixtures/heroes.fixture';
 import type { RawItemEntry } from '../adapters/dev/fixtures/match-damage.fixture';
 import { judgeDeaths } from '../core/analysis/avoidable-deaths';
@@ -572,7 +575,9 @@ describe('MatchTimelineService', () => {
       );
       const fixtureApi = createFixtureApi({ now: NOW, matchCount: MATCH_COUNT });
       const context = await setUp((request) =>
-        request.url === itemsRequest().url ? jsonResponse(nameless) : fixtureApi(request),
+        request.url === itemsRequest({ clientVersion: FIXTURE_LATEST_CLIENT_VERSION }).url
+          ? jsonResponse(nameless)
+          : fixtureApi(request),
       );
       const matchId = ARCHIVED_IDS[0] ?? expect.unreachable('the history holds archived matches');
 
@@ -591,7 +596,10 @@ describe('MatchTimelineService', () => {
     });
 
     it('works without the catalogues', async () => {
-      const down = new Set([heroesRequest().url, itemsRequest().url]);
+      const down = new Set([
+        heroesRequest().url,
+        itemsRequest({ clientVersion: FIXTURE_LATEST_CLIENT_VERSION }).url,
+      ]);
       const fixtureApi = createFixtureApi({ now: NOW, matchCount: MATCH_COUNT });
       const context = await setUp((request) => {
         if (down.has(request.url)) {

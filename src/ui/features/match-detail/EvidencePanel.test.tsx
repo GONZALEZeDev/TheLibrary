@@ -9,7 +9,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EvidencePanel, placePanel, type ScreenBox } from './EvidencePanel';
+import { placePanel, type ScreenBox } from '../../components/hover-panel';
+import { EvidencePanel } from './EvidencePanel';
 
 /** A window of 1,200 × 800 pixels. */
 const VIEWPORT = { width: 1200, height: 800 };

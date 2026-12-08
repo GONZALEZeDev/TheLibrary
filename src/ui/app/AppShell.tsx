@@ -9,6 +9,7 @@ import {
   BookHeart,
   BookOpen,
   ClipboardList,
+  Hammer,
   History,
   LayoutDashboard,
   Settings,
@@ -55,6 +56,10 @@ export function AppShell() {
           <Link to="/paige" {...NAV_LINK_PROPS}>
             <BookHeart aria-hidden="true" className="size-4" />
             {t('nav.paige')}
+          </Link>
+          <Link to="/builds" {...NAV_LINK_PROPS}>
+            <Hammer aria-hidden="true" className="size-4" />
+            {t('nav.builds')}
           </Link>
           <Link to="/matches" {...NAV_LINK_PROPS}>
             <History aria-hidden="true" className="size-4" />

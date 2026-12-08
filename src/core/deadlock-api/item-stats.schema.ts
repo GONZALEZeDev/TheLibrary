@@ -81,3 +81,50 @@ export function parseItemStats(body: unknown): readonly ItemStatsRow[] {
         .map(([minute, purchases]) => ({ itemId, minute, purchases })),
     );
 }
+
+/** The matches in which one item was bought, among the players of a hero. */
+export interface ItemPurchases {
+  /** The item, as deadlock-api numbers it (the `id` of the item catalogue). */
+  readonly itemId: number;
+  /** How many matches the item was bought in (0 or more). */
+  readonly matches: number;
+}
+
+/** One row of the answer without a bucket (only the fields the app uses). */
+const itemPurchasesRowSchema = z.looseObject({
+  item_id: z.int().positive(),
+  matches: z.int().nonnegative(),
+});
+
+/**
+ * Read the matches each item was bought in out of deadlock-api's item statistics asked without a
+ * bucket (one row per item, all minutes of the match together).
+ *
+ * @param body - The parsed JSON body of the response.
+ * @returns The readable rows, one per item (the rows of a repeated item are added together), sorted
+ *   by item. The list is empty when the answer has no readable row.
+ * @throws AppError of kind `invalid_payload` when the body is not an array, as
+ *   {@link parseItemStats}.
+ */
+export function parseItemPurchases(body: unknown): readonly ItemPurchases[] {
+  const elements = itemStatsBodySchema.safeParse(body);
+  if (!elements.success) {
+    throw new AppError('invalid_payload', 'The item statistics are invalid', {
+      context: { issue: describeFirstIssue(elements.error) },
+    });
+  }
+  const matchesByItem = new Map<number, number>();
+  for (const element of elements.data) {
+    const row = itemPurchasesRowSchema.safeParse(element);
+    // A row that does not fit the schema is skipped, as in `parseItemStats`.
+    if (row.success) {
+      matchesByItem.set(
+        row.data.item_id,
+        (matchesByItem.get(row.data.item_id) ?? 0) + row.data.matches,
+      );
+    }
+  }
+  return [...matchesByItem]
+    .toSorted(([first], [second]) => first - second)
+    .map(([itemId, matches]) => ({ itemId, matches }));
+}

@@ -37,6 +37,9 @@ import {
   RANK_RATE_LIMIT,
 } from '../core/deadlock-api/budgets';
 import {
+  clientVersionsRequest,
+  heroBuildRequest,
+  heroBuildStatsRequest,
   heroDetailRequest,
   heroesRequest,
   heroSampleRequest,
@@ -50,6 +53,7 @@ import {
   metricBenchmarkRequest,
   performanceCurveRequest,
   playerRankRequest,
+  popularItemsRequest,
   ranksRequest,
   redactAccountIds,
   REQUEST_TIMEOUT_MS,
@@ -59,6 +63,12 @@ import {
   type ApiRequest,
   type CohortQuery,
 } from '../core/deadlock-api/endpoints';
+import { parseLatestClientVersion } from '../core/deadlock-api/client-versions.schema';
+import { parseHeroBuild, type HeroBuild } from '../core/deadlock-api/hero-build.schema';
+import {
+  parseHeroBuildStats,
+  type HeroBuildStatsRow,
+} from '../core/deadlock-api/hero-build-stats.schema';
 import { parseHeroSample } from '../core/deadlock-api/hero-sample.schema';
 import { parseHeroDetail, type HeroDetail } from '../core/deadlock-api/hero-detail.schema';
 import { parseHeroAssets } from '../core/deadlock-api/heroes.schema';
@@ -68,7 +78,13 @@ import {
   type AbilityDetail,
   type WeaponDetail,
 } from '../core/deadlock-api/item-detail.schema';
-import { parseItemStats, type ItemStatsRow } from '../core/deadlock-api/item-stats.schema';
+import {
+  parseItemPurchases,
+  parseItemStats,
+  type ItemPurchases,
+  type ItemStatsRow,
+} from '../core/deadlock-api/item-stats.schema';
+import { parseItemTooltips, type ItemTooltip } from '../core/deadlock-api/item-tooltip.schema';
 import { parseMapLayout, type MapLayout } from '../core/deadlock-api/map.schema';
 import { parseMatchHistory } from '../core/deadlock-api/match-history.schema';
 import {
@@ -171,7 +187,8 @@ export type SteamProfileFetch =
 /**
  * Result of the requests for community data ({@link DeadlockApiService.fetchMetricBenchmark},
  * {@link DeadlockApiService.fetchPerformanceCurve}, {@link DeadlockApiService.fetchHeroSample},
- * {@link DeadlockApiService.fetchItemStats} and {@link DeadlockApiService.fetchPlayerRank}).
+ * {@link DeadlockApiService.fetchItemStats}, {@link DeadlockApiService.fetchHeroBuildStats},
+ * {@link DeadlockApiService.fetchPopularItems} and {@link DeadlockApiService.fetchPlayerRank}).
  *
  * @template T - What the request fetches, once validated.
  */
@@ -359,18 +376,50 @@ export class DeadlockApiService {
    * large (about 6.5 MB, 0.5 MB on the wire), so the caller keeps the reduced catalogue instead
    * of asking again.
    *
+   * @param clientVersion - The game version to download the catalogue of; the latest one deadlock-api
+   *   knows when `null` (the default).
    * @returns The readable entries.
    * @throws AppError of kind `rate_limited` when deadlock-api asked to pause or the budget is
    *   still exhausted after the waits, `invalid_payload` when the answer holds no readable entry (an empty catalogue is
    *   no catalogue: the caller treats it as a failed download), or any kind of
    *   {@link DeadlockApiService.fetchMatchHistory}.
    */
-  fetchItemCatalogue(): Promise<CatalogueItem[]> {
-    return this.#fetchAsset(itemsRequest(), (json) =>
+  fetchItemCatalogue(clientVersion: number | null = null): Promise<CatalogueItem[]> {
+    return this.#fetchAsset(itemsRequest({ clientVersion }), (json) =>
       parseItemCatalogue(json, (skips) => {
         this.#logSkippedEntries('item', skips);
       }),
     );
+  }
+
+  /**
+   * Download and validate the cards of the shop items (their sections, descriptions and values), in
+   * a language: what the Builds tab shows on hover of an item.
+   *
+   * It is the item catalogue again (see {@link DeadlockApiService.fetchItemCatalogue}), in the
+   * language of the UI, reduced to the cards (see `parseItemTooltips`); same rules and budget.
+   *
+   * @param language - The language of the texts.
+   * @param clientVersion - The game version to download the cards of; the latest one when `null`.
+   * @returns The card of each readable shop item.
+   * @throws AppError as {@link DeadlockApiService.fetchItemCatalogue}, except that a catalogue
+   *   without any shop item gives no card rather than an error.
+   */
+  fetchItemTooltips(language: ApiLanguage, clientVersion: number | null): Promise<ItemTooltip[]> {
+    return this.#fetchAsset(itemsRequest({ language, clientVersion }), parseItemTooltips);
+  }
+
+  /**
+   * Download the latest game version deadlock-api holds the game data of: a catalogue downloaded
+   * for another version is out of date. The answer is small (about 4.5 KB); same rules and budget
+   * as the other asset requests.
+   *
+   * @returns The latest version.
+   * @throws AppError as {@link DeadlockApiService.fetchItemCatalogue}, `invalid_payload` included
+   *   when the answer holds no version.
+   */
+  fetchLatestClientVersion(): Promise<number> {
+    return this.#fetchAsset(clientVersionsRequest(), parseLatestClientVersion);
   }
 
   /**
@@ -633,6 +682,59 @@ export class DeadlockApiService {
   }
 
   /**
+   * Download and validate the build statistics of a hero: how many matches each build was selected
+   * in, and how many it won, since the start of the period.
+   *
+   * Same rules as {@link DeadlockApiService.fetchMetricBenchmark}.
+   *
+   * @param heroId - The hero.
+   * @param sinceUnixS - Start of the period, in Unix seconds (a UTC midnight).
+   * @returns The builds, the most played first, or why they were not downloaded.
+   * @throws AppError, as {@link DeadlockApiService.fetchMetricBenchmark}.
+   */
+  fetchHeroBuildStats(
+    heroId: HeroId,
+    sinceUnixS: number,
+  ): Promise<AnalyticsFetch<readonly HeroBuildStatsRow[]>> {
+    return this.#fetchCommunityData(heroBuildStatsRequest(heroId, sinceUnixS), parseHeroBuildStats);
+  }
+
+  /**
+   * Download and validate the matches each shop item was bought in by the players of a hero, since
+   * the start of the period: what tells which items are popular.
+   *
+   * Same rules as {@link DeadlockApiService.fetchMetricBenchmark}.
+   *
+   * @param heroId - The hero.
+   * @param sinceUnixS - Start of the period, in Unix seconds (a UTC midnight).
+   * @returns The matches of each item, sorted by item, or why they were not downloaded.
+   * @throws AppError, as {@link DeadlockApiService.fetchMetricBenchmark}.
+   */
+  fetchPopularItems(
+    heroId: HeroId,
+    sinceUnixS: number,
+  ): Promise<AnalyticsFetch<readonly ItemPurchases[]>> {
+    return this.#fetchCommunityData(popularItemsRequest(heroId, sinceUnixS), parseItemPurchases);
+  }
+
+  /**
+   * Download and validate the latest version of one build of a hero.
+   *
+   * The request follows the rules of every asset request (see `#fetchAsset`): it waits for the
+   * asset budget instead of being refused, as the Builds page reads several builds in a row.
+   *
+   * @param heroId - The hero the build is for.
+   * @param buildId - The build.
+   * @returns The build, or `null` when deadlock-api holds none for that hero (deleted or hidden).
+   * @throws AppError, as `#fetchAsset`.
+   */
+  fetchHeroBuild(heroId: HeroId, buildId: number): Promise<HeroBuild | null> {
+    return this.#fetchAsset(heroBuildRequest(heroId, buildId), (json) =>
+      parseHeroBuild(json, heroId),
+    );
+  }
+
+  /**
    * Download and validate the rank badge of a player, if the budget and deadlock-api allow it.
    *
    * Same rules as {@link DeadlockApiService.fetchMetricBenchmark}, with {@link RANK_RATE_LIMIT} in
@@ -648,7 +750,7 @@ export class DeadlockApiService {
   }
 
   /**
-   * Send a request for community data and validate the answer: what the five requests above share.
+   * Send a request for community data and validate the answer: what the requests above share.
    *
    * The pause comes first: while deadlock-api asked to wait, nothing is sent and nothing is counted.
    * Then the budget of the family of the request applies (`#admitAnalyticsRequest`, or

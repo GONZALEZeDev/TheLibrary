@@ -1,6 +1,7 @@
 /**
- * The description of an ability, or the text of one of its upgrade tiers, rendered from the safe
- * nodes of `description-markup.ts`: never as HTML.
+ * A description of the game (an ability or one of its upgrade tiers on the Paige tab, the effect of
+ * an item on its card in the Builds tab), rendered from the safe nodes of `description-markup.ts`:
+ * never as HTML.
  *
  * The highlighted numbers are bold in the accent colour; the keywords the game colours (spirit
  * damage, healing…) take a colour of the app, and spirit damage its icon, as in the game.
@@ -8,8 +9,8 @@
  * @packageDocumentation
  */
 import { Fragment, useMemo } from 'react';
-import { ASSET_IMAGE_ORIGIN } from '../../../core/deadlock-api/assets.schema';
-import { parseDescription } from '../../../core/hero-page/description-markup';
+import { ASSET_IMAGE_ORIGIN } from '../../core/deadlock-api/assets.schema';
+import { parseDescription } from '../../core/hero-page/description-markup';
 
 /** The icon of spirit damage, the one keyword the game illustrates in Paige's descriptions. */
 export const SPIRIT_DAMAGE_ICON = `${ASSET_IMAGE_ORIGIN}assets-api-res/icons/icons/properties/damage_magic_color.svg`;

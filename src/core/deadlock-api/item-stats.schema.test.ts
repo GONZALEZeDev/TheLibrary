@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import { parseItemStats } from './item-stats.schema';
+import { parseItemPurchases, parseItemStats } from './item-stats.schema';
 
 /** An item of the tests, as the API numbers it. */
 const ITEM_A = 2163598980;
@@ -151,5 +151,35 @@ describe('parseItemStats', () => {
         }),
       );
     }
+  });
+});
+
+describe('parseItemPurchases', () => {
+  it('reads the matches each item was bought in, sorted by item', () => {
+    expect(parseItemPurchases([rawRow(ITEM_A, 0, 300), rawRow(ITEM_B, 0, 120)])).toEqual([
+      { itemId: ITEM_A, matches: 300 },
+      { itemId: ITEM_B, matches: 120 },
+    ]);
+  });
+
+  it('adds up the rows of a repeated item', () => {
+    expect(parseItemPurchases([rawRow(ITEM_A, 0, 10), rawRow(ITEM_A, 0, 5)])).toEqual([
+      { itemId: ITEM_A, matches: 15 },
+    ]);
+  });
+
+  it('skips a row it cannot read and keeps the others', () => {
+    expect(parseItemPurchases([{ item_id: ITEM_A }, rawRow(ITEM_B, 0, 4)])).toEqual([
+      { itemId: ITEM_B, matches: 4 },
+    ]);
+  });
+
+  it('throws invalid_payload when the body is not a list', () => {
+    expect(() => parseItemPurchases({ rows: [] })).toThrow(
+      expect.objectContaining({
+        kind: 'invalid_payload',
+        message: 'The item statistics are invalid',
+      }),
+    );
   });
 });

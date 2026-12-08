@@ -22,6 +22,7 @@ import {
 import {
   FIXTURE_EXPRESS_SHOT_ID,
   FIXTURE_ITEM_CATALOGUE,
+  FIXTURE_LATEST_CLIENT_VERSION,
   FIXTURE_PAIGE_ABILITY_IDS,
   FIXTURE_RANK_CATALOGUE,
 } from '../adapters/dev/fixtures/assets.fixture';
@@ -46,7 +47,12 @@ import {
   type CatalogueItem,
   type CatalogueRank,
 } from '../core/deadlock-api/assets.schema';
-import { heroesRequest, itemsRequest, ranksRequest } from '../core/deadlock-api/endpoints';
+import {
+  clientVersionsRequest,
+  heroesRequest,
+  itemsRequest,
+  ranksRequest,
+} from '../core/deadlock-api/endpoints';
 import { parseHeroAssets } from '../core/deadlock-api/heroes.schema';
 import { PAIGE_HERO_ID, type HeroAsset } from '../core/domain/hero';
 import { matchIdSchema, type MatchId } from '../core/domain/match';
@@ -597,7 +603,10 @@ describe('MatchBreakdownService', () => {
       const fixtureApi = createApi();
       let offline = true;
       const context = await setUp((request) => {
-        if (offline && request.url === itemsRequest().url) {
+        if (
+          offline &&
+          request.url === itemsRequest({ clientVersion: FIXTURE_LATEST_CLIENT_VERSION }).url
+        ) {
           throw new AppError('network', 'The request failed');
         }
         return fixtureApi(request);
@@ -768,9 +777,14 @@ describe('MatchBreakdownService', () => {
 
       await context.breakdown.getDamageTab(context.newest);
       // The first call downloaded the two catalogues the view needs, once each: the hero
-      // catalogue for the loadout and the item catalogue for the names. Not the rank catalogue.
+      // catalogue for the loadout and the item catalogue for the names, after the latest game
+      // version the item catalogue is kept for. Not the rank catalogue.
       expect(assetRequests(context).toSorted()).toEqual(
-        [heroesRequest().url, itemsRequest().url].toSorted(),
+        [
+          heroesRequest().url,
+          clientVersionsRequest().url,
+          itemsRequest({ clientVersion: FIXTURE_LATEST_CLIENT_VERSION }).url,
+        ].toSorted(),
       );
       const sent = context.http.requests.length;
 
@@ -881,7 +895,12 @@ describe('MatchBreakdownService', () => {
     });
 
     it('is unreadable rather than catalogue_unavailable when neither the archive nor a catalogue can be read', async () => {
-      const context = await setUpWithUrlsDown(new Set([heroesRequest().url, itemsRequest().url]));
+      const context = await setUpWithUrlsDown(
+        new Set([
+          heroesRequest().url,
+          itemsRequest({ clientVersion: FIXTURE_LATEST_CLIENT_VERSION }).url,
+        ]),
+      );
       await context.archiveStore.removeEntry(accountFolderName(ACCOUNT));
 
       // The archive is read first: the state is the archive's, and no catalogue is asked for.

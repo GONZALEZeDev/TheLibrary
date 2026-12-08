@@ -15,8 +15,11 @@
  */
 import { useState } from 'react';
 
-/** The two sizes of a picture of the game: beside one line of text, or beside two. */
-export type GamePictureSize = 'small' | 'medium';
+/**
+ * The sizes of a picture of the game: beside one line of text, beside two, or as the face of a card
+ * (an item card of the Builds tab).
+ */
+export type GamePictureSize = 'small' | 'medium' | 'large';
 
 /** Props of {@link GamePicture}. */
 export interface GamePictureProps {
@@ -24,7 +27,7 @@ export interface GamePictureProps {
   readonly src: string | null;
   /**
    * `small` (24 px): the header, the players tables. `medium` (32 px): a damage source, an item of
-   * the build.
+   * the build. `large` (48 px): the face of an item card.
    */
   readonly size: GamePictureSize;
   /** How the picture fills its square: `cover` for a hero portrait, `contain` for an icon or a badge. */
@@ -45,6 +48,7 @@ export interface GamePictureProps {
 const SIZES = {
   small: { pixels: 24, box: 'size-6' },
   medium: { pixels: 32, box: 'size-8' },
+  large: { pixels: 48, box: 'size-12' },
 } as const satisfies Record<GamePictureSize, { readonly pixels: number; readonly box: string }>;
 
 /** The classes of each fit. Each is a complete literal for Tailwind. */

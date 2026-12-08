@@ -74,6 +74,10 @@ function entry(
     slot: kind === 'upgrade' ? 'weapon' : null,
     tier: kind === 'upgrade' ? 3 : null,
     imageUrl: `https://assets-bucket.deadlock-api.com/${className}.webp`,
+    cost: null,
+    isActive: false,
+    isImbue: false,
+    componentClassNames: [],
   };
 }
 

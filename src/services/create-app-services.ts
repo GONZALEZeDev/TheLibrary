@@ -19,6 +19,7 @@ import type { SignInGateway } from '../ports/sign-in-gateway.port';
 import { AccountDataService } from './account-data.service';
 import { AccountService } from './account.service';
 import { AnalysisService } from './analysis.service';
+import { BuildsPageService } from './builds-page.service';
 import { ApiCacheRepository } from './api-cache.repository';
 import type { AppServices } from './app-services';
 import { ArchiveReaderService } from './archive-reader.service';
@@ -235,6 +236,16 @@ export function createAppServices(adapters: AppAdapters, options: AppServicesOpt
     logger,
     now,
   });
+  // The Builds page shares the cache table and the budgets with the catalogues, and names its items
+  // with the very item catalogue of the match pages.
+  const builds = new BuildsPageService({
+    accountSource: linkedAccounts,
+    api,
+    assets,
+    cache: apiCache,
+    logger,
+    now,
+  });
   // Tells the damage of a match by source, and its build, from the projections stored, the archive
   // (through the very `reader` above) and the catalogues.
   const breakdown = new MatchBreakdownService({
@@ -329,6 +340,7 @@ export function createAppServices(adapters: AppAdapters, options: AppServicesOpt
     matches: new MatchesService(linkedAccounts, matches, now),
     heroes,
     paige,
+    builds,
     details,
     sync,
     account,

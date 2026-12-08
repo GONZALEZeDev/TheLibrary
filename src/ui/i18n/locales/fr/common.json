@@ -9,7 +9,8 @@
     "review": "Bilan",
     "settings": "Réglages",
     "account": "Compte Steam : {{name}}",
-    "paige": "Paige"
+    "paige": "Paige",
+    "builds": "Builds"
   },
   "dashboard": {
     "title": "Tableau de bord",
@@ -95,6 +96,60 @@
       "AbilityCastDelay": "Délai d'incantation",
       "DetonationDelay": "Délai de détonation"
     }
+  },
+  "builds": {
+    "title": "Builds",
+    "loading": "Chargement des builds…",
+    "error": "Impossible de charger les builds.",
+    "retry": "Réessayer",
+    "notice": "Les builds ci-dessous sont ceux que les joueurs de Paige ont le plus joués ces {{days}} derniers jours, d'après les parties analysées par deadlock-api. Ils ne font pas autorité : sers-t'en pour orienter ton build en cours de partie vers un ensemble efficace et adapté à la situation. « Objets populaires » est à part : un rappel des objets les plus achetés en ce moment, triés par coût en âmes.",
+    "popular": {
+      "title": "Objets populaires",
+      "caption": "Achetés dans au moins {{percent}} des parties de Paige ces {{days}} derniers jours",
+      "empty": "Aucun objet n'atteint cette part des parties de Paige en ce moment.",
+      "pickRate": "Acheté dans {{percent}} des parties"
+    },
+    "columns": {
+      "weapon": "Arme",
+      "spirit": "Esprit",
+      "vitality": "Vitalité"
+    },
+    "list": {
+      "title": "Builds les plus joués",
+      "stats": "{{matches}} parties · {{winRate}} gagnées",
+      "empty": "deadlock-api ne signale aucun build de Paige sur cette période.",
+      "open": "Ouvrir le build {{name}}",
+      "rank": "n° {{rank}}"
+    },
+    "reminder": "Deadlock est un MOBA : adapte-toi à chaque partie. Certains builds populaires imposent un ordre d'achat strict, sans alternative ; reste attentif et achète ce que la partie demande.",
+    "detail": {
+      "back": "Retour aux builds",
+      "updated": "Mis à jour le {{date}}",
+      "notFound": "Ce build ne fait plus partie des builds les plus joués.",
+      "notFoundHint": "La liste est mise à jour chaque jour avec les builds les plus joués."
+    },
+    "optional": "Optionnel",
+    "tag": {
+      "active": "ACTIF",
+      "imbue": "IMPRÉGNEZ"
+    },
+    "phase": {
+      "early": "Début de partie",
+      "mid": "Milieu de partie",
+      "late": "Fin de partie"
+    },
+    "versionUpdate": "Nouvelle version du jeu détectée ({{version}}) : TheLibrary récupère les données les plus récentes…",
+    "card": {
+      "passive": "Passif",
+      "active": "Actif",
+      "conditional": "Conditionnel",
+      "tier": "Tier {{tier}}",
+      "upgradesFrom": "Amélioration de",
+      "imbue": "Capacité à imprégner",
+      "note": "Note de l’auteur",
+      "noDetails": "Pas encore de détails pour cet objet."
+    },
+    "endgame": "Objets de fin de partie"
   },
   "result": {
     "winShort": "V",

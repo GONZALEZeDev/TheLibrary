@@ -366,6 +366,7 @@ describe('ReviewPage', () => {
       expect(links.map((link) => link.textContent)).toEqual([
         'Dashboard',
         'Paige',
+        'Builds',
         'Matches',
         'Review',
         'Settings',

@@ -7,21 +7,32 @@
 import { describe, expect, it } from 'vitest';
 import { avatarUrl } from '../../core/account/linked-account';
 import {
+  clientVersionsRequest,
   DEADLOCK_API_BASE_URL,
+  heroBuildRequest,
+  heroBuildStatsRequest,
   heroDetailRequest,
   heroesRequest,
   itemDetailRequest,
+  itemStatsRequest,
+  itemsRequest,
   mapRequest,
   matchHistoryRequest,
   matchMetadataRequest,
   MAX_RESPONSE_BYTES,
+  popularItemsRequest,
   REQUEST_TIMEOUT_MS,
   steamProfileRequest,
 } from '../../core/deadlock-api/endpoints';
+import { parseLatestClientVersion } from '../../core/deadlock-api/client-versions.schema';
+import { parseHeroBuild } from '../../core/deadlock-api/hero-build.schema';
+import { parseHeroBuildStats } from '../../core/deadlock-api/hero-build-stats.schema';
 import { parseHeroDetail } from '../../core/deadlock-api/hero-detail.schema';
 import { parseHeroAssets } from '../../core/deadlock-api/heroes.schema';
 import { parseMapLayout } from '../../core/deadlock-api/map.schema';
 import { parseAbilityDetail } from '../../core/deadlock-api/item-detail.schema';
+import { parseItemPurchases, parseItemStats } from '../../core/deadlock-api/item-stats.schema';
+import { parseItemTooltips } from '../../core/deadlock-api/item-tooltip.schema';
 import { parseMatchHistory } from '../../core/deadlock-api/match-history.schema';
 import { parseMatchMetadata } from '../../core/deadlock-api/match-metadata.schema';
 import { parseSteamProfiles } from '../../core/deadlock-api/steam-profile.schema';
@@ -579,5 +590,87 @@ describe('FixtureHttpClient', () => {
     expect((await client.postForm(post('https://example.test/a', 'a=b'))).headers).toEqual(
       expected,
     );
+  });
+});
+
+describe('createFixtureApi builds answers', () => {
+  const client = new FixtureHttpClient(createFixtureApi({ now: NOW }));
+  /** A UTC midnight, the start of the period of the tests. */
+  const SINCE = 1796083200;
+
+  it('serves six build statistics rows, the most played first once parsed', async () => {
+    const response = await client.get(get(heroBuildStatsRequest(PAIGE_HERO_ID, SINCE).url));
+
+    const rows = parseHeroBuildStats(JSON.parse(response.body));
+    expect(rows).toHaveLength(6);
+  });
+
+  it('serves each ranked build, and none for the one that was deleted', async () => {
+    const stats = await client.get(get(heroBuildStatsRequest(PAIGE_HERO_ID, SINCE).url));
+    const rows = parseHeroBuildStats(JSON.parse(stats.body));
+
+    const builds = await Promise.all(
+      rows.map(async ({ buildId }) => {
+        const response = await client.get(get(heroBuildRequest(PAIGE_HERO_ID, buildId).url));
+        return parseHeroBuild(JSON.parse(response.body), PAIGE_HERO_ID);
+      }),
+    );
+
+    expect(builds.filter((build) => build === null)).toHaveLength(1);
+    expect(builds[0]?.name).toBe('Heal & Stun Paige - Dead Unlocked');
+  });
+
+  it('serves the purchases of each item without minute buckets', async () => {
+    const response = await client.get(get(popularItemsRequest(PAIGE_HERO_ID, SINCE).url));
+
+    const rows = JSON.parse(response.body) as readonly { readonly bucket: unknown }[];
+    expect(rows.every((row) => row.bucket === 0)).toBe(true);
+    expect(parseItemPurchases(rows).length).toBeGreaterThan(20);
+  });
+
+  it('still serves the purchases by minute to the item statistics with buckets', async () => {
+    const query = {
+      heroId: PAIGE_HERO_ID,
+      sinceUnixS: SINCE,
+      minDurationS: 0,
+      maxDurationS: 7000,
+      badge: null,
+    };
+    const response = await client.get(get(itemStatsRequest(query).url));
+
+    const rows = parseItemStats(JSON.parse(response.body));
+    expect(new Set(rows.map((row) => row.minute)).size).toBeGreaterThan(1);
+  });
+});
+
+describe('createFixtureApi game versions and item cards', () => {
+  const client = new FixtureHttpClient(createFixtureApi({ now: NOW }));
+
+  it('serves the game versions, the latest one last', async () => {
+    const response = await client.get(get(clientVersionsRequest().url));
+
+    expect(parseLatestClientVersion(JSON.parse(response.body))).toBe(6899);
+  });
+
+  it('serves the item catalogue of a game version, with a card for every shop item', async () => {
+    const response = await client.get(get(itemsRequest({ clientVersion: 6899 }).url));
+
+    const cards = parseItemTooltips(JSON.parse(response.body));
+    expect(cards.length).toBeGreaterThan(40);
+    for (const card of cards) {
+      expect(card.sections.map((section) => section.kind)).toEqual([
+        'innate',
+        expect.stringMatching(/^(passive|active)$/),
+      ]);
+    }
+  });
+
+  it('serves the cards in French when the catalogue is asked in French', async () => {
+    const response = await client.get(
+      get(itemsRequest({ language: 'french', clientVersion: 6899 }).url),
+    );
+
+    const [card] = parseItemTooltips(JSON.parse(response.body));
+    expect(card?.sections[1]?.stats[0]?.label).toBe('Durée');
   });
 });

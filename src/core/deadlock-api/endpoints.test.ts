@@ -10,6 +10,9 @@ import { parseAccountId } from '../domain/account';
 import { PAIGE_HERO_ID } from '../domain/hero';
 import {
   apiLanguage,
+  clientVersionsRequest,
+  heroBuildRequest,
+  heroBuildStatsRequest,
   heroDetailRequest,
   heroSampleRequest,
   heroesRequest,
@@ -22,6 +25,7 @@ import {
   metricBenchmarkRequest,
   performanceCurveRequest,
   playerRankRequest,
+  popularItemsRequest,
   ranksRequest,
   redactAccountIds,
   steamProfileRequest,
@@ -139,6 +143,33 @@ describe('itemsRequest and ranksRequest', () => {
     for (const request of [itemsRequest(), ranksRequest()]) {
       expect(new URL(request.url).pathname).toBe(request.endpoint);
     }
+  });
+});
+
+describe('itemsRequest of a language and a game version', () => {
+  it('asks for the items of a game version, in English by default', () => {
+    expect(itemsRequest({ clientVersion: 6899 }).url).toBe(
+      'https://api.deadlock-api.com/v1/assets/items?language=english&client_version=6899',
+    );
+  });
+
+  it('asks for the items in another language, at the latest version when none is given', () => {
+    expect(itemsRequest({ language: 'french' }).url).toBe(
+      'https://api.deadlock-api.com/v1/assets/items?language=french',
+    );
+    expect(itemsRequest({ language: 'french', clientVersion: null }).url).toBe(
+      'https://api.deadlock-api.com/v1/assets/items?language=french',
+    );
+  });
+});
+
+describe('clientVersionsRequest', () => {
+  it('asks for the game versions deadlock-api knows', () => {
+    expect(clientVersionsRequest()).toEqual({
+      url: 'https://api.deadlock-api.com/v1/assets/client-versions',
+      endpoint: '/v1/assets/client-versions',
+      family: 'assets',
+    });
   });
 });
 
@@ -345,5 +376,38 @@ describe('redactAccountIds', () => {
     expect(redactAccountIds('/v1/matches/123/metadata timed out after 15000 ms')).toBe(
       '/v1/matches/123/metadata timed out after 15000 ms',
     );
+  });
+});
+
+describe('heroBuildStatsRequest', () => {
+  it('asks for the build statistics of the hero since the start of the period', () => {
+    expect(heroBuildStatsRequest(PAIGE_HERO_ID, 1796083200)).toEqual({
+      url: 'https://api.deadlock-api.com/v1/analytics/hero-build-stats?hero_ids=67&min_unix_timestamp=1796083200',
+      endpoint: '/v1/analytics/hero-build-stats',
+      family: 'analytics',
+    });
+  });
+});
+
+describe('heroBuildRequest', () => {
+  it('asks for the latest version of one build of the hero, the hero included', () => {
+    expect(heroBuildRequest(PAIGE_HERO_ID, 923614)).toEqual({
+      url: 'https://api.deadlock-api.com/v1/builds?hero_id=67&build_id=923614&only_latest=true',
+      endpoint: '/v1/builds',
+      family: 'assets',
+    });
+  });
+});
+
+describe('popularItemsRequest', () => {
+  it('asks for the item statistics of the hero without any bucket', () => {
+    const request = popularItemsRequest(PAIGE_HERO_ID, 1796083200);
+
+    expect(request).toEqual({
+      url: 'https://api.deadlock-api.com/v1/analytics/item-stats?hero_ids=67&game_mode=normal&min_unix_timestamp=1796083200',
+      endpoint: '/v1/analytics/item-stats',
+      family: 'analytics',
+    });
+    expect(request.url).not.toContain('bucket');
   });
 });

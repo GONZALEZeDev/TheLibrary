@@ -1,0 +1,312 @@
+/**
+ * The Builds page: Paige's most played builds and her popular items, as deadlock-api reports them
+ * for the last days.
+ *
+ * The page is kept by the rules of `cached-catalogue.ts`: one cache entry, downloaded as a whole,
+ * and the last one downloaded used when it cannot be refreshed. It is refreshed once a UTC day, at
+ * the first read of the day: the period it covers starts at a UTC midnight, so a page of the same
+ * day would be the same page. It does not wait for a linked account (it shows the game, not a
+ * player), and nothing is downloaded in a launch where the tab is not opened.
+ *
+ * A refresh downloads, in order:
+ * 1. the community statistics: the build statistics of Paige (to rank her builds by matches
+ *    played), her matches and the matches each item was bought in (which give the popular items);
+ * 2. the builds themselves, one by one from the most played, skipping those deadlock-api no longer
+ *    holds, until five are found or ten were tried.
+ *
+ * The statistics come first because they are the requests that may be refused (their budget is
+ * shared with the review): a refused one then fails the refresh before any build is looked up, and
+ * the asset budget, shared with the match pages, is not spent for nothing.
+ *
+ * Any request that fails or is refused fails the whole refresh, and the page kept is served: a page
+ * is never half-refreshed. The cache holds ids and numbers only; the names, costs, images and tags
+ * of the items come from the item catalogue when the page is read, so a catalogue refreshed after a
+ * patch renames them without downloading the builds again.
+ *
+ * @packageDocumentation
+ */
+import { z } from 'zod';
+import {
+  buildsPeriodStart,
+  endgameInventory,
+  popularItemGrid,
+  popularPickRates,
+  type ItemPickRate,
+  type PopularItemRow,
+} from '../core/builds/build-rules';
+import type { CatalogueItem } from '../core/deadlock-api/assets.schema';
+import { heroBuildSchema, type HeroBuild } from '../core/deadlock-api/hero-build.schema';
+import type { ItemTooltip } from '../core/deadlock-api/item-tooltip.schema';
+import { PAIGE_HERO_ID } from '../core/domain/hero';
+import { AppError, errorLogContext, toAppError } from '../core/errors/app-error';
+import type { Language } from '../core/settings/language';
+import type { AccountSource } from '../ports/account-source.port';
+import type { Logger } from '../ports/logger.port';
+import type { ApiCacheRepository } from './api-cache.repository';
+import { cachedCatalogue, type CacheTimes } from './cached-catalogue';
+import type { AnalyticsFetch, DeadlockApiService } from './deadlock-api.service';
+import type { GameAssetService, ItemDataStatus } from './game-asset.service';
+
+/** How many builds the page shows at most. */
+export const MAX_BUILDS = 5;
+
+/**
+ * How many builds a refresh looks up at most. Some of the most played builds may have been deleted
+ * or hidden since: the next ones take their place, but a refresh never reads more than this.
+ */
+export const MAX_BUILD_LOOKUPS = 10;
+
+/**
+ * The longest match of the sample of the hero, in seconds: the API's own ceiling. The sample counts
+ * every match of the period, whatever its length.
+ */
+const ANY_MATCH_LENGTH_S = 7000;
+
+/** One day, in milliseconds. */
+const DAY_MS = 86_400_000;
+
+/** A build with how much it was played in the period. */
+export interface RankedBuild extends HeroBuild {
+  /** How many matches the build was selected in at the start. */
+  readonly matches: number;
+  /** How many of those matches were won. */
+  readonly wins: number;
+}
+
+/** What a refresh downloads and the cache keeps: ids and numbers only. */
+export interface BuildsPageData {
+  /** Start of the period the page covers, in Unix seconds (a UTC midnight). */
+  readonly periodStartUnixS: number;
+  /** The matches of Paige in the period. */
+  readonly heroMatches: number;
+  /** The popular items with their pick rates, the most bought first. */
+  readonly popular: readonly ItemPickRate[];
+  /** The most played builds, the most played first. */
+  readonly builds: readonly RankedBuild[];
+}
+
+/** One build as the page shows it. */
+export interface BuildView {
+  /** Its place among the builds shown, from 1 (the most played). */
+  readonly rank: number;
+  readonly build: RankedBuild;
+  /** The items it ideally ends a match with, the most expensive first. */
+  readonly endgame: readonly CatalogueItem[];
+}
+
+/** What the Builds page shows. */
+export interface BuildsPageView {
+  /** Start of the period the page covers, in Unix seconds. */
+  readonly periodStartUnixS: number;
+  /** The matches of Paige in the period. */
+  readonly heroMatches: number;
+  /** The popular items, by soul cost and slot. */
+  readonly popularRows: readonly PopularItemRow[];
+  /** The builds, the most played first. */
+  readonly builds: readonly BuildView[];
+  /** The item catalogue, by id: the detail of a build names its items and imbue targets with it. */
+  readonly itemsById: ReadonlyMap<number, CatalogueItem>;
+  /** The item catalogue, by class name: a card names the items its item is built from with it. */
+  readonly itemsByClassName: ReadonlyMap<string, CatalogueItem>;
+  /** The cards of the shop items in the language of the UI, by item id: shown on hover. */
+  readonly tooltipsById: ReadonlyMap<number, ItemTooltip>;
+}
+
+/** The requests of deadlock-api the page needs. */
+export type BuildsApi = Pick<
+  DeadlockApiService,
+  'fetchHeroBuildStats' | 'fetchHeroBuild' | 'fetchHeroSample' | 'fetchPopularItems'
+>;
+
+/** What {@link BuildsPageService} needs. */
+export interface BuildsPageServiceDependencies {
+  /** The linked account: the page does not wait for one, but the cache rules read it. */
+  readonly accountSource: AccountSource;
+  /** Downloads the statistics and the builds, within the budgets of deadlock-api. */
+  readonly api: BuildsApi;
+  /** Names, prices and illustrates the items, gives their cards and tells a game update. */
+  readonly assets: Pick<
+    GameAssetService,
+    'getItemCatalogue' | 'getItemTooltips' | 'itemDataStatus'
+  >;
+  /** Keeps the page between sessions. */
+  readonly cache: ApiCacheRepository;
+  /** Structured logger. */
+  readonly logger: Logger;
+  /** Current time (Unix ms); `Date.now` by default. */
+  readonly now?: () => number;
+}
+
+/**
+ * Schema of the cached page: exactly one page (the cache keeps lists). A cached entry of another
+ * shape counts as nothing cached, and the page is downloaded again.
+ */
+const cachedPageSchema: z.ZodType<BuildsPageData[]> = z
+  .array(
+    z.object({
+      periodStartUnixS: z.int(),
+      heroMatches: z.int().nonnegative(),
+      popular: z.array(z.object({ itemId: z.int().positive(), pickRate: z.number().min(0) })),
+      // A build as the parser makes it, plus how much it was played.
+      builds: z.array(
+        heroBuildSchema.and(
+          z.object({ matches: z.int().nonnegative(), wins: z.int().nonnegative() }),
+        ),
+      ),
+    }),
+  )
+  .length(1);
+
+/**
+ * The value of a community request, or the error that fails the refresh when it was not sent.
+ *
+ * @param answer - What the request gave.
+ * @param what - What was asked for, for the error message.
+ * @returns The value.
+ * @throws AppError of kind `rate_limited` when deadlock-api asked to pause or the budget is spent.
+ */
+function valueOf<T>(answer: AnalyticsFetch<T>, what: string): T {
+  if (answer.kind !== 'fetched') {
+    throw new AppError('rate_limited', `Builds page: ${what} was not downloaded`, {
+      context: { reason: answer.kind },
+    });
+  }
+  return answer.value;
+}
+
+/** Provides the Builds page. */
+export class BuildsPageService {
+  readonly #dependencies: Required<BuildsPageServiceDependencies>;
+
+  /** Reads the page kept, or downloads it, sharing the run among the calls that overlap. */
+  readonly #readPage: () => Promise<readonly BuildsPageData[]>;
+
+  /**
+   * @param dependencies - See {@link BuildsPageServiceDependencies}.
+   */
+  constructor(dependencies: BuildsPageServiceDependencies) {
+    this.#dependencies = { now: Date.now, ...dependencies };
+    const { accountSource, cache, logger, now } = this.#dependencies;
+    this.#readPage = cachedCatalogue(
+      { accountSource, cache, logger, now },
+      {
+        cacheKey: 'builds.paige.v1',
+        label: 'Builds page',
+        logScope: 'builds',
+        schema: cachedPageSchema,
+        download: async () => [await this.#download()],
+        // The page shows the game, not a player: it does not wait for a linked account.
+        requiresAccount: false,
+        // Fresh while it was downloaded during the current UTC day.
+        isFresh: (cached: CacheTimes, current: number) =>
+          cached.fetchedAt >= Math.floor(current / DAY_MS) * DAY_MS,
+      },
+    );
+  }
+
+  /**
+   * Whether a game update came out since the item data of a language was kept: the tab then tells
+   * the player that it fetches the data of the new version while it loads.
+   *
+   * @param language - The UI language.
+   * @returns The latest game version and whether the item data kept is of an earlier one.
+   * @throws AppError of kind `storage` when the database fails.
+   */
+  getGameDataStatus(language: Language): Promise<ItemDataStatus> {
+    return this.#dependencies.assets.itemDataStatus(language);
+  }
+
+  /**
+   * The Builds page, with the cards of its items in the language of the UI.
+   *
+   * @param language - The UI language.
+   * @returns The page: the one kept when it was downloaded today (UTC), downloaded otherwise, or the
+   *   one kept when the download fails. `null` only if the cache rules ever gave no page without an
+   *   error, which the tab treats as a failure.
+   *   The cards of the items are left out (an empty map) when they can be neither read nor
+   *   downloaded: the page still shows, its items without their details.
+   * @throws AppError when no page is kept and none can be downloaded, or when the item catalogue can
+   *   be neither read nor downloaded. Concurrent calls share one run.
+   */
+  async getBuildsPage(language: Language): Promise<BuildsPageView | null> {
+    const [data] = await this.#readPage();
+    if (data === undefined) {
+      return null;
+    }
+    const { assets } = this.#dependencies;
+    const [{ byId, byClassName }, tooltipsById] = await Promise.all([
+      assets.getItemCatalogue(),
+      // The cards are details: without them, the page still shows (a warning is logged).
+      assets.getItemTooltips(language).catch((error: unknown) => {
+        this.#dependencies.logger.log(
+          'warn',
+          'builds',
+          'Could not read the item cards, showing the items without them',
+          errorLogContext(toAppError(error)),
+        );
+        return new Map<number, ItemTooltip>();
+      }),
+    ]);
+    return {
+      periodStartUnixS: data.periodStartUnixS,
+      heroMatches: data.heroMatches,
+      popularRows: popularItemGrid(data.popular, byId),
+      builds: data.builds.map((build, index) => ({
+        rank: index + 1,
+        build,
+        endgame: endgameInventory(build.categories, byId),
+      })),
+      itemsById: byId,
+      itemsByClassName: byClassName,
+      tooltipsById,
+    };
+  }
+
+  /**
+   * Download the page.
+   *
+   * @returns The page.
+   * @throws AppError when any request fails or is refused.
+   */
+  async #download(): Promise<BuildsPageData> {
+    const { api, now } = this.#dependencies;
+    const periodStartUnixS = buildsPeriodStart(now());
+    // The community statistics first: one of them refused fails the refresh before any build is
+    // looked up (see the module comment).
+    const stats = valueOf(
+      await api.fetchHeroBuildStats(PAIGE_HERO_ID, periodStartUnixS),
+      'the build statistics',
+    );
+    const heroMatches = valueOf(
+      await api.fetchHeroSample({
+        heroId: PAIGE_HERO_ID,
+        sinceUnixS: periodStartUnixS,
+        minDurationS: 0,
+        maxDurationS: ANY_MATCH_LENGTH_S,
+        badge: null,
+      }),
+      'the matches of the hero',
+    );
+    const purchases = valueOf(
+      await api.fetchPopularItems(PAIGE_HERO_ID, periodStartUnixS),
+      'the item purchases',
+    );
+    const builds: RankedBuild[] = [];
+    // The most played builds first; a build deadlock-api no longer holds is skipped.
+    for (const row of stats.slice(0, MAX_BUILD_LOOKUPS)) {
+      if (builds.length === MAX_BUILDS) {
+        break;
+      }
+      const build = await api.fetchHeroBuild(PAIGE_HERO_ID, row.buildId);
+      if (build !== null) {
+        builds.push({ ...build, matches: row.matches, wins: row.wins });
+      }
+    }
+    return {
+      periodStartUnixS,
+      heroMatches,
+      popular: popularPickRates(purchases, heroMatches),
+      builds,
+    };
+  }
+}

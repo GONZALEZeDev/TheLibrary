@@ -10,6 +10,20 @@ Ajouts, Modifications, Corrections et Suppressions.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
+### Ajouts
+
+- Un bloc Support dans l'onglet Analyse d'une partie. Phase par phase, il montre tes dégâts aux héros (et à tes adversaires de lane en début de partie) et les soins et barrières que tu as donnés, à tes alliés et à toi-même, comparés aux joueurs de Paige du palier au-dessus du tien.
+- Un onglet Achats dans chaque partie. Il nomme les ennemis qui ont pesé sur la partie (un carry que personne n'a géré, un tank inarrêtable, un soutien ennemi) et les objets qui leur répondent : les contre-objets que les joueurs de Paige prennent face à ce héros, mais aussi l'anti-soin, la réduction de résistances ou les résistances selon ce que l'ennemi a fait. Pour chacun, il dit si tu l'as acheté à temps, en retard, pas du tout, ou si un allié l'avait déjà. Il montre aussi les objets clés de ton style, comparés aux joueurs qui ont construit comme toi, tes choix personnels et tes achats sur un axe du temps. Ce sont des pistes à considérer, pas des règles.
+- Les objets des onglets Achats et Dégâts et build montrent leur fiche complète au survol, comme dans l'onglet Builds.
+
+### Modifications
+
+- La ligne des forces et faiblesses et celle des achats, dans l'onglet Analyse, sont alignées et plus lisibles.
+- La comparaison de tes achats avec la communauté n'échoue plus sur les délais de deadlock-api, et l'onglet Achats dit quand elle est encore en route.
+- Après la mise à jour, tes parties archivées sont analysées à nouveau une fois, en arrière-plan, pour ajouter les chiffres de soutien.
+
 ## [0.1.9] - 2026-12-08
 
 ### Ajouts

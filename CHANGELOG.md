@@ -10,6 +10,20 @@ Fixed and Removed.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
+### Added
+
+- A Support block in the Analysis tab of a match. Phase by phase, it shows your damage to heroes (and to your lane opponents in the early game) and the healing and barrier you gave, to your allies and to yourself, compared with the Paige players of the tier above yours.
+- A Purchases tab in each match. It names the enemies who weighed on the match (a carry nobody handled, an unkillable tank, an enemy support) and the items that answer them, from the counters Paige players buy against that hero to anti-heal, resist shred or resists for what the enemy did. Each one says whether you bought it in time, late, not at all, or whether an ally already had it. It also shows the key items of your style, compared with the players who built like you, your personal choices, and your purchases on a time axis. These are leads to consider, not rules.
+- Items in the Purchases and Damage & build tabs show their full card when hovered, like in the Builds tab.
+
+### Changed
+
+- The strengths and weaknesses line and the purchases line of the Analysis tab are aligned and easier to read.
+- The comparison of your purchases with the community no longer fails on deadlock-api's timeouts, and the Purchases tab says when it is still on its way.
+- After the update, your archived matches are analysed again once, in the background, to add the support figures.
+
 ## [0.1.9] - 2026-12-08
 
 ### Added

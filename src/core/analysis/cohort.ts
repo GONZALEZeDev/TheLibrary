@@ -181,6 +181,45 @@ export function reviewComparedWith(currentBadge: number | null): ComparedWith {
 }
 
 /**
+ * Choose the rank the support block and the purchase review compare a match with: the tier above
+ * the one the player had in that match.
+ *
+ * It mixes the two rules above: the badge that decides is the one of {@link cohortRankFor} (the
+ * match's, else the current one), so that a good match at a low rank is not judged by the rank
+ * reached since; and the comparison is with the players a step ahead, like the review's
+ * ({@link reviewCohortRank}), since these parts tell the player where to improve.
+ *
+ * @param matchBadge - The badge the player had in the match, or `null` for an unranked match.
+ * @param currentBadge - The badge the player has now, or `null` when it is unknown.
+ * @returns The tier above the deciding badge's, capped at the top tier (which compares with itself);
+ *   every rank when {@link cohortRankFor} gives every rank.
+ */
+export function tierAboveRank(matchBadge: number | null, currentBadge: number | null): CohortRank {
+  const rank = cohortRankFor(matchBadge, currentBadge);
+  return rank.kind === 'all' ? rank : { kind: 'tier', tier: Math.min(rank.tier + 1, TOP_TIER) };
+}
+
+/**
+ * Tell how the cohort of {@link tierAboveRank} relates to the rank the player had: the companion of
+ * {@link tierAboveRank}, as {@link reviewComparedWith} is of {@link reviewCohortRank}.
+ *
+ * @param matchBadge - The badge the player had in the match, or `null` for an unranked match.
+ * @param currentBadge - The badge the player has now, or `null` when it is unknown.
+ * @returns `every_rank` without a deciding badge; `own_tier` when the deciding badge is already in
+ *   the top tier; `tier_above` otherwise.
+ */
+export function tierAboveComparedWith(
+  matchBadge: number | null,
+  currentBadge: number | null,
+): ComparedWith {
+  const own = cohortRankFor(matchBadge, currentBadge);
+  if (own.kind === 'all') {
+    return 'every_rank';
+  }
+  return own.tier === TOP_TIER ? 'own_tier' : 'tier_above';
+}
+
+/**
  * The badges of a tier, as the community data filters them.
  *
  * @param tier - The tier, from 0 to 11.

@@ -82,9 +82,12 @@ export type BenchmarkKey =
 
 /**
  * The statistic of the deadlock-api's performance curve: the average of a cumulative counter, at
- * each time of the match, over a cohort.
+ * each time of the match, over a cohort. `given_total` is the healing and the barrier a player gave
+ * (`player_healing` + `player_barriering`, themselves included), which the support block compares;
+ * it is the only one a point may lack (see `CurvePoint`).
  */
-export type CurveStat = 'net_worth' | 'player_damage' | 'boss_damage' | 'kills' | 'deaths';
+export type CurveStat =
+  'net_worth' | 'player_damage' | 'boss_damage' | 'kills' | 'deaths' | 'given_total';
 
 /**
  * Where the community reference of a metric comes from:

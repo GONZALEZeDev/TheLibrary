@@ -56,7 +56,14 @@ const SECOND_ABILITY_ID = 7_002;
  * @returns The entry.
  */
 function shopItem(itemId: number, boughtAtS: number, soldAtS: number | null = null): ItemEntry {
-  return { itemId, timeS: boughtAtS, soldAtS, isShopItem: true, imbuedAbilityId: null };
+  return {
+    itemId,
+    timeS: boughtAtS,
+    soldAtS,
+    isShopItem: true,
+    imbuedAbilityId: null,
+    consumedByUpgrade: false,
+  };
 }
 
 /**
@@ -67,7 +74,14 @@ function shopItem(itemId: number, boughtAtS: number, soldAtS: number | null = nu
  * @returns The entry.
  */
 function abilityEntry(abilityId: number, timeS: number): ItemEntry {
-  return { itemId: abilityId, timeS, soldAtS: null, isShopItem: false, imbuedAbilityId: null };
+  return {
+    itemId: abilityId,
+    timeS,
+    soldAtS: null,
+    isShopItem: false,
+    imbuedAbilityId: null,
+    consumedByUpgrade: false,
+  };
 }
 
 /**

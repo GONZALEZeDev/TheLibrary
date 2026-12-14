@@ -72,14 +72,12 @@ const UNREADABLE = 'Cached item statistics are unreadable';
 const ACCOUNT_CHANGED = 'Item statistics not stored, the account changed';
 
 /**
- * The query parameters every request carries, whatever the tier: the mode, the period and the
- * duration window that holds a match of any length.
+ * The query parameters every request carries, whatever the tier: the mode and the period. The
+ * window of every length sends no duration bound (a bound that excludes no match is left out).
  */
 const ANY_LENGTH_FILTERS = {
   game_mode: 'normal',
   min_unix_timestamp: String(SINCE_UNIX_S),
-  min_duration_s: '0',
-  max_duration_s: '7000',
 };
 
 /** The query parameters of the requests for {@link TIER_7}: Emissary is badges 71 to 76. */

@@ -3,8 +3,9 @@
  * tab, read and built, so that the player never sees a tab fill in after the gate has opened.
  *
  * The page reads them all at once, in parallel, while the gate shows: the timeline tab and its map
- * replay, the damage and build tab, the players tab, and the comparison of the analysis with the
- * community when it has to be downloaded. The tabs mount later on the same queries and find them
+ * replay, the damage and build tab, the players tab, the purchases tab (whose references never hold
+ * it longer than the service's budget), and the comparison of the analysis with the community when
+ * it has to be downloaded. The tabs mount later on the same queries and find them
  * read (the queries stay fresh for a moment, see `TAB_STALE_TIME_MS`), so opening any tab of the
  * match then shows it whole at once.
  *
@@ -23,6 +24,7 @@
 import type { MatchId } from '../../../core/domain/match';
 import type { MatchAnalysisView } from '../../../services/analysis-view';
 import { useMatchReplay } from './replay/use-match-replay';
+import { usePurchasesTab } from './use-purchases-tab';
 import { needsCommunityData, useCommunityRefresh } from './use-match-analysis';
 import { useDamageTab, usePlayersTab } from './use-match-breakdown';
 import { useTimelineTab } from './use-match-timeline';
@@ -64,12 +66,17 @@ export function useMatchTabsReady(
   const replay = useMatchReplay(matchId, options);
   const damage = useDamageTab(matchId, options);
   const players = usePlayersTab(matchId, options);
-  const community = analysis?.kind === 'ready' ? analysis.analysis.community : null;
-  const refreshNeeded = archived && community !== null && needsCommunityData(community);
+  const purchases = usePurchasesTab(matchId, options);
+  const ready = analysis?.kind === 'ready' ? analysis.analysis : null;
+  // Two cohorts: the match's own, and the tier above that the support block compares with.
+  const refreshNeeded =
+    archived &&
+    ready !== null &&
+    (needsCommunityData(ready.community) || needsCommunityData(ready.support.community));
   const refresh = useCommunityRefresh(matchId, refreshNeeded);
   return (
     archived &&
-    [timeline, replay, damage, players].every(answered) &&
+    [timeline, replay, damage, players, purchases].every(answered) &&
     (!refreshNeeded || answered(refresh))
   );
 }

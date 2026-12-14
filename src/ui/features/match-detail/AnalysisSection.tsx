@@ -39,6 +39,8 @@ import { useAnalysisRun } from './AnalysisRun';
 import { InsightSummary } from './InsightSummary';
 import { MetricFamilies } from './MetricFamilies';
 import { PhaseTable } from './PhaseTable';
+import { PurchaseHighlights } from './PurchasesTab';
+import { SupportBlock } from './SupportBlock';
 import { useCommunityFetching, useMatchAnalysis } from './use-match-analysis';
 
 /** Props of {@link AnalysisSection}. */
@@ -103,6 +105,13 @@ export function AnalysisSection({ matchId }: AnalysisSectionProps) {
             <InsightSummary
               strengths={view.analysis.strengths}
               weaknesses={view.analysis.weaknesses}
+            />
+            <PurchaseHighlights matchId={matchId} />
+            <SupportBlock
+              block={view.analysis.support}
+              communityLoading={
+                view.analysis.support.community.kind === 'missing' && communityFetching
+              }
             />
             <PhaseTable phases={view.analysis.phases} />
             <MetricFamilies

@@ -176,13 +176,22 @@ export function comparePersonal(input: PersonalComparisonInput): PersonalCompari
 function readSeries(
   curve: readonly CurvePoint[],
   timeS: number,
-  read: (point: CurvePoint) => number,
+  read: (point: CurvePoint) => number | undefined,
 ): number | null {
   // Without a single point nothing is known about the cohort, not even the start of the match.
   if (curve.length === 0) {
     return null;
   }
-  const points = curve.map((point): readonly [number, number] => [point.timeS, read(point)]);
+  const points: (readonly [number, number])[] = [];
+  for (const point of curve) {
+    const value = read(point);
+    // A counter some point lacks (the healing + barrier given) is unknown on the whole curve:
+    // interpolating around the gap would read a line the cohort never drew.
+    if (value === undefined) {
+      return null;
+    }
+    points.push([point.timeS, value]);
+  }
   // A point of the cohort at 0 s speaks for itself: the implied start would shadow it.
   const hasStart = curve.some((point) => point.timeS === 0);
   return interpolate(hasStart ? points : [MATCH_START, ...points], timeS);

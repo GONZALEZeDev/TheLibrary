@@ -9,6 +9,7 @@
  *
  * @packageDocumentation
  */
+import type { TFunction } from 'i18next';
 import { Link } from '@tanstack/react-router';
 import { RotateCw, TriangleAlert } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
@@ -88,9 +89,9 @@ export function BuildsQueryGate({ title, children }: BuildsQueryGateProps) {
       </>
     );
   }
-  const { tooltipsById, itemsByClassName } = page.data;
+  const { tooltipsById, itemsByClassName, itemsById } = page.data;
   return (
-    <ItemDataContext value={{ tooltipsById, itemsByClassName }}>
+    <ItemDataContext value={{ tooltipsById, itemsByClassName, itemsById }}>
       {children(page.data)}
     </ItemDataContext>
   );
@@ -104,11 +105,7 @@ export function BuildsQueryGate({ title, children }: BuildsQueryGateProps) {
  * @param t - The translation function.
  * @returns The line, e.g. `26,738 matches · 58% won`.
  */
-export function buildStatsLine(
-  build: BuildView['build'],
-  language: string,
-  t: ReturnType<typeof useTranslation>['t'],
-): string {
+export function buildStatsLine(build: BuildView['build'], language: string, t: TFunction): string {
   return t('builds.list.stats', {
     matches: new Intl.NumberFormat(language).format(build.matches),
     winRate: new Intl.NumberFormat(language, { style: 'percent', maximumFractionDigits: 0 }).format(

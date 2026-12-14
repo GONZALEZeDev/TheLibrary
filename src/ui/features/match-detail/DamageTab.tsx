@@ -50,6 +50,7 @@ import {
 } from './analysis-format';
 import { DamageSourceCell, SOURCE_CELL } from './DamageSourceCell';
 import { EvidencePanel } from './EvidencePanel';
+import { ItemDataProvider } from '../builds/ItemDataProvider';
 import { FinalBuild } from './FinalBuild';
 import { useDamageTab } from './use-match-breakdown';
 
@@ -330,7 +331,9 @@ export function DamageTab({ matchId }: DamageTabProps) {
               renderTable(view.breakdown, damageTitleId, t, i18n.language)
             )}
           </section>
-          <FinalBuild build={view.build} />
+          <ItemDataProvider>
+            <FinalBuild build={view.build} />
+          </ItemDataProvider>
         </div>
       );
   }

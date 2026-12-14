@@ -293,15 +293,30 @@ export interface CohortQuery {
 }
 
 /**
+ * A match length no match reaches, in seconds: a longest duration from it on excludes no match.
+ * It is the upper bound of the analysis's longest duration window and of its window of every length.
+ */
+const NO_MATCH_LASTS_S = 7_000;
+
+/**
  * The query parameters every community request shares once its own ones are written: the period,
  * the duration window and, when the cohort has one, the badge range. They always come in this order
  * so that two requests of the same cohort produce the same URL.
+ *
+ * A bound of the duration window that excludes no match (a shortest duration of 0, a longest one
+ * from {@link NO_MATCH_LASTS_S}) is left out: the answer is the same, and deadlock-api answers a
+ * request without duration bounds in seconds, while any bound makes it compute the answer anew
+ * (20 s and more for `hero-stats`, which its gateway then cuts with a 504).
  *
  * @param query - The community.
  * @returns The parameters, without a leading `?` or `&`.
  */
 function cohortFilters(query: CohortQuery): string {
-  const period = `min_unix_timestamp=${String(query.sinceUnixS)}&min_duration_s=${String(query.minDurationS)}&max_duration_s=${String(query.maxDurationS)}`;
+  const bounds = [
+    query.minDurationS > 0 ? `&min_duration_s=${String(query.minDurationS)}` : '',
+    query.maxDurationS < NO_MATCH_LASTS_S ? `&max_duration_s=${String(query.maxDurationS)}` : '',
+  ].join('');
+  const period = `min_unix_timestamp=${String(query.sinceUnixS)}${bounds}`;
   const { badge } = query;
   return badge === null
     ? period
@@ -389,6 +404,53 @@ export function itemStatsRequest(query: CohortQuery): ApiRequest {
     endpoint: '/v1/analytics/item-stats',
     family: 'analytics',
   };
+}
+
+/**
+ * Request the purchases of each item by the players of a cohort, in the matches against each enemy
+ * hero: one row per item and per enemy hero (`bucket=enemy_hero`), which tells what Paige players buy
+ * against a hero. The purchase review asks it once per rank, for every match length.
+ *
+ * @param query - The cohort: the hero, the period, the window and the badge range.
+ * @returns The request (analytics budget).
+ */
+export function counterItemStatsRequest(query: CohortQuery): ApiRequest {
+  return {
+    url: `${DEADLOCK_API_BASE_URL}/v1/analytics/item-stats?hero_ids=${String(query.heroId)}&game_mode=normal&bucket=enemy_hero&${cohortFilters(query)}`,
+    endpoint: '/v1/analytics/item-stats',
+    family: 'analytics',
+  };
+}
+
+/**
+ * Request the purchases of each item by the players of a cohort, one row per item, optionally only
+ * among the players who bought a given item (the "players who built like you" of the purchase
+ * review, whose build has that item as its signature).
+ *
+ * @param query - The cohort: the hero, the period, the window and the badge range.
+ * @param includeItemId - Only the matches in which this item was bought, or `null` for all of them.
+ * @returns The request (analytics budget).
+ */
+export function itemRatesRequest(query: CohortQuery, includeItemId: number | null): ApiRequest {
+  const include = includeItemId === null ? '' : `include_item_ids=${String(includeItemId)}&`;
+  return {
+    url: `${DEADLOCK_API_BASE_URL}/v1/analytics/item-stats?hero_ids=${String(query.heroId)}&game_mode=normal&${include}${cohortFilters(query)}`,
+    endpoint: '/v1/analytics/item-stats',
+    family: 'analytics',
+  };
+}
+
+/**
+ * Request the statistics of every hero of a cohort (`hero-stats`): their totals of kills, deaths,
+ * assists, damage dealt and taken, which the purchase review turns into what each hero usually does
+ * at a rank. It is the endpoint of {@link heroSampleRequest}; the name is apart so that each reader
+ * keeps its own request.
+ *
+ * @param query - The cohort: the period, the window and the badge range (the hero is not sent).
+ * @returns The request (analytics budget).
+ */
+export function heroAveragesRequest(query: CohortQuery): ApiRequest {
+  return heroSampleRequest(query);
 }
 
 /**

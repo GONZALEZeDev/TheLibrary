@@ -143,6 +143,8 @@ export const FIXTURE_HERO_CATALOGUE: readonly RawCatalogueHero[] = [
   playable(15, 'Bebop', 'hero_bebop'),
   playable(20, 'Ivy', 'hero_tengu'),
   playable(35, 'Viscous', 'hero_viscous'),
+  // Only the purchase review's showcase match uses Victor (see `purchase-showcase.fixture.ts`).
+  playable(66, 'Victor', 'hero_victor'),
   playable(67, 'Paige', 'hero_bookworm', FIXTURE_PAIGE_ITEMS),
   { ...playable(88, 'Baba', 'hero_baba'), in_development: true },
   { ...playable(90, 'Retired Hero', 'hero_retired'), disabled: true, player_selectable: false },

@@ -23,7 +23,7 @@ import type {
   PhaseColumnView,
 } from '../../../services/analysis-view';
 import { createI18n } from '../../i18n/i18n';
-import { InsightSummary } from './InsightSummary';
+import { InsightSummary, SUMMARY_LINE_CLASSES } from './InsightSummary';
 import { PhaseTable } from './PhaseTable';
 
 /** The length of the match of most tests: 32 minutes and 14 seconds, so the three phases are reached. */
@@ -835,10 +835,12 @@ describe('InsightSummary', () => {
       // The label is text for the eye: neither hidden nor a heading (the section keeps its own title).
       const label = screen.getByText(input.label);
       expect(label).not.toHaveClass('sr-only');
-      expect(label).toHaveClass('text-fg-muted', 'font-medium');
+      // In the titles' face, so it never reads as one of the pills.
+      expect(label).toHaveClass('font-title', 'font-bold');
       expect(screen.queryByRole('heading')).not.toBeInTheDocument();
-      // It does not shrink when the pills crowd it: they wrap instead.
-      expect(label).toHaveClass('shrink-0');
+      // A column of its own, the width the purchases line under it shares: the first pills of
+      // both lines start at the same place.
+      expect(label.parentElement).toHaveClass(...SUMMARY_LINE_CLASSES.split(' '));
       // It stands first in the group it names, which holds the two lists and their own names.
       const group = screen.getByRole('group', { name: input.label });
       expect(group.firstElementChild).toBe(label);

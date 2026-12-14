@@ -177,6 +177,7 @@ describe('buildMatchContext', () => {
     expect(match.tracked).toEqual({
       slot: 3,
       team: 0,
+      heroId: PAIGE_HERO_ID,
       lane: 4,
       // The end-of-game figures of the player of slot 3, not of another one.
       kills: 3,
@@ -362,6 +363,29 @@ describe('buildMatchContext', () => {
     ]);
   });
 
+  it('reads every death, with or without a hero killer, in time order', () => {
+    const match = context({
+      players: {
+        10: died([
+          { game_time_s: 900, killer_player_slot: 0 },
+          { game_time_s: 600, killer_player_slot: 6 },
+        ]),
+        8: died([{ game_time_s: 450, killer_player_slot: TRACKED_SLOT }]),
+      },
+    });
+
+    // The environment's kill at 15:00 is a death all the same, with no killer.
+    expect(
+      match.deaths?.filter((death) => death.victimSlot === 10 || death.victimSlot === 8),
+    ).toEqual([
+      { timeS: 450, killerSlot: TRACKED_SLOT, victimSlot: 8 },
+      { timeS: 600, killerSlot: 6, victimSlot: 10 },
+      { timeS: 900, killerSlot: null, victimSlot: 10 },
+    ]);
+    // Unknown with the kills: a player's death details missing.
+    expect(context({ players: { 9: { death_details: undefined } } }).deaths).toBeNull();
+  });
+
   it('knows the kills only when every player has one death detail per death', () => {
     const killOfTracked = { game_time_s: 450, killer_player_slot: TRACKED_SLOT };
     const complete = { 8: died([killOfTracked]) };
@@ -409,6 +433,33 @@ describe('buildMatchContext', () => {
       { timeS: 540, stats: { net_worth: 6_000 } },
       { timeS: 720, stats: { net_worth: 9_000 } },
     ]);
+  });
+
+  it('reads the hero id of every player', () => {
+    const match = context();
+
+    // The fixture gives every other player the hero id 100 + their slot.
+    expect(match.enemies.map((player) => player.heroId)).toEqual([107, 108, 109, 110, 111, 112]);
+    expect(match.tracked.heroId).toBe(PAIGE_HERO_ID);
+  });
+
+  it('reads the support counters of the snapshots', () => {
+    const player = trackedWithStats([
+      {
+        time_stamp_s: 540,
+        self_healing: 20,
+        player_healing: 213,
+        player_barriering: 1_086,
+        damage_mitigated: 1_038,
+      },
+    ]);
+
+    expect(statAt(player, 'player_barriering', 540)).toBe(1_086);
+    expect(statAt(player, 'self_healing', 540)).toBe(20);
+    expect(statAt(player, 'player_healing', 540)).toBe(213);
+    expect(statAt(player, 'damage_mitigated', 540)).toBe(1_038);
+    // No snapshot holds the healing prevented: unknown, never 0.
+    expect(statAt(player, 'heal_prevented', 540)).toBeNull();
   });
 
   it('keeps of a snapshot only the statistics that are finite numbers from 0', () => {

@@ -363,12 +363,13 @@ export function formatPhaseTotal(total: number | null, stat: PhaseStat, language
 
 /**
  * Write a time of the game as `minutes:seconds` (`10:00`), like the duration of a match elsewhere.
+ * A time with decimals (an average minute of purchase from deadlock-api) is rounded to the second.
  *
  * @param seconds - The time, in seconds since the start of the match.
  * @returns The text.
  */
 export function formatGameTime(seconds: number): string {
-  return formatDuration(seconds);
+  return formatDuration(Math.round(seconds));
 }
 
 /** The figure and the phase a phase metric rates. */

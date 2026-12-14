@@ -76,6 +76,28 @@ export function useGameDataStatus() {
   });
 }
 
+/** Key of the item data of the match pages in the TanStack Query cache (the language follows). */
+export const ITEM_DATA_QUERY_KEY = ['item-data'] as const;
+
+/**
+ * The item data the match pages show their item cards with: the catalogue and the cards in the
+ * language of the UI (see `BuildsPageService.getItemData`). It changes with a game update only, so
+ * it is read once per language for the launch.
+ *
+ * @returns The TanStack Query result holding the item data.
+ */
+export function useItemDataQuery() {
+  const { builds } = useServices();
+  const language = useUiLanguage();
+  return useQuery({
+    queryKey: [...ITEM_DATA_QUERY_KEY, language],
+    queryFn: () => builds.getItemData(language),
+    staleTime: Number.POSITIVE_INFINITY,
+    // Without it, the items show as before, without their cards.
+    retry: false,
+  });
+}
+
 /**
  * The language the UI is shown in, as the services name it.
  *

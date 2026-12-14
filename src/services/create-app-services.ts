@@ -29,6 +29,8 @@ import { DeadlockApiService } from './deadlock-api.service';
 import { GameAssetService } from './game-asset.service';
 import { HeroCatalogService } from './hero-catalog.service';
 import { ItemBenchmarkService } from './item-benchmark.service';
+import { PurchaseBenchmarkService } from './purchase-benchmark.service';
+import { PurchaseReviewService } from './purchase-review.service';
 import { LinkedAccountRepository } from './linked-account.repository';
 import { MatchBreakdownService } from './match-breakdown.service';
 import { MatchDetailRepository } from './match-detail.repository';
@@ -299,6 +301,26 @@ export function createAppServices(adapters: AppAdapters, options: AppServicesOpt
     heroes,
     logger,
   });
+  // Reviews the purchases of a match from its archive (through the very `reader` above), the rank
+  // of the account, the item catalogue and the purchase references of the tier above, which only
+  // this review downloads: like the review's item statistics, they share the one `api` and cache.
+  const purchases = new PurchaseReviewService({
+    accountSource: linkedAccounts,
+    details: detailRepository,
+    reader,
+    accounts: linkedAccounts,
+    purchases: new PurchaseBenchmarkService({
+      api,
+      cache: apiCache,
+      accountSource: linkedAccounts,
+      logger,
+      now,
+    }),
+    assets,
+    heroes,
+    logger,
+    now,
+  });
   // Deletes the data of an account from the very instances the other services work with, so that
   // nothing of an account stays in a repository, the archive or the memory of the detail queue.
   const accountData = new AccountDataService({
@@ -349,6 +371,7 @@ export function createAppServices(adapters: AppAdapters, options: AppServicesOpt
     timeline,
     replay,
     review,
+    purchases,
     storage,
     // Given to the interface as it is: the detailed log and the log folder need no service. The
     // settings page saves the switch through `settings` and applies it through `diagnostics`.

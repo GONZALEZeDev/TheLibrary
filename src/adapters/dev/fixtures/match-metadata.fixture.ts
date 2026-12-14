@@ -47,6 +47,13 @@ import { RANKED_MATCH_MODE } from '../../../core/match-detail/detail-status';
 import { between, createRandom, pick, shuffled } from './fixture-random';
 import type { Random } from './fixture-random';
 import { FIXTURE_HERO_CATALOGUE } from './heroes.fixture';
+import {
+  applyPurchaseShowcase,
+  PURCHASE_SHOWCASE_MATCH_ID,
+  SHOWCASE_ONLY_HERO_IDS,
+  showcaseDeaths,
+  showcaseSeats,
+} from './purchase-showcase.fixture';
 import { createMatchDamage } from './match-damage.fixture';
 import type { MatchDamage } from './match-damage.fixture';
 import type { RawMatchHistoryRow } from './match-history.fixture';
@@ -208,6 +215,12 @@ const DEATHS_SEED = 0x3c6ef372;
 const PATH_RESOLUTION = 16_383;
 
 /**
+ * The barrier a player gave in all, as a multiple of what they gave their teammates: the rest went
+ * on themselves (Paige's own barrier is about half of what she gives, in real matches).
+ */
+const SELF_BARRIER_SHARE = 1.5;
+
+/**
  * The players walk on a coarse grid of this many steps across the map, written at
  * {@link PATH_RESOLUTION}: one step is about 64 game units.
  */
@@ -336,17 +349,25 @@ export function createMatchMetadataFixture(row: RawMatchHistoryRow, accountId: A
   // The objectives and the mid boss kills have their own generator, like the others above.
   const mapEventsRandom = createRandom(row.match_id ^ MAP_EVENTS_SEED);
   const durationS = row.match_duration_s;
-  const seats = seatPlayers(random, analysisRandom, row, accountId);
+  // The match of the purchase review's demo changes a few heroes and deaths where they are made,
+  // so that everything drawn from them stays consistent (see `purchase-showcase.fixture.ts`).
+  const showcase = row.match_id === PURCHASE_SHOWCASE_MATCH_ID;
+  const drawnSeats = seatPlayers(random, analysisRandom, row, accountId);
+  const seats = showcase ? showcaseSeats(drawnSeats) : drawnSeats;
   const deaths = createDeaths(random, deathsRandom, row, seats);
+  if (showcase) {
+    showcaseDeaths(deaths, seats);
+  }
   const paths = seats.map((seat) => createPath(random, seat, durationS));
   placeAroundTrackedDeaths(deathsRandom, row.match_id, seats, deaths, paths);
   const timeline: Timeline = { deaths, paths, snapshotTimes: snapshotTimes(durationS) };
   // The items and the damage matrix have a generator of their own too. The `player_damage` of the
   // snapshots is read from the matrix, so the two always agree.
   const damage = createMatchDamage(createRandom(row.match_id ^ DAMAGE_SEED), seats, durationS);
-  const players = seats.map((seat) =>
+  const drawnPlayers = seats.map((seat) =>
     createPlayer(random, analysisRandom, row, seat, timeline, damage),
   );
+  const players = showcase ? applyPurchaseShowcase(drawnPlayers, accountId) : drawnPlayers;
   const topThree = topThreeRanks(players);
   return {
     match_info: {
@@ -522,8 +543,13 @@ function seatPlayers(
 
   // A hero is played once per team: the teammates leave the tracked hero out, the opponents may
   // play it (a mirror match).
+  // The heroes only the purchase showcase uses are never drawn, so that adding them moved no draw.
   const playable = FIXTURE_HERO_CATALOGUE.filter(
-    (hero) => hero.player_selectable && !hero.disabled && !hero.in_development,
+    (hero) =>
+      hero.player_selectable &&
+      !hero.disabled &&
+      !hero.in_development &&
+      !SHOWCASE_ONLY_HERO_IDS.has(hero.id),
   ).map((hero) => hero.id);
   const teammateHeroes = shuffled(random, playable).filter((heroId) => heroId !== row.hero_id);
   const opponentHeroes = shuffled(random, playable);
@@ -1162,13 +1188,19 @@ function createStats(
       denies: Math.round(totals.denies * fraction),
       player_damage: damageAt(timeS),
       player_damage_taken: Math.round(totals.damageTaken * fraction),
-      player_healing: Math.round(totals.healing * fraction),
+      // The healing the player gave in all, themselves included, as the API counts it: their own
+      // healing (`self_healing`) plus the healing of their teammates.
+      player_healing: Math.round((totals.healing + totals.teammateHealing) * fraction),
+      self_healing: Math.round(totals.healing * fraction),
       // Objectives fall late in the match, like souls.
       boss_damage: Math.round(totals.bossDamage * fraction ** 1.4),
       shots_hit: Math.round(totals.shotsHit * fraction),
       shots_missed: Math.round(totals.shotsMissed * fraction),
       teammate_healing: Math.round(totals.teammateHealing * fraction),
       teammate_barriering: Math.round(totals.teammateBarriering * fraction),
+      // The barrier given in all, themselves included: their teammates' plus half as much again on
+      // themselves (derived, so that no draw moves).
+      player_barriering: Math.round(totals.teammateBarriering * SELF_BARRIER_SHARE * fraction),
       max_health: 650 + Math.round(fraction * 1_350),
     };
   });

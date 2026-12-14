@@ -18,6 +18,9 @@ import {
   heroesRequest,
   itemDetailRequest,
   itemStatsRequest,
+  counterItemStatsRequest,
+  itemRatesRequest,
+  heroAveragesRequest,
   itemsRequest,
   matchHistoryRequest,
   mapRequest,
@@ -270,8 +273,12 @@ describe('itemStatsRequest', () => {
     maxDurationS: ANY_LENGTH_WINDOW.maxS,
   };
 
-  /** The parameters of that cohort: the period, then the whole length range. */
-  const ANY_LENGTH_PARAMS = 'min_unix_timestamp=1789862400&min_duration_s=0&max_duration_s=7000';
+  /**
+   * The parameters of that cohort: the period alone. A duration bound that excludes no match is not
+   * sent: with one, deadlock-api computes the answer anew (20 s and more, then a 504), without it
+   * the answer is ready in seconds.
+   */
+  const ANY_LENGTH_PARAMS = 'min_unix_timestamp=1789862400';
 
   it('builds the item-stats request with the minute buckets', () => {
     // `bucket=game_time_min` splits every item by the minute it was bought; `min_matches=1` keeps
@@ -289,9 +296,56 @@ describe('itemStatsRequest', () => {
     );
   });
 
+  it('leaves out the bound of the shortest and of the longest window, which excludes no match', () => {
+    expect(
+      itemStatsRequest({ ...ALL_RANKS_COHORT, minDurationS: 0, maxDurationS: 1_199 }).url,
+    ).toMatch(/&min_unix_timestamp=1789862400&max_duration_s=1199$/);
+    expect(
+      itemStatsRequest({ ...ALL_RANKS_COHORT, minDurationS: 2_700, maxDurationS: 7_000 }).url,
+    ).toMatch(/&min_unix_timestamp=1789862400&min_duration_s=2700$/);
+  });
+
   it('sends the duration window of the query', () => {
     // The builder has no window of its own: the caller decides (the review passes every length).
     expect(itemStatsRequest(ALL_RANKS_COHORT).url).toContain(`&${WINDOW_PARAMS}`);
+  });
+});
+
+describe('purchase review requests', () => {
+  /** A cohort of every match length at tier 4, as the purchase review asks for. */
+  const TIER_4_ANY_LENGTH: CohortQuery = {
+    ...ALL_RANKS_COHORT,
+    minDurationS: ANY_LENGTH_WINDOW.minS,
+    maxDurationS: ANY_LENGTH_WINDOW.maxS,
+    badge: { min: 41, max: 46 },
+  };
+
+  /** The parameters of that cohort. */
+  const PARAMS = `min_unix_timestamp=1789862400${TIER_4_PARAMS}`;
+
+  it('asks for the purchases of each item against each enemy hero', () => {
+    expect(counterItemStatsRequest(TIER_4_ANY_LENGTH)).toEqual({
+      url: `https://api.deadlock-api.com/v1/analytics/item-stats?hero_ids=67&game_mode=normal&bucket=enemy_hero&${PARAMS}`,
+      endpoint: '/v1/analytics/item-stats',
+      family: 'analytics',
+    });
+  });
+
+  it('asks for the purchases of each item, and of the players who bought an item', () => {
+    expect(itemRatesRequest(TIER_4_ANY_LENGTH, null).url).toBe(
+      `https://api.deadlock-api.com/v1/analytics/item-stats?hero_ids=67&game_mode=normal&${PARAMS}`,
+    );
+    expect(itemRatesRequest(TIER_4_ANY_LENGTH, 690_458_959).url).toBe(
+      `https://api.deadlock-api.com/v1/analytics/item-stats?hero_ids=67&game_mode=normal&include_item_ids=690458959&${PARAMS}`,
+    );
+  });
+
+  it('asks for the statistics of every hero of the cohort', () => {
+    expect(heroAveragesRequest(TIER_4_ANY_LENGTH)).toEqual({
+      url: `https://api.deadlock-api.com/v1/analytics/hero-stats?game_mode=normal&${PARAMS}`,
+      endpoint: '/v1/analytics/hero-stats',
+      family: 'analytics',
+    });
   });
 });
 

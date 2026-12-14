@@ -355,8 +355,9 @@ describe('useCommunityRefresh', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(refresh).toHaveBeenCalledWith(matchId);
     expect(read).toHaveBeenCalledTimes(2);
-    // One download: the sizes of the cohort, its benchmarks and its curve.
-    expect(communityRequests().length - requestsBefore).toBe(3);
+    // One download per cohort (the match's, and the tier above for the support block): the size of
+    // each cohort, its benchmarks and its curve.
+    expect(communityRequests().length - requestsBefore).toBe(6);
   });
 
   it('answers only once the analysis shows the new data', async () => {

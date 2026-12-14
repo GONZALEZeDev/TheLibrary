@@ -260,6 +260,23 @@ describe('BuildsPageService.getBuildsPage', () => {
     expect(page?.tooltipsById.size).toBe(0);
   });
 
+  it('gives the item data alone, for the item cards of a match page', async () => {
+    const { builds, state, assets } = setUp();
+
+    const data = await builds.getItemData('fr');
+
+    // Nothing of the page is downloaded: the catalogue and the cards only.
+    expect(state.calls.filter((call) => call.startsWith('build'))).toEqual([]);
+    expect(data.itemsById.get(3)?.cost).toBe(6400);
+    expect(data.itemsByClassName.get('upgrade_3')?.id).toBe(3);
+    expect(data.tooltipsById.get(1)).toEqual({ itemId: 1, sections: [] });
+    // Without the cards, the items are still given.
+    assets.getItemTooltips = () => Promise.reject(new AppError('network', 'Offline'));
+    const withoutCards = await builds.getItemData('fr');
+    expect(withoutCards.tooltipsById.size).toBe(0);
+    expect(withoutCards.itemsById.size).toBeGreaterThan(0);
+  });
+
   it('tells whether a game update came out since the item data was kept', async () => {
     const { builds, state } = setUp();
 

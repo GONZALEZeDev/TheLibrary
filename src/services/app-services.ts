@@ -19,6 +19,7 @@ import type { MatchReplayService } from './match-replay.service';
 import type { MatchTimelineService } from './match-timeline.service';
 import type { MatchesService } from './matches.service';
 import type { PaigePageService } from './paige-page.service';
+import type { PurchaseReviewService } from './purchase-review.service';
 import type { ReviewService } from './review.service';
 import type { SettingsService } from './settings.service';
 import type { StorageService } from './storage.service';
@@ -58,6 +59,11 @@ export interface AppServices {
   readonly replay: MatchReplayService;
   /** Review of the last Paige matches: the comparison with the tier above and with the matches before. */
   readonly review: ReviewService;
+  /**
+   * Purchase review of the Paige matches: the enemies who weighed on a match, their counters, the
+   * key items of the build's style, against the tier above.
+   */
+  readonly purchases: PurchaseReviewService;
   /** Size of the archive folder: what the archives take, and the limit the player chose. */
   readonly storage: StorageService;
   /** The detailed log switch and the log folder, for the diagnostics of the settings page. */

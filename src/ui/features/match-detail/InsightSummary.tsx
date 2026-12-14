@@ -16,6 +16,17 @@ import { useTranslation } from 'react-i18next';
 import type { Insight } from '../../../core/analysis/insights/insights';
 import { INSIGHT_STYLE, metricLabel } from './analysis-format';
 
+/**
+ * The layout of a line of the summary, shared with the purchases line under it: a column of fixed
+ * width for the title, then the pills. The first pill of every line starts at the same place, and
+ * a narrow window puts the pills under the title.
+ */
+export const SUMMARY_LINE_CLASSES =
+  'grid gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] sm:items-start';
+
+/** The title of a line of the summary: in the titles' face, so it never reads as one of the pills. */
+export const SUMMARY_TITLE_CLASSES = 'font-title text-base leading-8 font-bold text-fg';
+
 /** Props of {@link InsightSummary}. */
 export interface InsightSummaryProps {
   /** The metrics that stood out for the better, strongest first. */
@@ -72,20 +83,14 @@ export function InsightSummary({ strengths, weaknesses }: InsightSummaryProps) {
   const nothingStandsOut = strengths.length === 0 && weaknesses.length === 0;
 
   return (
-    <div
-      role="group"
-      aria-labelledby={labelId}
-      className="flex flex-wrap items-baseline gap-x-4 gap-y-2"
-    >
-      <p id={labelId} className="max-w-full shrink-0 text-sm font-medium text-fg-muted">
+    <div role="group" aria-labelledby={labelId} className={SUMMARY_LINE_CLASSES}>
+      <p id={labelId} className={SUMMARY_TITLE_CLASSES}>
         {t('analysis.summaryTitle')}
       </p>
       {nothingStandsOut ? (
-        <p className="text-sm text-fg-muted">{t('analysis.noInsight')}</p>
+        <p className="text-sm leading-8 text-fg-muted">{t('analysis.noInsight')}</p>
       ) : (
-        // The basis is the least width the pills need to stay beside the label: under it they wrap
-        // to the next line. Over it they take what the label leaves.
-        <div className="flex min-w-0 grow basis-64 flex-wrap gap-x-6 gap-y-2">
+        <div className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
           {renderPills(strengths, t('analysis.strengths'), t, i18n.language)}
           {renderPills(weaknesses, t('analysis.weaknesses'), t, i18n.language)}
         </div>

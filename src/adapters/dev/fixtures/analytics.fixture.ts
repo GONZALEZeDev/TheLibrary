@@ -12,6 +12,7 @@
  * @packageDocumentation
  */
 import { PAIGE_HERO_ID, type HeroId } from '../../../core/domain/hero';
+import { FIXTURE_HERO_CATALOGUE } from './heroes.fixture';
 import {
   FIXTURE_ITEM_CATALOGUE,
   FIXTURE_RESISTANCE_ITEM_IDS,
@@ -44,6 +45,12 @@ export interface RawHeroSample {
   readonly losses: number;
   /** The number of matches the hero was played in: `wins + losses`. */
   readonly matches: number;
+  /** The totals over those matches that the purchase review reads (what a hero usually does). */
+  readonly total_kills: number;
+  readonly total_deaths: number;
+  readonly total_assists: number;
+  readonly total_player_damage: number;
+  readonly total_player_damage_taken: number;
 }
 
 /**
@@ -172,8 +179,8 @@ interface CounterGrowth {
 }
 
 /**
- * The counters of the curve: the five the app reads and one it ignores, shaped after the community
- * of Paige (about 25 000 souls and 2.7 kills after 25 minutes).
+ * The counters of the curve: the five the app reads, the healing and barrier it sums, and one it
+ * ignores, shaped after the community of Paige (about 25 000 souls and 2.7 kills after 25 minutes).
  */
 const CURVE_COUNTERS: Readonly<Record<string, CounterGrowth>> = {
   net_worth: { linear: 8.4, quadratic: 0.0055, spread: 0.14 },
@@ -182,6 +189,9 @@ const CURVE_COUNTERS: Readonly<Record<string, CounterGrowth>> = {
   kills: { linear: 0.00177, quadratic: 0, spread: 0.9 },
   deaths: { linear: 0.00233, quadratic: 0, spread: 0.65 },
   assists: { linear: 0.0064, quadratic: 0, spread: 0.55 },
+  // The healing and barrier given, shaped after a live answer (about 4 000 and 7 700 at 30:00).
+  player_healing: { linear: 0.5, quadratic: 0.00095, spread: 0.6 },
+  player_barriering: { linear: 2, quadratic: 0.0013, spread: 0.48 },
 };
 
 /** The time of the first point of the curve, and the distance between the points up to 900 s. */
@@ -255,18 +265,55 @@ export function createPerformanceCurveFixture(
  * @returns The row, with its total of matches.
  */
 function heroSample(heroId: HeroId, wins: number, losses: number): RawHeroSample {
-  return { hero_id: heroId, wins, losses, matches: wins + losses };
+  const matches = wins + losses;
+  return {
+    hero_id: heroId,
+    wins,
+    losses,
+    matches,
+    total_kills: matches * HERO_AVERAGE.kills,
+    total_deaths: matches * HERO_AVERAGE.deaths,
+    total_assists: matches * HERO_AVERAGE.assists,
+    total_player_damage: matches * HERO_AVERAGE.playerDamage,
+    total_player_damage_taken: matches * HERO_AVERAGE.damageTaken,
+  };
 }
 
 /**
+ * What every hero does per match in the hero statistics of the fixtures: on the scale of the fixture
+ * matches (whose players deal 20 000 to 55 000 damage and take 35 000 to 52 000), so that only the
+ * players who stand out are threats in the purchase review.
+ */
+const HERO_AVERAGE = {
+  kills: 5.5,
+  deaths: 5.5,
+  assists: 13,
+  playerDamage: 35_000,
+  damageTaken: 45_000,
+} as const;
+
+/** Wins and losses of the heroes of the catalogue that have no row of their own below. */
+const OTHER_HERO_RECORD = { wins: 1_010, losses: 990 } as const;
+
+/**
  * Imitate what deadlock-api answers to `GET /v1/analytics/hero-stats`: one row per hero. Paige holds
- * 2422 matches (1439 won, 983 lost), and two other heroes of the hero catalogue of the fixtures
- * have a row too. The answer does not depend on the cohort asked for.
+ * 2422 matches (1439 won, 983 lost), and every other playable hero of the hero catalogue of the
+ * fixtures has a row too, with the totals of {@link HERO_AVERAGE} per match. The answer does not
+ * depend on the cohort asked for.
  *
  * @returns The raw rows of the answer.
  */
 export function createHeroSamplesFixture(): RawHeroSample[] {
-  return [heroSample(1, 1190, 920), heroSample(2, 1021, 853), heroSample(PAIGE_HERO_ID, 1439, 983)];
+  const named = [
+    heroSample(1, 1190, 920),
+    heroSample(2, 1021, 853),
+    heroSample(PAIGE_HERO_ID, 1439, 983),
+  ];
+  // Every other playable hero of the catalogue, so that the purchase review knows each enemy.
+  const others = FIXTURE_HERO_CATALOGUE.filter(
+    (hero) => hero.player_selectable && !named.some((row) => row.hero_id === hero.id),
+  ).map((hero) => heroSample(hero.id, OTHER_HERO_RECORD.wins, OTHER_HERO_RECORD.losses));
+  return [...named, ...others];
 }
 
 /** The first minute of the game the item statistics hold purchases of. */

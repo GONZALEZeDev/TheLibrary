@@ -79,6 +79,29 @@ function rawPointWithout(gameTime: number, field: string): Record<string, unknow
 }
 
 describe('parsePerformanceCurve', () => {
+  it('reads the healing + barrier given as one counter, the two deviations combined', () => {
+    const [point] = parsePerformanceCurve([
+      rawPoint(540, {
+        player_healing_avg: 345,
+        player_healing_std: 300,
+        player_barriering_avg: 955,
+        player_barriering_std: 400,
+      }),
+    ]);
+
+    expect(point?.avg.given_total).toBe(1_300);
+    // √(300² + 400²): the two counters read as independent.
+    expect(point?.std.given_total).toBe(500);
+  });
+
+  it('keeps a point without healing or barrier, with no healing + barrier', () => {
+    const [point] = parsePerformanceCurve([rawPoint(540, { player_healing_avg: 345 })]);
+
+    expect(point?.avg.player_damage).toBe(540 * 5);
+    expect(point?.avg.given_total).toBeUndefined();
+    expect(point?.std.given_total).toBeUndefined();
+  });
+
   it('parses the curve points sorted', () => {
     const body = [rawPoint(900), rawPoint(180), rawPoint(1200), rawPoint(540)];
 

@@ -2,8 +2,9 @@
  * An item of the Builds tab, drawn like the game's own item tiles: tinted by its slot (orange for
  * weapon, green for vitality, purple for spirit), with its ACTIVE or IMBUE tag.
  *
- * It comes in two sizes: a small icon for the summary of a collapsed build, and a tile with the
- * name for the popular items and the detail of a build. A tile may also carry the share of matches
+ * It comes in three sizes: a small icon for the summary of a collapsed build, a larger square for
+ * the purchases of a match (its name beside it, written by the page), and a tile with the name for
+ * the popular items and the detail of a build. A tile may also carry the share of matches
  * the item is bought in, and, at its foot in a light green band, the ability its author chose to
  * imbue. A small green mark tells that the author wrote a note on the item.
  *
@@ -39,14 +40,22 @@ const NO_SLOT_CLASSES = 'border-border bg-surface-raised';
 export interface ItemCardProps {
   /** The item, from the item catalogue. */
   readonly item: CatalogueItem;
-  /** `icon`: a small tinted square with the picture; `card`: the picture, the tags and the name. */
-  readonly size: 'icon' | 'card';
+  /**
+   * `icon`: a small tinted square with the picture; `square`: a larger one (56 px), for a page that
+   * writes the name beside it; `card`: the picture, the tags and the name.
+   */
+  readonly size: 'icon' | 'square' | 'card';
   /** The author's note on the item, if any. */
   readonly note?: string | null;
   /** The ability the author chose to imbue with the item, if the catalogue knows it. */
   readonly imbueTarget?: CatalogueItem | null;
   /** The share of the matches the item is bought in, from 0 to 1 (a tile only). */
   readonly pickRate?: number;
+  /**
+   * Whether the page writes the item's name beside an icon or a square: the square then holds no
+   * hidden name of its own, which would be read twice. `false` by default.
+   */
+  readonly nameBeside?: boolean;
 }
 
 /**
@@ -120,7 +129,14 @@ function TileFace({
  *
  * @returns The tile, named after the item, with its card as its description.
  */
-export function ItemCard({ item, size, note = null, imbueTarget = null, pickRate }: ItemCardProps) {
+export function ItemCard({
+  item,
+  size,
+  note = null,
+  imbueTarget = null,
+  pickRate,
+  nameBeside = false,
+}: ItemCardProps) {
   const panelId = useId();
   const { tooltipsById, itemsByClassName } = useItemData();
   const { wrapperRef, panelRef, dismissed, handlers } = useHoverPanel('start', item.id);
@@ -145,15 +161,23 @@ export function ItemCard({ item, size, note = null, imbueTarget = null, pickRate
       {...handlers}
       className="group relative rounded focus-visible:outline-2"
     >
-      {size === 'icon' ? (
+      {size === 'card' ? null : (
         <span
           data-item-tile
-          className={`relative flex size-10 items-center justify-center rounded border ${tint}`}
+          className={`relative flex items-center justify-center rounded border transition-colors group-hover:border-fg-muted ${tint} ${
+            size === 'icon' ? 'size-10' : 'size-14'
+          }`}
         >
-          <GamePicture src={item.imageUrl} size="medium" fit="contain" fallback="none" />
-          <span className="sr-only">{name}</span>
+          <GamePicture
+            src={item.imageUrl}
+            size={size === 'icon' ? 'medium' : 'large'}
+            fit="contain"
+            fallback="none"
+          />
+          {!nameBeside && <span className="sr-only">{name}</span>}
         </span>
-      ) : (
+      )}
+      {size === 'card' && (
         <div
           data-item-tile
           className={`relative flex w-24 flex-col rounded border transition-colors group-hover:border-fg-muted ${tint}`}

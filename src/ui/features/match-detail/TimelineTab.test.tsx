@@ -47,14 +47,14 @@ type Timeline = Extract<TimelineTabView, { kind: 'timeline' }>;
 /** The texts of the tab, by language. */
 const STRINGS = {
   en: {
-    tabs: ['Analysis', 'Timeline', 'Damage and build', 'Players'],
+    tabs: ['Analysis', 'Purchases', 'Timeline', 'Damage and build', 'Players'],
     chartTitle: 'Souls over the match',
     deathsTitle: 'Your deaths · 2 · 1 avoidable',
     unreadable: 'This match cannot be read.',
     storageError: 'Local data could not be read or saved.',
   },
   fr: {
-    tabs: ['Analyse', 'Chronologie', 'Dégâts et build', 'Joueurs'],
+    tabs: ['Analyse', 'Achats', 'Chronologie', 'Dégâts et build', 'Joueurs'],
     chartTitle: 'Âmes au fil de la partie',
     deathsTitle: 'Tes morts · 2 · dont 1 évitable',
     unreadable: 'Impossible de lire cette partie.',
@@ -366,15 +366,18 @@ describe('the timeline tab in the match page', () => {
     });
   });
 
-  it.each(LANGUAGES)('shows the timeline tab second, in %s', async (language) => {
-    const testServices = await synchronised();
-    await renderMatchDetail(ARCHIVED_ID, testServices, { language });
+  it.each(LANGUAGES)(
+    'shows the timeline tab third, after the purchases, in %s',
+    async (language) => {
+      const testServices = await synchronised();
+      await renderMatchDetail(ARCHIVED_ID, testServices, { language });
 
-    await screen.findByRole('tab', { selected: true });
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(
-      STRINGS[language].tabs,
-    );
-  });
+      await screen.findByRole('tab', { selected: true });
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(
+        STRINGS[language].tabs,
+      );
+    },
+  );
 
   it('opens the timeline tab by a click and keeps it in the address', async () => {
     const user = userEvent.setup();

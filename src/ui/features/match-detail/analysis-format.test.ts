@@ -432,6 +432,10 @@ describe('formatGameTime', () => {
     { seconds: 1500, time: '25:00' },
     { seconds: 1934, time: '32:14' },
     { seconds: 4505, time: '75:05' },
+    // An average minute of purchase (deadlock-api's averages carry decimals): to the nearest second.
+    { seconds: 1864.853726973282846, time: '31:05' },
+    { seconds: 679.5179706, time: '11:20' },
+    { seconds: 59.6, time: '1:00' },
   ])('writes $seconds seconds as $time', ({ seconds, time }) => {
     expect(formatGameTime(seconds)).toBe(time);
   });

@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { parseHeroAverages } from '../../../core/deadlock-api/purchase-stats.schema';
 import { describe, expect, it } from 'vitest';
 import type { CurveStat } from '../../../core/analysis/metric';
 import { RESISTANCE_ITEMS } from '../../../core/analysis/review/resistance-items';
@@ -43,13 +44,14 @@ import {
 } from './assets.fixture';
 import { FIXTURE_ACCOUNT_ID } from './match-history.fixture';
 
-/** The five counters of the curve the app reads. */
+/** The counters of the curve the app reads: the five of every point, and the healing + barrier. */
 const CURVE_STATS: readonly CurveStat[] = [
   'net_worth',
   'player_damage',
   'boss_damage',
   'kills',
   'deaths',
+  'given_total',
 ];
 
 /** The minutes around which the purchases of an item of each tier peak: the first and the last. */
@@ -152,7 +154,8 @@ describe('createPerformanceCurveFixture', () => {
     expect(points.length).toBeGreaterThan(10);
     for (const stat of CURVE_STATS) {
       for (const field of ['avg', 'std'] as const) {
-        const values = points.map((point) => point[field][stat]);
+        // A missing counter reads as NaN, which no sorted list holds: the check then fails.
+        const values = points.map((point) => point[field][stat] ?? Number.NaN);
         expect(values, `${stat} ${field}`).toEqual(
           values.toSorted((first, second) => first - second),
         );
@@ -191,6 +194,19 @@ describe('createHeroSamplesFixture', () => {
     expect(parseHeroSample(body, 1)).toBeGreaterThan(0);
     expect(parseHeroSample(body, 2)).toBeGreaterThan(0);
     expect(parseHeroSample(body, 999)).toBe(0);
+  });
+
+  it('gives every playable hero of the catalogue the averages the purchase review reads', () => {
+    const averages = parseHeroAverages(body);
+
+    // On the scale of the fixture matches: 35 000 damage dealt, 45 000 taken, 5.5 deaths a match.
+    expect(averages.get(3)).toMatchObject({
+      playerDamage: 35_000,
+      damageTaken: 45_000,
+      deaths: 5.5,
+    });
+    expect(averages.get(66)?.kills).toBe(5.5);
+    expect(averages.get(PAIGE_HERO_ID)?.matches).toBe(2422);
   });
 
   it('has one row per hero', () => {

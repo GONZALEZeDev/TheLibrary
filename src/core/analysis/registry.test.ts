@@ -245,8 +245,8 @@ describe('METRICS', () => {
 });
 
 describe('PROJECTION_VERSION', () => {
-  it('is 4: the projection also stores the avoidable deaths of each match', () => {
-    expect(PROJECTION_VERSION).toBe(4);
+  it('is 5: the projection also stores the support figures of each match', () => {
+    expect(PROJECTION_VERSION).toBe(5);
   });
 });
 

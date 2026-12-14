@@ -1,8 +1,9 @@
 /**
- * What every item tile of the Builds tab needs beyond its own item to draw its hover card: the
- * cards of the items in the language of the UI, and the items by class name (a card names the
- * items its item is built from). The pages of the tab provide it once, from the Builds page, so that
- * the tiles do not take it through every component between them.
+ * What every item tile needs beyond its own item to draw its hover card: the cards of the items in
+ * the language of the UI, and the items by class name (a card names the items its item is built
+ * from), and by id (a page that only knows an item's id finds it there). The Builds page provides
+ * it to its pages, and `ItemDataProvider` to the tabs of a match, so that the tiles do not take it
+ * through every component between them.
  *
  * @packageDocumentation
  */
@@ -16,10 +17,16 @@ export interface ItemData {
   readonly tooltipsById: ReadonlyMap<number, ItemTooltip>;
   /** The item catalogue, by class name. */
   readonly itemsByClassName: ReadonlyMap<string, CatalogueItem>;
+  /** The item catalogue, by id. */
+  readonly itemsById: ReadonlyMap<number, CatalogueItem>;
 }
 
 /** No item data: the tiles then show their cards with what their own item says. */
-const NO_ITEM_DATA: ItemData = { tooltipsById: new Map(), itemsByClassName: new Map() };
+export const NO_ITEM_DATA: ItemData = {
+  tooltipsById: new Map(),
+  itemsByClassName: new Map(),
+  itemsById: new Map(),
+};
 
 /** The context of the item data of the tab. */
 export const ItemDataContext = createContext<ItemData>(NO_ITEM_DATA);

@@ -52,6 +52,11 @@ import {
   createHeroBuildStatsFixture,
   createPopularItemsFixture,
 } from './fixtures/builds.fixture';
+import {
+  createCounterRatesFixture,
+  createPurchaseBaselineFixture,
+  createStyleRatesFixture,
+} from './fixtures/purchase-showcase.fixture';
 import { FIXTURE_HERO_CATALOGUE } from './fixtures/heroes.fixture';
 import {
   FIXTURE_PAIGE_ABILITIES,
@@ -378,11 +383,24 @@ function answerCommunityRequest(path: string, trackedAccountId: AccountId): Http
   const itemStatsRoute = ITEM_STATS_PATH.exec(path);
   if (itemStatsRoute !== null) {
     const [, query = ''] = itemStatsRoute;
-    return jsonResponse(
-      new URLSearchParams(query).has('bucket')
-        ? createItemStatsFixture()
-        : createPopularItemsFixture(),
-    );
+    const parameters = new URLSearchParams(query);
+    const bucket = parameters.get('bucket');
+    const includeItemId = parameters.get('include_item_ids');
+    // The purchase review's three requests: against each enemy hero, among the players who bought
+    // an item, and in every match of a cohort. The last one is told from the Builds tab's popular
+    // items by its badge range, which the popular items never carry (both leave out the duration,
+    // the review asking for every length). A review compared with every rank gets the popular
+    // items instead, which have the same shape: the demo always has a tier to compare with.
+    if (bucket === 'enemy_hero') {
+      return jsonResponse(createCounterRatesFixture());
+    }
+    if (includeItemId !== null) {
+      return jsonResponse(createStyleRatesFixture(Number(includeItemId)));
+    }
+    if (bucket === null && parameters.has('min_average_badge')) {
+      return jsonResponse(createPurchaseBaselineFixture());
+    }
+    return jsonResponse(bucket === null ? createPopularItemsFixture() : createItemStatsFixture());
   }
   if (HERO_BUILD_STATS_PATH.test(path)) {
     return jsonResponse(createHeroBuildStatsFixture());

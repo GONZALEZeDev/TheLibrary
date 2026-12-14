@@ -242,7 +242,8 @@
       "analysis": "Analyse",
       "timeline": "Chronologie",
       "damage": "Dégâts et build",
-      "players": "Joueurs"
+      "players": "Joueurs",
+      "purchases": "Achats"
     },
     "archiveLine": "Archive : {{snapshots}} instantanés, {{items}} objets achetés, {{size}} Ko, téléchargée le {{date}}",
     "header": {
@@ -555,7 +556,41 @@
       "personal": "Retenu pour l'écart avec tes habitudes",
       "both": "Retenu pour ta place dans ton rang et l'écart avec tes habitudes"
     },
-    "points": "{{value}} pts"
+    "points": "{{value}} pts",
+    "support": {
+      "title": "Support",
+      "reference": {
+        "tier": "Comparé aux joueurs de Paige {{tier}}, le palier au-dessus du tien, 30 derniers jours",
+        "ownTier": "Comparé aux joueurs de Paige {{tier}}, le palier le plus haut, 30 derniers jours",
+        "all": "Comparé aux joueurs de Paige de tous les rangs, 30 derniers jours",
+        "fallback": "Comparé aux joueurs de Paige de tous les rangs, 30 derniers jours (pas assez de parties au palier supérieur)",
+        "loading": "Chargement de la comparaison…",
+        "unavailable": "Pas de comparaison pour le moment"
+      },
+      "stat": {
+        "hero_damage": "Dégâts aux héros",
+        "lane_opponent_damage": "dont sur tes adversaires de lane",
+        "given_total": "Soins + barrières donnés",
+        "ally_healing": "Soins aux alliés",
+        "ally_barrier": "Barrière aux alliés",
+        "self_healing": "Soins sur toi",
+        "self_barrier": "Barrière sur toi"
+      },
+      "curve": {
+        "well_above": "Bien au-dessus de la référence",
+        "above": "Au-dessus de la référence",
+        "around": "Dans la moyenne de la référence",
+        "below": "En dessous de la référence",
+        "well_below": "Bien en dessous de la référence"
+      },
+      "versus": "Référence : {{value}}",
+      "wholeMatch": {
+        "teammate_healing": "Soins aux alliés sur la partie",
+        "teammate_barriering": "Barrière aux alliés sur la partie"
+      },
+      "percentile": "Percentile {{percentile}} de la référence",
+      "healPreventedLabel": "Soins empêchés (Healbane…)"
+    }
   },
   "review": {
     "title": "Bilan",
@@ -800,5 +835,91 @@
     "downloadingUnknown": "Téléchargement de la mise à jour…",
     "installing": "Installation… TheLibrary va redémarrer.",
     "failed": "La mise à jour n'a pas pu être installée. TheLibrary continue avec sa version actuelle ; les détails sont dans le journal."
+  },
+  "purchases": {
+    "title": "Achats",
+    "notice": "Des pistes à considérer, pas des règles : Deadlock est un MOBA, adapte-toi à ta partie.",
+    "who": {
+      "tier_above": "joueurs de Paige {{tier}} (le palier au-dessus du tien)",
+      "own_tier": "joueurs de Paige {{tier}} (le palier le plus haut)",
+      "every_rank": "joueurs de Paige de tous les rangs",
+      "every_rank_fallback": "joueurs de Paige de tous les rangs (trop peu de parties au palier au-dessus)"
+    },
+    "reference": {
+      "style": "Tes achats sont comparés à ceux des {{who}} qui jouent le même style que toi : comme toi, ils ont pris {{item}}. {{matches}} parties sur les 30 derniers jours.",
+      "baseline": "Tes achats sont comparés à ceux des {{who}}. {{matches}} parties sur les 30 derniers jours.",
+      "stylePending": "Tes achats sont comparés à ceux des {{who}} ; ceux qui jouent ton style (avec {{item}}, comme toi) arrivent. {{matches}} parties sur les 30 derniers jours.",
+      "pending": "La comparaison est en cours de téléchargement : deadlock-api peut mettre une demi-minute à la calculer la première fois. Tes propres chiffres sont ci-dessous.",
+      "fellBack": "Tes achats sont comparés à ceux des {{who}} : trop peu d'entre eux ont pris {{item}} comme toi pour comparer à ton style seul. {{matches}} parties sur les 30 derniers jours.",
+      "unavailable": "La comparaison n'a pas pu être téléchargée ; elle sera retentée la prochaine fois. Tes propres chiffres sont ci-dessous."
+    },
+    "threats": {
+      "title": "Ennemis qui ont pesé",
+      "none": "Aucun ennemi n'est sorti du lot dans cette partie."
+    },
+    "profile": {
+      "carry": "Carry non géré",
+      "tank": "Tank inarrêtable",
+      "support": "Soutien ennemi"
+    },
+    "threat": {
+      "stats": "{{damage}} dégâts · K / D / A {{kills}} / {{deaths}} / {{assists}}",
+      "ratio": "{{ratio}}× le niveau habituel de ce héros",
+      "sustain": "{{value}} soins et barrières donnés",
+      "mitigated": "{{value}} dégâts atténués par ses résistances",
+      "dangerous": "Une menace dès {{time}}",
+      "onYou": "{{share}} des dégâts que tu as reçus · {{count}} de tes morts",
+      "shareOnly": "{{share}} des dégâts que tu as reçus",
+      "healPrevented": "Soins que tu as empêchés sur ce héros : {{value}}",
+      "noCounter": "Aucun objet ne ressort face à ce héros chez les joueurs de Paige.",
+      "countersAfterEnd": "Les joueurs de Paige achètent d'habitude leurs contre-objets à ce héros plus tard que la durée de cette partie."
+    },
+    "counter": {
+      "on_time": "Bien vu : acheté à {{bought}}. Les joueurs de Paige le prennent face à ce héros dans {{rate}} des parties, vers {{usual}}.",
+      "late": "Piste : acheté à {{bought}}, après {{limit}}. Les joueurs de Paige le prennent face à ce héros dans {{rate}} des parties, vers {{usual}}.",
+      "missing": "Piste : pas acheté. Les joueurs de Paige le prennent face à ce héros dans {{rate}} des parties (+{{lift}} points), vers {{usual}}.",
+      "ally": "Pas acheté, mais {{ally}} l'avait dès {{from}}.",
+      "allyLate": "Acheté à {{bought}} ; {{ally}} l'avait déjà dès {{from}}.",
+      "whoStyle": "{{rate}} des joueurs de ton style le prennent",
+      "whoHero": "Les joueurs de Paige le prennent face à ce héros dans {{rate}} des parties",
+      "profile": {
+        "on_time": "Bien vu : acheté à {{bought}}. {{who}}, vers {{usual}}.",
+        "late": "Piste : acheté à {{bought}}, après {{limit}}. {{who}}, vers {{usual}}.",
+        "missing": "Piste : pas acheté. {{who}}, vers {{usual}}."
+      }
+    },
+    "keyItems": {
+      "title": "Objets clés de ton style",
+      "none": "Rien à signaler sur les objets clés de ton style.",
+      "missing": "Piste : pas acheté. {{rate}} des joueurs de ton style le prennent, vers {{usual}}.",
+      "late": "Piste : acheté à {{bought}}, vers {{usual}} d'habitude ({{rate}} de ton style).",
+      "early": "Bien vu : acheté à {{bought}}, vers {{usual}} d'habitude."
+    },
+    "personal": {
+      "title": "Choix personnels",
+      "note": "Peu courants dans ton style : pas une erreur, à toi de voir s'ils ont servi."
+    },
+    "timeline": {
+      "title": "Tes achats, minute par minute",
+      "danger": "{{hero}} devient une menace"
+    },
+    "highlights": {
+      "title": "Achats",
+      "lead": "Piste : {{item}}",
+      "niceCall": "Bien vu : {{item}}",
+      "open": "Voir l'onglet Achats"
+    },
+    "unreadable": "Les achats de cette partie n'ont pas pu être lus.",
+    "unknownItem": "Objet {{id}}",
+    "unknownHero": "Héros {{id}}",
+    "need": {
+      "anti_heal": "Anti-soin",
+      "spirit_shred": "Réduit sa résistance esprit",
+      "bullet_shred": "Réduit sa résistance aux balles",
+      "control": "Contrôle",
+      "disarm": "Désarmement",
+      "spirit_defense": "Résistance esprit",
+      "bullet_defense": "Résistance aux balles"
+    }
   }
 }

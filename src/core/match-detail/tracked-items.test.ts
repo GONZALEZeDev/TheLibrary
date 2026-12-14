@@ -14,7 +14,14 @@ import { parseMatchMetadata } from '../deadlock-api/match-metadata.schema';
 import { testAccountId } from '../../test/test-data';
 import { createArchiveEnvelope } from './archive-envelope';
 import type { ArchiveEnvelope } from './archive-envelope';
-import { finalBuildOf, readTrackedItems } from './tracked-items';
+import {
+  finalBuildOf,
+  firstPurchaseS,
+  ownedDuring,
+  readPlayerItems,
+  readTrackedItems,
+  withComponents,
+} from './tracked-items';
 import type { ItemEntry } from './tracked-items';
 
 /** The slot of the tracked player (their team is 1: slots 7 to 12). */
@@ -118,6 +125,23 @@ function catchAppError(action: () => unknown): AppError {
   return expect.unreachable('the call should have thrown');
 }
 
+/**
+ * One entry as the readers give it: a shop item kept to the end, not imbued and not consumed,
+ * unless the overrides say otherwise.
+ *
+ * @param overrides - The fields that differ (`itemId` and `timeS` at least).
+ * @returns The entry.
+ */
+function entry(overrides: Partial<ItemEntry> & Pick<ItemEntry, 'itemId' | 'timeS'>): ItemEntry {
+  return {
+    soldAtS: null,
+    isShopItem: true,
+    imbuedAbilityId: null,
+    consumedByUpgrade: false,
+    ...overrides,
+  };
+}
+
 describe('readTrackedItems', () => {
   it('reads every entry of the tracked player, and only theirs', () => {
     const items = readTrackedItems(
@@ -132,9 +156,10 @@ describe('readTrackedItems', () => {
     );
 
     expect(items).toEqual([
-      { itemId: 5_001, timeS: 60, soldAtS: null, isShopItem: false, imbuedAbilityId: null },
-      { itemId: 1_001, timeS: 300, soldAtS: null, isShopItem: true, imbuedAbilityId: null },
-      { itemId: 1_002, timeS: 400, soldAtS: 900, isShopItem: true, imbuedAbilityId: null },
+      entry({ itemId: 5_001, timeS: 60, isShopItem: false }),
+      entry({ itemId: 1_001, timeS: 300 }),
+      // `flags` 1: consumed by the upgrade bought at its sale time.
+      entry({ itemId: 1_002, timeS: 400, soldAtS: 900, consumedByUpgrade: true }),
     ]);
   });
 
@@ -180,8 +205,8 @@ describe('readTrackedItems', () => {
     );
 
     expect(items).toEqual([
-      { itemId: 1_001, timeS: 300, soldAtS: null, isShopItem: true, imbuedAbilityId: null },
-      { itemId: 1_002, timeS: 400, soldAtS: 800, isShopItem: true, imbuedAbilityId: null },
+      entry({ itemId: 1_001, timeS: 300 }),
+      entry({ itemId: 1_002, timeS: 400, soldAtS: 800 }),
     ]);
   });
 
@@ -334,6 +359,7 @@ describe('finalBuildOf', () => {
       soldAtS: null,
       isShopItem: true,
       imbuedAbilityId: null,
+      consumedByUpgrade: false,
     });
 
     const build = finalBuildOf([entry(1_003, 900), entry(1_002, 300), entry(1_001, 300)]);
@@ -347,5 +373,136 @@ describe('finalBuildOf', () => {
 
   it('gives no build for no items', () => {
     expect(finalBuildOf([])).toEqual([]);
+  });
+});
+
+describe('readPlayerItems', () => {
+  it('reads the items of the twelve players by slot', () => {
+    const items = readPlayerItems(archive({ items: [rawItem(1_001, 300)] }));
+
+    expect([...items.keys()].toSorted((first, second) => first - second)).toEqual(
+      Array.from({ length: 12 }, (_, index) => index + 1),
+    );
+    // Each other player holds the item 9 000 + their slot; the tracked player their own list.
+    expect(items.get(4)).toEqual([entry({ itemId: 9_004, timeS: 100 })]);
+    expect(items.get(TRACKED_SLOT)).toEqual([entry({ itemId: 1_001, timeS: 300 })]);
+  });
+
+  it('marks an entry consumed by an upgrade, and only for flags 1', () => {
+    const items = readPlayerItems(
+      archive({
+        items: [
+          rawItem(1_001, 300, { sold_time_s: 900, flags: 1 }),
+          rawItem(1_002, 400, { sold_time_s: 800, flags: 0 }),
+          rawItem(1_003, 500, { flags: 'S3CR3T' }),
+        ],
+      }),
+    );
+
+    expect(items.get(TRACKED_SLOT)?.map((item) => item.consumedByUpgrade)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('reads a player with unreadable items as holding none', () => {
+    const items = readPlayerItems(archive({ items: 'not a list' }));
+
+    expect(items.get(TRACKED_SLOT)).toEqual([]);
+    expect(items.get(1)).toHaveLength(1);
+  });
+});
+
+describe('firstPurchaseS', () => {
+  it('returns the first of two purchases of a shop item', () => {
+    const items = [
+      entry({ itemId: 7, timeS: 300, soldAtS: 600 }),
+      entry({ itemId: 7, timeS: 900 }),
+      entry({ itemId: 8, timeS: 100 }),
+    ];
+
+    expect(firstPurchaseS(items, 7)).toBe(300);
+  });
+
+  it('ignores an ability entry and an item never bought', () => {
+    const items = [entry({ itemId: 7, timeS: 60, isShopItem: false })];
+
+    expect(firstPurchaseS(items, 7)).toBeNull();
+    expect(firstPurchaseS(items, 9)).toBeNull();
+  });
+});
+
+describe('ownedDuring', () => {
+  const DURATION_S = 2_400;
+
+  it('finds an item bought before the window and kept', () => {
+    expect(ownedDuring([entry({ itemId: 7, timeS: 860 })], 7, 900, 1_300, DURATION_S)).toBe(860);
+  });
+
+  it('finds an item bought inside the window', () => {
+    expect(ownedDuring([entry({ itemId: 7, timeS: 1_000 })], 7, 900, 1_300, DURATION_S)).toBe(
+      1_000,
+    );
+  });
+
+  it('counts a component consumed before the window: its upgrade carries it on', () => {
+    const items = [entry({ itemId: 7, timeS: 300, soldAtS: 600, consumedByUpgrade: true })];
+
+    expect(ownedDuring(items, 7, 900, 1_300, DURATION_S)).toBe(300);
+  });
+
+  it('ignores an item sold for souls before the window', () => {
+    const items = [entry({ itemId: 7, timeS: 300, soldAtS: 600 })];
+
+    expect(ownedDuring(items, 7, 900, 1_300, DURATION_S)).toBeNull();
+  });
+
+  it('ignores an item bought after the window', () => {
+    expect(ownedDuring([entry({ itemId: 7, timeS: 1_400 })], 7, 900, 1_300, DURATION_S)).toBeNull();
+  });
+});
+
+describe('withComponents', () => {
+  /** Superior Cooldown (3) is built from Compress Cooldown (2), itself built from Extra Charge (1). */
+  const COMPONENTS = new Map<number, readonly number[]>([
+    [3, [2]],
+    [2, [1]],
+  ]);
+  const componentsOf = (itemId: number): readonly number[] => COMPONENTS.get(itemId) ?? [];
+
+  it('adds every component of a bought upgrade, as owned from its purchase to the end', () => {
+    const items = withComponents([entry({ itemId: 3, timeS: 1_500 })], componentsOf);
+
+    // The components count as bought with the upgrade, and as consumed into it: owned to the end.
+    expect(firstPurchaseS(items, 2)).toBe(1_500);
+    expect(firstPurchaseS(items, 1)).toBe(1_500);
+    expect(ownedDuring(items, 1, 2_000, 2_100, 2_100)).toBe(1_500);
+  });
+
+  it('keeps an earlier purchase of the component, and leaves out the ability entries', () => {
+    const items = withComponents(
+      [
+        entry({ itemId: 2, timeS: 900, soldAtS: 1_500, consumedByUpgrade: true }),
+        entry({ itemId: 3, timeS: 1_500 }),
+        entry({ itemId: 3, timeS: 300, isShopItem: false }),
+      ],
+      componentsOf,
+    );
+
+    expect(firstPurchaseS(items, 2)).toBe(900);
+    // Extra Charge comes with Compress Cooldown at 15:00; the ability entry with the id of an
+    // upgrade (at 5:00) brings no component.
+    expect(firstPurchaseS(items, 1)).toBe(900);
+  });
+
+  it('stops on a catalogue whose components loop', () => {
+    const looping = (itemId: number): readonly number[] => (itemId === 5 ? [6] : [5]);
+
+    const items = withComponents([entry({ itemId: 5, timeS: 600 })], looping);
+
+    expect(items.map((item) => item.itemId).toSorted((first, second) => first - second)).toEqual([
+      5, 6,
+    ]);
   });
 });

@@ -1189,7 +1189,19 @@ describe('AnalysisService.refreshCommunity', () => {
 
     await expect(context.analysis.refreshCommunity(matchId)).resolves.toBe('updated');
 
-    expect(communityPaths(context)).toEqual([HERO_STATS_PATH, BENCHMARK_PATH, CURVE_PATH]);
+    // The cohort of the match and the tier above it (for the support block), side by side: both
+    // are sized before either downloads its data.
+    expect(communityPaths(context).slice(0, 2)).toEqual([HERO_STATS_PATH, HERO_STATS_PATH]);
+    expect(communityPaths(context).toSorted()).toEqual(
+      [
+        HERO_STATS_PATH,
+        BENCHMARK_PATH,
+        CURVE_PATH,
+        HERO_STATS_PATH,
+        BENCHMARK_PATH,
+        CURVE_PATH,
+      ].toSorted(),
+    );
     // The request asks for the badge range of the tier the match is compared with, and its window.
     const tier = expectedTierOf(matchId);
     const window = durationWindowOf(durationOf(matchId));
@@ -1203,8 +1215,14 @@ describe('AnalysisService.refreshCommunity', () => {
     });
     // The second call, and the analysis, find the data in the cache.
     await expect(context.analysis.refreshCommunity(matchId)).resolves.toBe('fresh');
-    ready(await context.analysis.getMatchAnalysis(matchId));
-    expect(communityPaths(context)).toHaveLength(3);
+    const analysis = ready(await context.analysis.getMatchAnalysis(matchId));
+    expect(communityPaths(context)).toHaveLength(6);
+    // The other sizing request is the tier above, which the support block reads.
+    const aboveRequest = communityRequests(context)[1] ?? expect.unreachable('two cohorts');
+    expect(new URL(aboveRequest.url).searchParams.get('min_average_badge')).toBe(
+      String(Math.min(tier + 1, 11) * 10 + 1),
+    );
+    expect(analysis.support.community.kind).toBe('available');
     // The community requests carry the hero, the period, the window and the badge range, and no
     // account id.
     expect(

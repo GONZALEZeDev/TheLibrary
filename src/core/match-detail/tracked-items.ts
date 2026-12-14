@@ -1,10 +1,11 @@
 /**
- * The items of the tracked player in an archived match, and the build they ended with.
+ * The items of the players of an archived match, and the build the tracked player ended with.
  *
  * A player's `items[]` lists everything they bought or unlocked: the shop items, the unlocks of
  * their hero's abilities and the upgrades of those abilities, in no guaranteed order. This module
- * reads that list for the tracked player only (the others' items are of no use to the analysis)
- * with a narrow schema that names the few fields it needs, so that an archive stays readable as the
+ * reads that list for the tracked player ({@link readTrackedItems}) and, for the purchase review,
+ * for every player ({@link readPlayerItems}: the teammates' items tell whether one of them already
+ * had a counter item), with a narrow schema that names the few fields it needs, so that an archive stays readable as the
  * API evolves, and an older archive that lacks a field (or the whole list) is still read.
  *
  * Like every reader of an archive, it never puts a value of the payload in an error: the payload
@@ -39,6 +40,12 @@ export interface ItemEntry {
   readonly isShopItem: boolean;
   /** The id of the ability the item was imbued into, or `null` when it was not imbued. */
   readonly imbuedAbilityId: number | null;
+  /**
+   * `true` when the item left the inventory because it was consumed by the upgrade built from it
+   * (`flags` 1, at {@link soldAtS}); `false` when it was kept, sold for souls, or is an ability
+   * entry. The upgrade carries the component's effect on, so a consumed item still counts as owned.
+   */
+  readonly consumedByUpgrade: boolean;
 }
 
 /** One item of the build the tracked player ended the match with. */
@@ -67,7 +74,14 @@ const itemSchema = z.looseObject({
   sold_time_s: archiveCount.nullish(),
   // `0` means the item was not imbued into an ability.
   imbued_ability_id: archiveCount.nullish(),
+  // `1` means the item was consumed by an upgrade; anything else (a sale for souls, a value the app
+  // does not know) is no consumption. Read as anything, so an odd value never makes the list
+  // unreadable.
+  flags: z.unknown().optional(),
 });
+
+/** The value of `flags` for an item consumed by the upgrade built from it. */
+const CONSUMED_BY_UPGRADE_FLAG = 1;
 
 /**
  * The part of a player's entry that holds their items. `items` may be absent (an older archive, a
@@ -124,7 +138,17 @@ export function readTrackedItems(envelope: ArchiveEnvelope): readonly ItemEntry[
   const players = payload.match_info.players;
   const index = players.findIndex((player) => player.account_id === prunedForAccountId);
   const player = readArchiveFields(playerItemsSchema, players[index], `players.${String(index)}`);
-  return (player.items ?? [])
+  return entriesOf(player.items);
+}
+
+/**
+ * Turn the validated `items` of a player into entries, sorted by time then by item id.
+ *
+ * @param items - The player's validated list; absent or `null` counts as empty.
+ * @returns Their entries, sorted.
+ */
+function entriesOf(items: readonly z.infer<typeof itemSchema>[] | null | undefined): ItemEntry[] {
+  return (items ?? [])
     .map((item): ItemEntry => ({
       itemId: item.item_id,
       timeS: item.game_time_s,
@@ -132,8 +156,137 @@ export function readTrackedItems(envelope: ArchiveEnvelope): readonly ItemEntry[
       soldAtS: nonZeroOrNull(item.sold_time_s),
       isShopItem: item.upgrade_id === SHOP_ITEM_UPGRADE_ID,
       imbuedAbilityId: nonZeroOrNull(item.imbued_ability_id),
+      consumedByUpgrade: item.flags === CONSUMED_BY_UPGRADE_FLAG,
     }))
     .toSorted(byTimeThenItem);
+}
+
+/**
+ * Read the items of every player of an archive, by slot.
+ *
+ * The archive keeps every player's `items[]` whole (the pruning only drops damage), so the items of
+ * the teammates and the enemies are as reliable as the tracked player's. Unlike
+ * {@link readTrackedItems}, a player whose list cannot be read is not an error: the purchase review
+ * only uses the others' items as context, so that player counts as holding none and the rest of the
+ * match is still read.
+ *
+ * @param envelope - The decoded archive; it is not modified.
+ * @returns The entries of each player (sorted like {@link readTrackedItems}), keyed by their slot.
+ *   A player whose slot is not a whole number is left out, as no other part of the match could
+ *   refer to them.
+ */
+export function readPlayerItems(
+  envelope: ArchiveEnvelope,
+): ReadonlyMap<number, readonly ItemEntry[]> {
+  const items = new Map<number, readonly ItemEntry[]>();
+  for (const player of envelope.payload.match_info.players) {
+    const slot: unknown = player.player_slot;
+    if (typeof slot !== 'number' || !Number.isInteger(slot)) {
+      continue;
+    }
+    const read = playerItemsSchema.safeParse(player);
+    items.set(slot, read.success ? entriesOf(read.data.items) : []);
+  }
+  return items;
+}
+
+/**
+ * When a shop item was first bought.
+ *
+ * @param items - A player's entries.
+ * @param itemId - The asset id of the item.
+ * @returns The time of its first purchase, in seconds since the start of the match; `null` when the
+ *   player never bought it (an ability entry with the same id does not count).
+ */
+export function firstPurchaseS(items: readonly ItemEntry[], itemId: number): number | null {
+  let first: number | null = null;
+  for (const item of items) {
+    if (item.isShopItem && item.itemId === itemId && (first === null || item.timeS < first)) {
+      first = item.timeS;
+    }
+  }
+  return first;
+}
+
+/**
+ * Whether a player owned a shop item at some time of a window of the match, and since when.
+ *
+ * An entry is owned from its purchase to its sale. An item consumed by an upgrade counts as owned
+ * to the end of the match, since the upgrade built from it carries its effect on; an item sold for
+ * souls stops at its sale.
+ *
+ * @param items - A player's entries.
+ * @param itemId - The asset id of the item.
+ * @param fromS - The start of the window, in seconds since the start of the match.
+ * @param toS - The end of the window (included).
+ * @param durationS - The length of the match: an item still owned is owned until then.
+ * @returns The purchase time of the first entry owned within the window; `null` when none was.
+ */
+export function ownedDuring(
+  items: readonly ItemEntry[],
+  itemId: number,
+  fromS: number,
+  toS: number,
+  durationS: number,
+): number | null {
+  for (const item of items) {
+    if (!item.isShopItem || item.itemId !== itemId || item.timeS > toS) {
+      continue;
+    }
+    const ownedUntilS = item.soldAtS === null || item.consumedByUpgrade ? durationS : item.soldAtS;
+    if (ownedUntilS >= fromS) {
+      // The entries are sorted by time, so the first one that fits is the earliest purchase.
+      return item.timeS;
+    }
+  }
+  return null;
+}
+
+/**
+ * A player's entries, plus the components of every upgrade they bought.
+ *
+ * Buying an upgrade gives the effect of the items it is built from, even when the player bought it
+ * outright without ever owning them. So that the review never says such a component was missing,
+ * each one (and the components of the components) is added as an entry bought with the upgrade and
+ * consumed into it at once: owned from the purchase of the upgrade to the end of the match, like a
+ * real component (see {@link ownedDuring}). An earlier purchase of the component is kept as it is.
+ *
+ * The added entries are for judging what a player owned; they are not purchases to show.
+ *
+ * @param items - A player's entries.
+ * @param componentsOf - The items an item is built from, as the catalogue says (none for an item it
+ *   does not know).
+ * @returns The entries and the added components, sorted by time then by item id.
+ */
+export function withComponents(
+  items: readonly ItemEntry[],
+  componentsOf: (itemId: number) => readonly number[],
+): readonly ItemEntry[] {
+  const added: ItemEntry[] = [];
+  for (const item of items) {
+    if (!item.isShopItem) {
+      continue;
+    }
+    // Walk the tree of components; the set stops a catalogue whose components loop.
+    const seen = new Set<number>([item.itemId]);
+    const pending = [...componentsOf(item.itemId)];
+    for (let componentId = pending.pop(); componentId !== undefined; componentId = pending.pop()) {
+      if (seen.has(componentId)) {
+        continue;
+      }
+      seen.add(componentId);
+      added.push({
+        itemId: componentId,
+        timeS: item.timeS,
+        soldAtS: item.timeS,
+        isShopItem: true,
+        imbuedAbilityId: null,
+        consumedByUpgrade: true,
+      });
+      pending.push(...componentsOf(componentId));
+    }
+  }
+  return [...items, ...added].toSorted(byTimeThenItem);
 }
 
 /**

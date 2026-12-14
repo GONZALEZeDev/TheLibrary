@@ -219,8 +219,10 @@ function expectPills(
  * @returns The cell.
  */
 function phaseCell(figure: string, column: number): HTMLElement {
+  // The phase table, not the support block above it, which has a "damage to heroes" row too.
+  const table = screen.getByRole('table', { name: /phase/i });
   const row =
-    screen.getByRole('rowheader', { name: figure }).closest('tr') ??
+    within(table).getByRole('rowheader', { name: figure }).closest('tr') ??
     expect.unreachable('A row header sits in a row');
   return within(row).getAllByRole('cell')[column] ?? expect.unreachable('The row has no such cell');
 }
@@ -259,7 +261,7 @@ describe('MatchDetailPage analysis', () => {
     expect(analysis.strengths.length + analysis.weaknesses.length).toBeGreaterThan(0);
 
     // The header comes first, the analysis under it, and the archive line ends the page. The header
-    // and the line are text: the only table of the page is the one of the phases.
+    // and the line are text: the only tables of the page are the support block and the phases.
     await waitFor(() => {
       expect(readHeader()).toEqual(expectedHeader('en', headerFactsOfRow(ARCHIVED_ROW)));
     });
@@ -267,7 +269,9 @@ describe('MatchDetailPage analysis', () => {
     const main = screen.getByRole('main');
     expect(Array.from(main.querySelectorAll('dl, table')).map((part) => part.tagName)).toEqual([
       'TABLE',
+      'TABLE',
     ]);
+    expect(screen.getByRole('table', { name: 'Support' })).toBeInTheDocument();
     // The headings go down one level at a time: the page, then the analysis (one hidden title, the
     // layouts show none), then the families. The header and the archive line add none.
     expect(screen.getAllByRole('heading').map((heading) => heading.tagName)).toEqual([
@@ -332,7 +336,9 @@ describe('MatchDetailPage analysis', () => {
       analysis.families.length,
     );
     // The line that says whom the match is compared with, and no waiting for the data any more.
-    expect(screen.getByText(/^Compared with Paige players/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Compared with Paige players(?!.*the tier above yours)/),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Loading the comparison with your rank…')).not.toBeInTheDocument();
   });
 
@@ -425,7 +431,9 @@ describe('MatchDetailPage analysis', () => {
     await findComparison();
     observer.disconnect();
     expect(screen.getByRole('table', { name: 'By phase' })).toBeInTheDocument();
-    expect(screen.getByText(/^Compared with Paige players/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Compared with Paige players(?!.*the tier above yours)/),
+    ).toBeInTheDocument();
     expect(loadingShown).toBe(false);
   });
 
@@ -459,6 +467,11 @@ describe('MatchDetailPage analysis', () => {
     const { handler, release: releaseCommunity } = holdCommunityBack();
     const testServices = await archived({ handler });
     const { release: releaseAnalysis } = holdAnalysisBack(testServices.services);
+    // The purchases tab downloads its references behind the gate too, which the held community
+    // would hold for its whole budget: this test is about the analysis, so it reads nothing.
+    vi.spyOn(testServices.services.purchases, 'getPurchasesTab').mockResolvedValue({
+      kind: 'not_archived',
+    });
 
     try {
       await renderMatchDetail(ARCHIVED_ID, testServices);
@@ -482,7 +495,9 @@ describe('MatchDetailPage analysis', () => {
 
     await findComparison();
     expect(screen.queryByText('Loading the comparison with your rank…')).not.toBeInTheDocument();
-    expect(screen.getByText(/^Compared with Paige players/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Compared with Paige players(?!.*the tier above yours)/),
+    ).toBeInTheDocument();
   });
 
   it('asks again behind the gate about a cohort that is too small, then never says the comparison is loading', async () => {
@@ -569,7 +584,9 @@ describe('MatchDetailPage analysis', () => {
     await renderMatchDetail(ARCHIVED_ID, testServices);
 
     // The page downloads a new copy behind its gate, and opens on it: not dated, since it is fresh.
-    expect(await screen.findByText(/^Compared with Paige players/)).not.toHaveTextContent('(from ');
+    expect(
+      await screen.findByText(/^Compared with Paige players(?!.*the tier above yours)/),
+    ).not.toHaveTextContent('(from ');
     expect(communityRequestCount(testServices)).toBeGreaterThan(requestsBefore);
   });
 
@@ -640,7 +657,9 @@ describe('MatchDetailPage analysis', () => {
     expect(screen.getAllByRole('heading', { level: 3 }).map((title) => title.textContent)).toEqual(
       analysis.families.map(({ family }) => t(`analysis.family.${family}`)),
     );
-    expect(screen.getByText(/^Comparé aux joueurs de Paige/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Comparé aux joueurs de Paige(?!.*le palier au-dessus du tien)/),
+    ).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'KDA' })).toHaveAccessibleDescription(
       /Percentile (\d+|< 1|> 99) de ton rang/,
     );
@@ -807,6 +826,10 @@ describe('MatchDetailPage analysis start', () => {
     const { sync } = testServices.services;
     // An account change is under way: the section the analysis runs in refuses new work.
     await sync.suspend();
+    // The purchases tab has references of its own to download: this test counts the analysis's.
+    vi.spyOn(testServices.services.purchases, 'getPurchasesTab').mockResolvedValue({
+      kind: 'not_archived',
+    });
     const requestsBefore = communityRequestCount(testServices);
     const analyse = vi.spyOn(testServices.services.analysis, 'analyseMatch');
 

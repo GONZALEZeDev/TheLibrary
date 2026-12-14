@@ -22,7 +22,7 @@
  *
  * @packageDocumentation
  */
-import { durationWindowOf } from '../core/analysis/cohort';
+import { durationWindowOf, type ComparedWith } from '../core/analysis/cohort';
 import {
   confidenceOf,
   selectInsights,
@@ -62,6 +62,7 @@ import {
   type PlacementBasis,
 } from './community-placement';
 import type { MetricValues, PreviousMatch, StoredProjection } from './metrics.repository';
+import { buildSupportBlock, type SupportBlockView } from './support-view';
 
 /** One metric of a match, with everything the page shows next to its value. */
 export interface MetricRowView {
@@ -135,6 +136,8 @@ export interface MatchAnalysis {
   readonly phases: readonly PhaseColumnView[];
   /** Where the comparison with the community stands. */
   readonly community: CommunityState;
+  /** The support block: the support figures by phase, against the tier above (`./support-view`). */
+  readonly support: SupportBlockView;
   /**
    * The length of the match, in seconds, as the database holds it. It is the length of the same
    * match as the archive's, which sets the phase columns: the community-window rates stored with
@@ -171,6 +174,10 @@ export interface AnalysisInputs {
   readonly previous: readonly PreviousMatch[];
   /** What the cache holds for the cohort of the match. */
   readonly cohortRead: CohortRead;
+  /** What the cache holds for the tier above, in the same duration window: the support block's. */
+  readonly supportCohortRead: CohortRead;
+  /** How the tier-above cohort relates to the player's rank. */
+  readonly supportComparedWith: ComparedWith;
 }
 
 /**
@@ -425,7 +432,7 @@ function phaseColumnsOf(
  * @returns The analysis.
  */
 export function buildAnalysis(inputs: AnalysisInputs): MatchAnalysis {
-  const { projection, context, values, previous, cohortRead } = inputs;
+  const { projection, context, values, previous, cohortRead, supportCohortRead } = inputs;
   const { state, reference } = communityOf(cohortRead);
   const { durationS } = projection;
   const basis: MetricBasis = {
@@ -458,6 +465,13 @@ export function buildAnalysis(inputs: AnalysisInputs): MatchAnalysis {
     families: familiesOf(rows),
     phases: phaseColumnsOf(context, rows),
     community: state,
+    support: buildSupportBlock({
+      values,
+      durationS,
+      ratesWindow: basis.ratesWindow,
+      cohortRead: supportCohortRead,
+      comparedWith: inputs.supportComparedWith,
+    }),
     durationS,
   };
 }

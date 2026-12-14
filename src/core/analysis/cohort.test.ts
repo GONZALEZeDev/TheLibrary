@@ -20,6 +20,8 @@ import {
   guaranteedEndS,
   reviewCohortRank,
   reviewComparedWith,
+  tierAboveComparedWith,
+  tierAboveRank,
   type ComparedWith,
 } from './cohort';
 import { PHASE_START_S, phaseSpans } from './phases';
@@ -108,6 +110,27 @@ describe('cohortRankFor', () => {
       expect(cohortRankFor(notABadge, 61), String(notABadge)).toEqual({ kind: 'tier', tier: 6 });
       expect(cohortRankFor(null, notABadge), String(notABadge)).toEqual({ kind: 'all' });
     }
+  });
+});
+
+describe('tierAboveRank', () => {
+  it('gives the tier above the badge of the match', () => {
+    // Sentinel 4 in the match, Oracle 2 now: the match decides.
+    expect(tierAboveRank(44, 72)).toEqual({ kind: 'tier', tier: 5 });
+    // An unranked match: the current badge decides.
+    expect(tierAboveRank(null, 72)).toEqual({ kind: 'tier', tier: 8 });
+  });
+
+  it('stops at the top tier, which compares with itself', () => {
+    expect(tierAboveRank(116, null)).toEqual({ kind: 'tier', tier: 11 });
+    expect(tierAboveComparedWith(116, null)).toBe('own_tier');
+    expect(tierAboveComparedWith(44, null)).toBe('tier_above');
+  });
+
+  it('gives every rank without a badge', () => {
+    expect(tierAboveRank(null, null)).toEqual({ kind: 'all' });
+    expect(tierAboveRank(0, 0)).toEqual({ kind: 'all' });
+    expect(tierAboveComparedWith(null, null)).toBe('every_rank');
   });
 });
 

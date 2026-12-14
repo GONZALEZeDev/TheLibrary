@@ -115,6 +115,7 @@ const UNKNOWN_MODE_ID = testMatchId(100_000_002);
 /** The names of the tabs of an archived match, in English, by the id the address gives them. */
 const TAB_NAMES: Readonly<Record<MatchTab, string>> = {
   analysis: 'Analysis',
+  purchases: 'Purchases',
   timeline: 'Timeline',
   damage: 'Damage and build',
   players: 'Players',
@@ -1214,8 +1215,8 @@ describe('MatchDetailPage tabs', () => {
       analysisTab.focus();
     });
 
-    // The timeline is the next tab, and the damage and build the one after it.
-    await user.keyboard('{ArrowRight}{ArrowRight}');
+    // The purchases are the next tab, then the timeline, then the damage and build.
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}');
 
     // The tab takes the focus and the selection, and shows its panel.
     const damageTab = screen.getByRole('tab', { name: TAB_NAMES.damage });
@@ -1228,7 +1229,7 @@ describe('MatchDetailPage tabs', () => {
     ).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ tab: 'damage' });
 
-    await user.keyboard('{ArrowLeft}{ArrowLeft}');
+    await user.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}');
 
     // And back to the analysis.
     expect(analysisTab).toHaveFocus();

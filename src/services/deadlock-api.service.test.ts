@@ -1583,7 +1583,7 @@ describe('DeadlockApiService community requests', () => {
   const itemsQuery: CohortQuery = { ...query, minDurationS: 0, maxDurationS: 7000 };
 
   /** The exact request the item statistics of `itemsQuery` are fetched with. */
-  const ITEM_STATS_URL = `${BASE_URL}/v1/analytics/item-stats?hero_ids=67&game_mode=normal&bucket=game_time_min&min_matches=1&min_unix_timestamp=1789344000&min_duration_s=0&max_duration_s=7000&min_average_badge=41&max_average_badge=46`;
+  const ITEM_STATS_URL = `${BASE_URL}/v1/analytics/item-stats?hero_ids=67&game_mode=normal&bucket=game_time_min&min_matches=1&min_unix_timestamp=1789344000&min_average_badge=41&max_average_badge=46`;
 
   /**
    * The answer to the item statistics: synthetic rows in the shape of the API's (counters the app

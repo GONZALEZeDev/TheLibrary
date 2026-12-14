@@ -51,7 +51,13 @@
  *
  * @packageDocumentation
  */
-import { cohortRankFor, durationWindowOf, type Cohort } from '../core/analysis/cohort';
+import {
+  cohortRankFor,
+  durationWindowOf,
+  tierAboveComparedWith,
+  tierAboveRank,
+  type Cohort,
+} from '../core/analysis/cohort';
 import { PREVIOUS_LOOKUP } from '../core/analysis/insights/thresholds';
 import { buildMatchContext, type MatchContext } from '../core/analysis/match-context';
 import { PROJECTION_VERSION } from '../core/analysis/registry';
@@ -129,6 +135,37 @@ function cohortOf(projection: StoredProjection, rank: LinkedAccountRank | null):
     rank: cohortRankFor(projection.playerBadge, rank?.badge ?? null),
     window: durationWindowOf(projection.durationS),
   };
+}
+
+/**
+ * The cohort the support block of a match is compared with: the tier above the rank of the match
+ * (see `tierAboveRank`), in the same duration window as {@link cohortOf}, so that the stored rates
+ * of the match read on the same stretch of each phase.
+ *
+ * @param projection - The projection of the match: the player's badge in it and its length.
+ * @param rank - The rank the linked account has now, or `null` when it is not known.
+ * @returns The cohort.
+ */
+function supportCohortOf(projection: StoredProjection, rank: LinkedAccountRank | null): Cohort {
+  return {
+    rank: tierAboveRank(projection.playerBadge, rank?.badge ?? null),
+    window: durationWindowOf(projection.durationS),
+  };
+}
+
+/**
+ * Merge what the refreshes of the two cohorts of a match did: `unavailable` when either could not be
+ * downloaded (the page then keeps what it has, and asks again at its next opening), `updated` when
+ * either brought new data, `fresh` when both were.
+ *
+ * @param outcomes - What each refresh did.
+ * @returns The outcome for the page.
+ */
+function mergeRefreshes(outcomes: readonly CohortRefresh[]): CohortRefresh {
+  if (outcomes.includes('unavailable')) {
+    return 'unavailable';
+  }
+  return outcomes.includes('updated') ? 'updated' : 'fresh';
 }
 
 /** Compares the matches of the linked account with the community and with the player's habits. */
@@ -288,7 +325,14 @@ export class AnalysisService {
     }
     const { accountId, projection } = subject;
     const rank = await this.#accounts.getRank(accountId);
-    return this.#benchmarks.refresh(accountId, cohortOf(projection, rank));
+    // Both cohorts at once, which halves the wait of a cold cache. They spend the same requests as
+    // one after the other from the shared analytics budget; a cohort already fresh costs nothing,
+    // and when the two are the same cohort the benchmark service runs one download for both.
+    const outcomes = await Promise.all([
+      this.#benchmarks.refresh(accountId, cohortOf(projection, rank)),
+      this.#benchmarks.refresh(accountId, supportCohortOf(projection, rank)),
+    ]);
+    return mergeRefreshes(outcomes);
   }
 
   /**
@@ -398,10 +442,21 @@ export class AnalysisService {
       this.#metrics.listPrevious(accountId, matchId, PROJECTION_VERSION, PREVIOUS_LOOKUP),
       this.#accounts.getRank(accountId),
     ]);
-    const cohortRead = await this.#benchmarks.read(cohortOf(projection, rank));
+    const [cohortRead, supportCohortRead] = await Promise.all([
+      this.#benchmarks.read(cohortOf(projection, rank)),
+      this.#benchmarks.read(supportCohortOf(projection, rank)),
+    ]);
     return {
       kind: 'ready',
-      analysis: buildAnalysis({ projection, context, values, previous, cohortRead }),
+      analysis: buildAnalysis({
+        projection,
+        context,
+        values,
+        previous,
+        cohortRead,
+        supportCohortRead,
+        supportComparedWith: tierAboveComparedWith(projection.playerBadge, rank?.badge ?? null),
+      }),
     };
   }
 }

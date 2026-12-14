@@ -51,6 +51,8 @@ export function testPlayer(overrides: Partial<PlayerContext> = {}): PlayerContex
   return {
     slot: 1,
     team: 0,
+    // Paige: the hero of the tracked player in every archive.
+    heroId: 67,
     lane: null,
     kills: 0,
     deaths: 0,
@@ -83,6 +85,9 @@ export function testMatchContext(overrides: Partial<MatchContext> = {}): MatchCo
     trackedBadge: null,
     hasLeaver: false,
     ...overrides,
+    // Every death of the kills given, unless the test says otherwise: deaths that no hero caused
+    // only exist when it does.
+    deaths: overrides.deaths !== undefined ? overrides.deaths : (overrides.kills ?? []),
   };
 }
 

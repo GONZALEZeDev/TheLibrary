@@ -8,10 +8,13 @@
  * as the longest match of the cohort: a late point only averages the players whose match lasted
  * that long, and the answer does not say how many they are.
  *
- * The app reads five counters and nothing else: the four its phase analysis compares (souls, damage
- * to heroes, damage to objectives, kills) and the deaths. This module is lenient on purpose: a point
- * that lacks one of them, or holds a value that is not a measure, is left out, and the others stay
- * usable. Only a body that is not even a list is an error.
+ * The app reads five counters that every point must hold: the four its phase analysis compares
+ * (souls, damage to heroes, damage to objectives, kills) and the deaths. It also reads the healing
+ * and the barrier players gave, which the support block compares as one counter (`given_total`):
+ * a point that lacks them keeps the five others, so that the phase analysis never loses its curve
+ * over them. This module is lenient on purpose: a point that lacks one of the five, or holds a value
+ * that is not a measure, is left out, and the others stay usable. Only a body that is not even a
+ * list is an error.
  *
  * @packageDocumentation
  */
@@ -20,14 +23,21 @@ import type { CurveStat } from '../analysis/metric';
 import { AppError } from '../errors/app-error';
 import { describeFirstIssue } from '../errors/first-issue';
 
+/** The counter of the curve a point may lack: the healing + barrier given. */
+type OptionalCurveStat = 'given_total';
+
+/** The counters of a point: the five every point holds, and the healing + barrier when it has them. */
+export type CurveCounters = Readonly<Record<Exclude<CurveStat, OptionalCurveStat>, number>> &
+  Readonly<Partial<Record<OptionalCurveStat, number | undefined>>>;
+
 /** One point of the community curve: what the cohort had, on average, at one time of the match. */
 export interface CurvePoint {
   /** The time of the point, in seconds since the start of the match. */
   readonly timeS: number;
   /** The average of each counter, cumulated since the start of the match. */
-  readonly avg: Readonly<Record<CurveStat, number>>;
+  readonly avg: CurveCounters;
   /** The standard deviation of each counter across the players of the cohort (0 or more). */
-  readonly std: Readonly<Record<CurveStat, number>>;
+  readonly std: CurveCounters;
 }
 
 /**
@@ -48,6 +58,11 @@ const curvePointRowSchema = z.looseObject({
   kills_std: z.number().nonnegative(),
   deaths_avg: z.number(),
   deaths_std: z.number().nonnegative(),
+  // Optional: a point without them keeps the five counters above.
+  player_healing_avg: z.number().optional(),
+  player_healing_std: z.number().nonnegative().optional(),
+  player_barriering_avg: z.number().optional(),
+  player_barriering_std: z.number().nonnegative().optional(),
 });
 
 /** One validated point of the answer. */
@@ -63,6 +78,7 @@ const curveBodySchema = z.array(z.unknown());
  * @returns The point.
  */
 function toCurvePoint(row: CurvePointRow): CurvePoint {
+  const given = givenTotalOf(row);
   return {
     timeS: row.game_time,
     avg: {
@@ -71,6 +87,7 @@ function toCurvePoint(row: CurvePointRow): CurvePoint {
       boss_damage: row.boss_damage_avg,
       kills: row.kills_avg,
       deaths: row.deaths_avg,
+      ...(given === null ? {} : { given_total: given.avg }),
     },
     std: {
       net_worth: row.net_worth_std,
@@ -78,8 +95,36 @@ function toCurvePoint(row: CurvePointRow): CurvePoint {
       boss_damage: row.boss_damage_std,
       kills: row.kills_std,
       deaths: row.deaths_std,
+      ...(given === null ? {} : { given_total: given.std }),
     },
   };
+}
+
+/**
+ * The healing + barrier given of a point: the sum of the two averages, and the two deviations
+ * combined as `√(σ_healing² + σ_barrier²)`. That reads the two counters as independent, which is an
+ * approximation: a player who heals a lot often gives a lot of barrier too, so the true deviation
+ * is somewhat larger, and a placement on it somewhat too sharp.
+ *
+ * @param row - A validated point.
+ * @returns The average and deviation, or `null` when the point lacks any of the four fields.
+ */
+function givenTotalOf(row: CurvePointRow): { avg: number; std: number } | null {
+  const {
+    player_healing_avg: healingAvg,
+    player_healing_std: healingStd,
+    player_barriering_avg: barrierAvg,
+    player_barriering_std: barrierStd,
+  } = row;
+  if (
+    healingAvg === undefined ||
+    healingStd === undefined ||
+    barrierAvg === undefined ||
+    barrierStd === undefined
+  ) {
+    return null;
+  }
+  return { avg: healingAvg + barrierAvg, std: Math.hypot(healingStd, barrierStd) };
 }
 
 /**

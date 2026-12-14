@@ -26,10 +26,11 @@ describe('testSnapshot', () => {
 });
 
 describe('testPlayer', () => {
-  it('is the first slot of team 0, with no lane, no snapshot and no count', () => {
+  it('is the first slot of team 0, playing Paige, with no lane, no snapshot and no count', () => {
     expect(testPlayer()).toEqual({
       slot: 1,
       team: 0,
+      heroId: 67,
       lane: null,
       kills: 0,
       deaths: 0,
@@ -46,6 +47,7 @@ describe('testPlayer', () => {
     expect(testPlayer({ slot: 8, team: 1, lane: 2, deaths: 4, snapshots })).toEqual({
       slot: 8,
       team: 1,
+      heroId: 67,
       lane: 2,
       kills: 0,
       deaths: 4,
@@ -73,6 +75,7 @@ describe('testMatchContext', () => {
       enemies: [],
       laneOpponents: [],
       kills: [],
+      deaths: [],
       trackedBadge: null,
       hasLeaver: false,
     });
@@ -101,6 +104,8 @@ describe('testMatchContext', () => {
       enemies: [opponent],
       laneOpponents: [opponent],
       kills,
+      // The deaths follow the kills given.
+      deaths: kills,
       trackedBadge: 43,
       hasLeaver: true,
     });

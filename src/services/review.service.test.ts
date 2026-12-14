@@ -176,7 +176,8 @@ function communityRequests(context: TestContext) {
  */
 function windowKeyOf(url: string): string {
   const query = new URL(url).searchParams;
-  return `${query.get('min_duration_s') ?? ''}-${query.get('max_duration_s') ?? ''}`;
+  // A bound that excludes no match is not sent: 0 and 7000 seconds.
+  return `${query.get('min_duration_s') ?? '0'}-${query.get('max_duration_s') ?? '7000'}`;
 }
 
 /**
@@ -217,7 +218,7 @@ function expectedWindowOrder(recent: readonly RecentMatch[]): string[] {
  * @returns The key.
  */
 function cohortKeyOf(windowKey: string): string {
-  return `analytics.cohort.v2.tier5.${windowKey}`;
+  return `analytics.cohort.v3.tier5.${windowKey}`;
 }
 
 /**

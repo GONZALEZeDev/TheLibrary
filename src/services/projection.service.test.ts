@@ -33,6 +33,8 @@ import { avoidableDeathCount, judgeDeaths } from '../core/analysis/avoidable-dea
 import { DAMAGE_KEY_PREFIXES, projectDamageSources } from '../core/analysis/damage-sources';
 import { PERSONAL_WINDOW } from '../core/analysis/insights/thresholds';
 import { buildMatchContext } from '../core/analysis/match-context';
+import { readMatrixFacts, type MatrixFacts } from '../core/analysis/purchases/matrix-facts';
+import { projectSupportValues, SUPPORT_KEY_PREFIX } from '../core/analysis/support';
 import { accuracyMetric } from '../core/analysis/metrics/accuracy.metric';
 import { kdaMetric } from '../core/analysis/metrics/kda.metric';
 import { projectMetrics, PROJECTION_VERSION } from '../core/analysis/registry';
@@ -326,6 +328,28 @@ async function reviewValuesOf(
 }
 
 /**
+ * The support figures the archive of a match gives, which a projection must store next to the
+ * metrics: they read the snapshots and the facts of the damage matrix (none when it cannot be read).
+ *
+ * @param context - What {@link setUp} built.
+ * @param matchId - The match.
+ * @returns The values by key.
+ */
+async function supportValuesOf(
+  context: TestContext,
+  matchId: MatchId,
+): Promise<ReadonlyMap<string, number>> {
+  const envelope = await envelopeOf(context, matchId);
+  let matrix: MatrixFacts | null;
+  try {
+    matrix = readMatrixFacts(envelope);
+  } catch {
+    matrix = null;
+  }
+  return projectSupportValues(buildMatchContext(envelope), matrix);
+}
+
+/**
  * Whether a key is one of the review values: it starts with the prefix of a family, or is the key
  * of Valve's top three or the one of the avoidable deaths.
  *
@@ -392,6 +416,7 @@ async function expectOnlyKnownKeys(
     (key) =>
       !metricKeys.has(key) &&
       !isReviewKey(key) &&
+      !key.startsWith(SUPPORT_KEY_PREFIX) &&
       !DAMAGE_KEY_PREFIXES.some((prefix) => key.startsWith(prefix)),
   );
   expect(unknown, String(matchId)).toEqual([]);
@@ -409,6 +434,7 @@ async function projectedValuesWithoutDamageOf(context: TestContext, matchId: Mat
   return new Map([
     ...(await metricValuesOf(context, matchId)),
     ...(await reviewValuesOf(context, matchId)),
+    ...(await supportValuesOf(context, matchId)),
   ]);
 }
 
@@ -425,6 +451,7 @@ async function projectedValuesOf(context: TestContext, matchId: MatchId) {
     ...(await metricValuesOf(context, matchId)),
     ...(await damageValuesOf(context, matchId)),
     ...(await reviewValuesOf(context, matchId)),
+    ...(await supportValuesOf(context, matchId)),
   ]);
 }
 
@@ -441,7 +468,8 @@ async function expectedValueCount(context: TestContext, matchId: MatchId): Promi
   return (
     METRIC_VALUE_COUNT +
     (await damageValuesOf(context, matchId)).size +
-    (await reviewValuesOf(context, matchId)).size
+    (await reviewValuesOf(context, matchId)).size +
+    (await supportValuesOf(context, matchId)).size
   );
 }
 
@@ -1067,7 +1095,11 @@ describe('ProjectionService.catchUp', () => {
       version: PROJECTION_VERSION,
     });
     const values = await metrics.getValues(ACCOUNT, bare);
-    expect(values.size).toBe(METRIC_VALUE_COUNT + (await reviewValuesOf(context, bare)).size);
+    expect(values.size).toBe(
+      METRIC_VALUE_COUNT +
+        (await reviewValuesOf(context, bare)).size +
+        (await supportValuesOf(context, bare)).size,
+    );
     expect(values).toEqual(await projectedValuesWithoutDamageOf(context, bare));
     // The others keep their damage sources.
     const other = archived[0] ?? expect.unreachable();
@@ -1096,7 +1128,11 @@ describe('ProjectionService.catchUp', () => {
       playerBadge: expectedBadge(broken),
     });
     const values = await metrics.getValues(ACCOUNT, broken);
-    expect(values.size).toBe(METRIC_VALUE_COUNT + (await reviewValuesOf(context, broken)).size);
+    expect(values.size).toBe(
+      METRIC_VALUE_COUNT +
+        (await reviewValuesOf(context, broken)).size +
+        (await supportValuesOf(context, broken)).size,
+    );
     expect(values).toEqual(await projectedValuesWithoutDamageOf(context, broken));
     // The matches around it are not affected.
     const other = archived[0] ?? expect.unreachable();
@@ -1143,7 +1179,9 @@ describe('ProjectionService.catchUp', () => {
     for (const matchId of [first, second]) {
       const stored = matchId ?? expect.unreachable();
       expect((await metrics.getValues(ACCOUNT, stored)).size).toBe(
-        METRIC_VALUE_COUNT + (await reviewValuesOf(context, stored)).size,
+        METRIC_VALUE_COUNT +
+          (await reviewValuesOf(context, stored)).size +
+          (await supportValuesOf(context, stored)).size,
       );
     }
 
@@ -1178,7 +1216,9 @@ describe('ProjectionService.catchUp', () => {
     // The metrics of the match are not lost for a line of the log.
     expect(report).toEqual({ ...NOTHING, projected: archived.length });
     expect((await metrics.getValues(ACCOUNT, broken)).size).toBe(
-      METRIC_VALUE_COUNT + (await reviewValuesOf(context, broken)).size,
+      METRIC_VALUE_COUNT +
+        (await reviewValuesOf(context, broken)).size +
+        (await supportValuesOf(context, broken)).size,
     );
     expect(linesOf(logger, 'Match not projected')).toEqual([]);
   });
@@ -1288,6 +1328,7 @@ describe('ProjectionService.catchUp', () => {
       new Map([
         ...(await metricValuesOf(context, unreadable)),
         ...(await damageValuesOf(context, unreadable)),
+        ...(await supportValuesOf(context, unreadable)),
         ...[...before].filter(([key]) => !isPlaceKey(key)),
       ]),
     );
@@ -1391,6 +1432,7 @@ describe('ProjectionService.catchUp', () => {
       new Map([
         ...(await metricValuesOf(context, broken)),
         ...(await damageValuesOf(context, broken)),
+        ...(await supportValuesOf(context, broken)),
         ...[...before].filter(([key]) => !isPlaceKey(key)),
       ]),
     );

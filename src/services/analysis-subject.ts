@@ -63,14 +63,20 @@ export interface AnalysisSubjectDependencies {
  * Find the linked account a match is archived for: the first step of {@link analysisSubjectOf},
  * and the whole gate of a view that needs the archive of a match and no projection.
  *
- * @param deps - The linked account and the detail states (see {@link AnalysisSubjectDependencies}).
+ * @param deps - The linked account and the detail states (see {@link AnalysisSubjectDependencies});
+ *   only the reading of a detail state is needed, so a stand-in can take the repository's place.
+ * @param deps.accountSource - The linked account.
+ * @param deps.details - Where the detail state of the matches is kept.
  * @param matchId - The match.
  * @returns The linked account, or `null` without one or when the detail of the match is not
  *   archived for it (the match is not stored, or its detail is not `ready`).
  * @throws AppError of kind `storage` when the database fails.
  */
 export async function archivedAccountOf(
-  deps: Pick<AnalysisSubjectDependencies, 'accountSource' | 'details'>,
+  deps: {
+    readonly accountSource: AnalysisSubjectDependencies['accountSource'];
+    readonly details: Pick<AnalysisSubjectDependencies['details'], 'getDetail'>;
+  },
   matchId: MatchId,
 ): Promise<AccountId | null> {
   const accountId = await deps.accountSource.currentAccountId();

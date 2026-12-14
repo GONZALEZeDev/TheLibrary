@@ -27,8 +27,12 @@ import { interpolate } from './statistics';
 
 /**
  * The cumulative counters of a statistic snapshot that the analysis reads: souls, the damage dealt
- * to heroes, taken from heroes and dealt to objectives, the shots that hit and missed, and the
- * healing and barriers given to teammates.
+ * to heroes, taken from heroes and dealt to objectives, the shots that hit and missed, the healing
+ * and barriers given to teammates, and what the support analysis and the purchase review read
+ * besides: the player's own healing, all the healing they gave (`player_healing`, self included),
+ * all the barrier they gave (`player_barriering`, self included: the barrier on themselves is
+ * `player_barriering − teammate_barriering`), the healing they prevented on enemies (Healbane and
+ * the like) and the damage their resistances mitigated.
  *
  * The list is the one the snapshots are read with, and {@link SnapshotStat} is made from it: a
  * counter cannot be named by a metric without being read.
@@ -42,6 +46,11 @@ export const SNAPSHOT_STATS = [
   'shots_missed',
   'teammate_healing',
   'teammate_barriering',
+  'self_healing',
+  'player_healing',
+  'player_barriering',
+  'heal_prevented',
+  'damage_mitigated',
 ] as const;
 
 /** One of the {@link SNAPSHOT_STATS}. */
@@ -64,6 +73,8 @@ export interface PlayerContext {
   readonly slot: number;
   /** Their team, as numbered by the API. */
   readonly team: number;
+  /** The hero they played (the asset id of the hero catalogue). */
+  readonly heroId: number;
   /**
    * The lane they were assigned to, or `null` when the payload does not say. The same number means
    * the same lane on both teams.
@@ -91,6 +102,16 @@ export interface KillEvent {
   readonly timeS: number;
   /** The slot of the player who made the kill. */
   readonly killerSlot: number;
+  /** The slot of the player who died. */
+  readonly victimSlot: number;
+}
+
+/** One death of a hero, whatever caused it. */
+export interface DeathEvent {
+  /** When the victim died, in seconds since the start of the match. */
+  readonly timeS: number;
+  /** The slot of the hero who killed them, or `null` for a death no hero caused (troopers, a tower). */
+  readonly killerSlot: number | null;
   /** The slot of the player who died. */
   readonly victimSlot: number;
 }
@@ -125,6 +146,11 @@ export interface MatchContext {
    * for no kill.
    */
   readonly kills: readonly KillEvent[] | null;
+  /**
+   * Every death of a hero in the match, the ones no hero caused included, ordered by time; `null`
+   * exactly when {@link MatchContext.kills} is (they are read from the same death details).
+   */
+  readonly deaths: readonly DeathEvent[] | null;
   /**
    * The rank badge the tracked player had when the match started (tier × 10 + sub-rank, see
    * `../domain/rank`), or `null` for an unranked match, for a player who has no rank yet (placement
@@ -170,6 +196,7 @@ const deathSchema = z.looseObject({
 const playerSchema = z.looseObject({
   player_slot: archiveCount,
   team: z.int(),
+  hero_id: z.int(),
   kills: archiveCount,
   deaths: archiveCount,
   assists: archiveCount,
@@ -209,6 +236,8 @@ interface ReadPlayer {
    * details are missing or do not hold one entry per death (some of them may be missing).
    */
   readonly kills: readonly KillEvent[] | null;
+  /** Every one of their deaths, with its hero killer if any; `null` when their kills are. */
+  readonly deaths: readonly DeathEvent[] | null;
 }
 
 /**
@@ -256,6 +285,7 @@ export function buildMatchContext(envelope: ArchiveEnvelope): MatchContext {
     laneOpponents:
       tracked.lane === null ? [] : enemies.filter((player) => player.lane === tracked.lane),
     kills: matchKills(players),
+    deaths: matchDeaths(players),
     // A badge only means something in a ranked match; `0` is a player who has not been placed yet,
     // and a number past the highest badge is no badge at all: the match is read as having none, not
     // refused, since the rest of the archive is fine.
@@ -281,6 +311,20 @@ function matchKills(players: readonly ReadPlayer[]): readonly KillEvent[] | null
     return null;
   }
   return killsByVictim.flat().toSorted((first, second) => first.timeS - second.timeS);
+}
+
+/**
+ * Gather every death of a match, like {@link matchKills} gathers the kills.
+ *
+ * @param players - Every player of the match, ordered by slot.
+ * @returns Every death, ordered by time, or `null` as soon as one player's deaths are unknown.
+ */
+function matchDeaths(players: readonly ReadPlayer[]): readonly DeathEvent[] | null {
+  const deathsByVictim = players.map((entry) => entry.deaths);
+  if (!deathsByVictim.every((deaths): deaths is readonly DeathEvent[] => deaths !== null)) {
+    return null;
+  }
+  return deathsByVictim.flat().toSorted((first, second) => first.timeS - second.timeS);
 }
 
 /**
@@ -387,11 +431,22 @@ function readPlayer(entry: unknown, index: number, isTracked: boolean): ReadPlay
   // A player who never died has no death to detail: a payload may leave the empty list out, as
   // JSON written from protobuf messages does with empty repeated fields.
   const deathDetails = raw.death_details ?? (raw.deaths === 0 ? [] : undefined);
+  // Every death, read only when there is one detail per death (see the kills below).
+  const deaths =
+    deathDetails?.length === raw.deaths
+      ? deathDetails.map((death) => ({
+          timeS: death.game_time_s,
+          // A killer slot of `0` means the death has no hero killer (the environment, a trooper…).
+          killerSlot: death.killer_player_slot > 0 ? death.killer_player_slot : null,
+          victimSlot: raw.player_slot,
+        }))
+      : null;
   return {
     isTracked,
     player: {
       slot: raw.player_slot,
       team: raw.team,
+      heroId: raw.hero_id,
       lane: raw.assigned_lane ?? null,
       kills: raw.kills,
       deaths: raw.deaths,
@@ -408,16 +463,10 @@ function readPlayer(entry: unknown, index: number, isTracked: boolean): ReadPlay
     // One death detail per death, as in every complete payload. Otherwise (no list, or one of
     // another length) some may be missing, and the kills they hold are unknown rather than fewer.
     kills:
-      deathDetails?.length === raw.deaths
-        ? deathDetails
-            // A killer slot of `0` means the death has no hero killer (the environment, a trooper…).
-            .filter((death) => death.killer_player_slot > 0)
-            .map((death) => ({
-              timeS: death.game_time_s,
-              killerSlot: death.killer_player_slot,
-              victimSlot: raw.player_slot,
-            }))
-        : null,
+      deaths?.flatMap((death) =>
+        death.killerSlot === null ? [] : [{ ...death, killerSlot: death.killerSlot }],
+      ) ?? null,
+    deaths,
   };
 }
 

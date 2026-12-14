@@ -242,7 +242,8 @@
       "analysis": "Analysis",
       "timeline": "Timeline",
       "damage": "Damage and build",
-      "players": "Players"
+      "players": "Players",
+      "purchases": "Purchases"
     },
     "archiveLine": "Archive: {{snapshots}} snapshots, {{items}} items bought, {{size}} KB, downloaded {{date}}",
     "header": {
@@ -555,7 +556,41 @@
       "personal": "Picked for the gap with your habits",
       "both": "Picked for your place in your rank and the gap with your habits"
     },
-    "points": "{{value}} pts"
+    "points": "{{value}} pts",
+    "support": {
+      "title": "Support",
+      "reference": {
+        "tier": "Compared with Paige players in {{tier}}, the tier above yours, last 30 days",
+        "ownTier": "Compared with Paige players in {{tier}}, the highest tier, last 30 days",
+        "all": "Compared with Paige players of all ranks, last 30 days",
+        "fallback": "Compared with Paige players of all ranks, last 30 days (not enough matches in the next tier)",
+        "loading": "Loading the comparison…",
+        "unavailable": "No comparison for now"
+      },
+      "stat": {
+        "hero_damage": "Damage to heroes",
+        "lane_opponent_damage": "of which on your lane opponents",
+        "given_total": "Healing + barrier given",
+        "ally_healing": "Healing to allies",
+        "ally_barrier": "Barrier to allies",
+        "self_healing": "Healing on yourself",
+        "self_barrier": "Barrier on yourself"
+      },
+      "curve": {
+        "well_above": "Well above the reference",
+        "above": "Above the reference",
+        "around": "In line with the reference",
+        "below": "Below the reference",
+        "well_below": "Well below the reference"
+      },
+      "versus": "Reference: {{value}}",
+      "wholeMatch": {
+        "teammate_healing": "Healing to allies over the match",
+        "teammate_barriering": "Barrier to allies over the match"
+      },
+      "percentile": "Percentile {{percentile}} of the reference",
+      "healPreventedLabel": "Healing prevented (Healbane…)"
+    }
   },
   "review": {
     "title": "Review",
@@ -800,5 +835,91 @@
     "downloadingUnknown": "Downloading the update…",
     "installing": "Installing… TheLibrary will restart.",
     "failed": "The update could not be installed. TheLibrary keeps running on its current version; the details are in the log."
+  },
+  "purchases": {
+    "title": "Purchases",
+    "notice": "Leads to consider, not rules: Deadlock is a MOBA, adapt to your match.",
+    "who": {
+      "tier_above": "Paige players in {{tier}} (the tier above yours)",
+      "own_tier": "Paige players in {{tier}} (the highest tier)",
+      "every_rank": "Paige players of all ranks",
+      "every_rank_fallback": "Paige players of all ranks (too few matches in the tier above)"
+    },
+    "reference": {
+      "style": "Your purchases are compared with those of {{who}} who play your style: like you, they bought {{item}}. {{matches}} matches over the last 30 days.",
+      "baseline": "Your purchases are compared with those of {{who}}. {{matches}} matches over the last 30 days.",
+      "stylePending": "Your purchases are compared with those of {{who}}; the ones who play your style (with {{item}}, like you) are on their way. {{matches}} matches over the last 30 days.",
+      "pending": "The comparison is downloading: deadlock-api can take half a minute to compute it the first time. Your own figures are below.",
+      "fellBack": "Your purchases are compared with those of {{who}}: too few of them bought {{item}} like you to compare with your style alone. {{matches}} matches over the last 30 days.",
+      "unavailable": "The comparison could not be downloaded; it will be tried again next time. Your own figures are below."
+    },
+    "threats": {
+      "title": "Enemies who weighed on the match",
+      "none": "No enemy stood out in this match."
+    },
+    "profile": {
+      "carry": "Carry not handled",
+      "tank": "Unkillable tank",
+      "support": "Enemy support"
+    },
+    "threat": {
+      "stats": "{{damage}} damage · K / D / A {{kills}} / {{deaths}} / {{assists}}",
+      "ratio": "{{ratio}}× the usual level of this hero",
+      "sustain": "{{value}} healing and barrier given",
+      "mitigated": "{{value}} damage mitigated by resistances",
+      "dangerous": "Dangerous from {{time}}",
+      "onYou": "{{share}} of the damage you took · {{count}} of your deaths",
+      "shareOnly": "{{share}} of the damage you took",
+      "healPrevented": "Healing you prevented on this hero: {{value}}",
+      "noCounter": "No item stands out against this hero among Paige players.",
+      "countersAfterEnd": "Paige players usually buy their counters to this hero later than this match lasted."
+    },
+    "counter": {
+      "on_time": "Nice call: bought at {{bought}}. Paige players take it against this hero in {{rate}} of matches, around {{usual}}.",
+      "late": "Lead: bought at {{bought}}, after {{limit}}. Paige players take it against this hero in {{rate}} of matches, around {{usual}}.",
+      "missing": "Lead: not bought. Paige players take it against this hero in {{rate}} of matches (+{{lift}} points), around {{usual}}.",
+      "ally": "Not bought, but {{ally}} had it from {{from}}.",
+      "allyLate": "Bought at {{bought}}; {{ally}} already had it from {{from}}.",
+      "whoStyle": "{{rate}} of the players of your style buy it",
+      "whoHero": "Paige players take it against this hero in {{rate}} of matches",
+      "profile": {
+        "on_time": "Nice call: bought at {{bought}}. {{who}}, around {{usual}}.",
+        "late": "Lead: bought at {{bought}}, after {{limit}}. {{who}}, around {{usual}}.",
+        "missing": "Lead: not bought. {{who}}, around {{usual}}."
+      }
+    },
+    "keyItems": {
+      "title": "Key items of your style",
+      "none": "Nothing to note about the key items of your style.",
+      "missing": "Lead: not bought. {{rate}} of players of your style take it, around {{usual}}.",
+      "late": "Lead: bought at {{bought}}, usually around {{usual}} ({{rate}} of your style).",
+      "early": "Nice call: bought at {{bought}}, usually around {{usual}}."
+    },
+    "personal": {
+      "title": "Personal choices",
+      "note": "Uncommon in your style: not a mistake, see whether they paid off."
+    },
+    "timeline": {
+      "title": "Your purchases, minute by minute",
+      "danger": "{{hero}} becomes dangerous"
+    },
+    "highlights": {
+      "title": "Purchases",
+      "lead": "Lead: {{item}}",
+      "niceCall": "Nice call: {{item}}",
+      "open": "See the Purchases tab"
+    },
+    "unreadable": "The purchases of this match could not be read.",
+    "unknownItem": "Item {{id}}",
+    "unknownHero": "Hero {{id}}",
+    "need": {
+      "anti_heal": "Anti-heal",
+      "spirit_shred": "Shreds his spirit resist",
+      "bullet_shred": "Shreds his bullet resist",
+      "control": "Control",
+      "disarm": "Disarm",
+      "spirit_defense": "Spirit resist",
+      "bullet_defense": "Bullet resist"
+    }
   }
 }

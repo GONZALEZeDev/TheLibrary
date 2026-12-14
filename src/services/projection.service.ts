@@ -90,6 +90,8 @@ import { buildMatchContext, type MatchContext } from '../core/analysis/match-con
 import type { MetricKey } from '../core/analysis/metric';
 import { projectMetrics, PROJECTION_VERSION } from '../core/analysis/registry';
 import { projectReviewValues } from '../core/analysis/review/review-values';
+import { readMatrixFacts } from '../core/analysis/purchases/matrix-facts';
+import { projectSupportValues } from '../core/analysis/support';
 import type { AccountId } from '../core/domain/account';
 import type { MatchId } from '../core/domain/match';
 import { isAppError, issueOf, toAppError, type AppError } from '../core/errors/app-error';
@@ -681,9 +683,9 @@ export class ProjectionService {
       return 'done';
     }
 
-    // The metrics, then the damage sources and the review values next to them: their keys never
-    // meet (a damage or review key starts with the prefix of its family, or is the key of Valve's
-    // top three), so nothing is overwritten.
+    // The metrics, then the damage sources, the review values and the support figures next to them:
+    // their keys never meet (a damage, review or support key starts with the prefix of its family,
+    // or is the key of Valve's top three), so nothing is overwritten.
     const metricValues = projectMetrics(context, (key, error) => {
       this.#logMetricFailure(run, tags, matchId, key, error);
     });
@@ -695,7 +697,19 @@ export class ProjectionService {
       read.envelope,
       context.durationS,
     );
-    const values: MetricValues = new Map([...metricValues, ...damageValues, ...reviewValues]);
+    // The support figures read the snapshots, already in the context, and the facts of the damage
+    // matrix, which are context only: a matrix that cannot be read leaves the lane-opponent damage
+    // unknown and nothing else (see `readMatrixFacts`).
+    const supportValues = projectSupportValues(
+      context,
+      this.#readReviewPart(run, tags, matchId, () => readMatrixFacts(read.envelope)),
+    );
+    const values: MetricValues = new Map([
+      ...metricValues,
+      ...damageValues,
+      ...reviewValues,
+      ...supportValues,
+    ]);
     await this.#metrics.saveProjection(
       accountId,
       matchId,

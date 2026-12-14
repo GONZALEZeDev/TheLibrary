@@ -54,7 +54,7 @@ const TIER_4: Cohort = { rank: { kind: 'tier', tier: 4 }, window: { minS: 1_500,
 const ALL_RANKS: Cohort = { rank: { kind: 'all' }, window: TIER_4.window };
 
 /** The cache key of {@link TIER_4}. */
-const TIER_4_KEY = 'analytics.cohort.v2.tier4.1500-1799';
+const TIER_4_KEY = 'analytics.cohort.v3.tier4.1500-1799';
 
 /** The cache key {@link TIER_4} had before the curve held the deaths of the community. */
 const TIER_4_EARLIER_KEY = 'analytics.cohort.tier4.1500-1799';
@@ -352,13 +352,13 @@ describe('BenchmarkService.refresh', () => {
         return fixtureApi(request);
       };
       const old = { payloadJson: '{}', fetchedAt: START - 8 * DAY, expiresAt: START - 7 * DAY };
-      await cache.put('analytics.cohort.v2.tier1.0-1199', old);
+      await cache.put('analytics.cohort.v3.tier1.0-1199', old);
 
       await expect(service.refresh(ACCOUNT_ID, TIER_4)).resolves.toBe('unavailable');
 
       await expect(cache.get(TIER_4_KEY)).resolves.toBeNull();
       // Nothing was written, so nothing was purged either.
-      await expect(cache.get('analytics.cohort.v2.tier1.0-1199')).resolves.toEqual(old);
+      await expect(cache.get('analytics.cohort.v3.tier1.0-1199')).resolves.toEqual(old);
       // A download dropped on purpose is no failure: a `debug` line says so, and nothing else.
       expect(communityLines(logger)).toEqual([
         { level: 'debug', scope: SCOPE, message: ACCOUNT_CHANGED, context: {} },
@@ -379,8 +379,8 @@ describe('BenchmarkService.refresh', () => {
     await cache.put('analytics.cohort.tier2.0-1199', entryFetchedAt(START - 7 * DAY));
     await cache.put('analytics.cohort.tier3.0-1199', entryFetchedAt(START - DAY));
     // The entries of the current format are purged by the same rule.
-    await cache.put('analytics.cohort.v2.tier1.0-1199', entryFetchedAt(START - 7 * DAY - 1));
-    await cache.put('analytics.cohort.v2.tier2.0-1199', entryFetchedAt(START - 7 * DAY));
+    await cache.put('analytics.cohort.v3.tier1.0-1199', entryFetchedAt(START - 7 * DAY - 1));
+    await cache.put('analytics.cohort.v3.tier2.0-1199', entryFetchedAt(START - 7 * DAY));
     // Not an analytics entry: kept, however old.
     await cache.put('heroes.english', entryFetchedAt(START - 90 * DAY));
 
@@ -392,8 +392,8 @@ describe('BenchmarkService.refresh', () => {
       'analytics.something.else',
       'analytics.cohort.tier2.0-1199',
       'analytics.cohort.tier3.0-1199',
-      'analytics.cohort.v2.tier1.0-1199',
-      'analytics.cohort.v2.tier2.0-1199',
+      'analytics.cohort.v3.tier1.0-1199',
+      'analytics.cohort.v3.tier2.0-1199',
       'heroes.english',
       TIER_4_KEY,
     ]) {
@@ -404,7 +404,7 @@ describe('BenchmarkService.refresh', () => {
     expect(kept).toEqual([
       'analytics.cohort.tier2.0-1199',
       'analytics.cohort.tier3.0-1199',
-      'analytics.cohort.v2.tier2.0-1199',
+      'analytics.cohort.v3.tier2.0-1199',
       'heroes.english',
       TIER_4_KEY,
     ]);

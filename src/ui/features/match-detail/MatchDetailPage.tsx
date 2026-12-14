@@ -78,6 +78,7 @@ import { AnalysisRun } from './AnalysisRun';
 import { AnalysisSection } from './AnalysisSection';
 import { DamageTab } from './DamageTab';
 import { MatchHeader } from './MatchHeader';
+import { PurchasesTab } from './PurchasesTab';
 import { PlayersTab } from './PlayersTab';
 import { TimelineTab } from './TimelineTab';
 import { useMatchAnalysis } from './use-match-analysis';
@@ -95,13 +96,14 @@ type ReadyView = Extract<MatchDetailView, { kind: 'ready' }>;
 
 /**
  * Translation key of the name of each tab of an archived match, in display order: the analysis, the
- * timeline, the damage and build, the players. The `satisfies` clause makes the compiler reject this
+ * purchases, the timeline, the damage and build, the players. The `satisfies` clause makes the compiler reject this
  * table as soon as a tab is added to {@link MatchTab} without a name here, or a name is given to a
  * tab that does not exist. (The router validates the `tab` of the address against the same ids; this
  * page does not read them from `router.ts`, which imports the page.)
  */
 const TAB_LABEL_KEYS = {
   analysis: 'matchDetail.tabs.analysis',
+  purchases: 'matchDetail.tabs.purchases',
   timeline: 'matchDetail.tabs.timeline',
   damage: 'matchDetail.tabs.damage',
   players: 'matchDetail.tabs.players',
@@ -255,7 +257,8 @@ function renderArchiveLine(
  * @param matchId - The match.
  * @param t - Translation function.
  * @param format - How to write dates and sizes.
- * @returns The analysis then the archive line, the timeline, the damage and build, or the players.
+ * @returns The analysis then the archive line, the purchases, the timeline, the damage and build,
+ *   or the players.
  */
 function renderTabPanel(
   tab: MatchTab,
@@ -272,6 +275,8 @@ function renderTabPanel(
           {renderArchiveLine(view.facts, view.archivedBytes, t, format)}
         </div>
       );
+    case 'purchases':
+      return <PurchasesTab matchId={matchId} />;
     case 'timeline':
       return <TimelineTab matchId={matchId} />;
     case 'damage':

@@ -73,10 +73,11 @@ export const ANALYTICS_KEY_PREFIX = 'analytics.';
  * The start of the cache keys of the community data of a cohort.
  *
  * The version is part of it: the entries stored before the curve held the deaths sit under the
- * prefix without a version, which is never read again, so that no stored entry has to be told apart
- * by its content. They are deleted by the purge once a week old, like any entry of the analytics.
+ * prefix without a version, and those stored before it held the healing + barrier given under
+ * `cohort.v2.`; neither is read again, so that no stored entry has to be told apart by its content.
+ * They are deleted by the purge once a week old, like any entry of the analytics.
  */
-const COHORT_KEY_PREFIX = `${ANALYTICS_KEY_PREFIX}cohort.v2.`;
+const COHORT_KEY_PREFIX = `${ANALYTICS_KEY_PREFIX}cohort.v3.`;
 
 /** The period the community is made of: the matches played in the last 30 days. */
 const COMMUNITY_PERIOD_DAYS = 30;
@@ -177,7 +178,7 @@ const cohortSchema = z.object({
  * Schema of the five counters of a point of the curve: a measure of each.
  *
  * @param measure - The schema of one value.
- * @returns The schema of the five values.
+ * @returns The schema of the values: the five of every point, and the healing + barrier given.
  */
 function curveCounters(measure: z.ZodNumber) {
   return z.object({
@@ -186,6 +187,8 @@ function curveCounters(measure: z.ZodNumber) {
     boss_damage: measure,
     kills: measure,
     deaths: measure,
+    // A point of the answer may lack the healing + barrier given (see `CurvePoint`).
+    given_total: measure.optional(),
   });
 }
 

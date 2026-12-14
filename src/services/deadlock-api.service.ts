@@ -18,6 +18,12 @@
  * @packageDocumentation
  */
 import { interpretResponse, type ApiOutcome } from '../core/deadlock-api/api-response';
+import type { HeroAverage, ItemRates } from '../core/analysis/purchases/purchase-reference';
+import {
+  parseCounterRates,
+  parseHeroAverages,
+  parseItemRates,
+} from '../core/deadlock-api/purchase-stats.schema';
 import {
   parseItemCatalogue,
   parseRankCatalogue,
@@ -46,6 +52,9 @@ import {
   itemDetailRequest,
   itemsRequest,
   itemStatsRequest,
+  itemRatesRequest,
+  counterItemStatsRequest,
+  heroAveragesRequest,
   mapRequest,
   matchHistoryRequest,
   matchMetadataRequest,
@@ -663,6 +672,58 @@ export class DeadlockApiService {
     return this.#fetchCommunityData(heroSampleRequest(query), (json) =>
       parseHeroSample(json, query.heroId),
     );
+  }
+
+  /**
+   * Download and validate the purchase rates of the items of a cohort, one rate per item, in every
+   * match or only in the matches where the given item was bought (the purchase review's "players who
+   * built like you").
+   *
+   * Same rules as {@link DeadlockApiService.fetchMetricBenchmark}.
+   *
+   * @param query - The community: a hero, a period, a duration window and a badge range.
+   * @param includeItemId - Only the matches in which this item was bought, or `null` for all.
+   * @returns The rates, or why they were not downloaded.
+   * @throws AppError, as {@link DeadlockApiService.fetchMetricBenchmark}.
+   */
+  fetchItemRates(
+    query: CohortQuery,
+    includeItemId: number | null,
+  ): Promise<AnalyticsFetch<ItemRates>> {
+    return this.#fetchCommunityData(itemRatesRequest(query, includeItemId), parseItemRates);
+  }
+
+  /**
+   * Download and validate the purchase rates of the items of a cohort against each enemy hero.
+   *
+   * Same rules as {@link DeadlockApiService.fetchMetricBenchmark}.
+   *
+   * @param query - The community: a hero, a period, a duration window and a badge range.
+   * @param minRate - The lowest rate kept against a hero (see `parseCounterRates`).
+   * @returns The rates against each hero, by hero id, or why they were not downloaded.
+   * @throws AppError, as {@link DeadlockApiService.fetchMetricBenchmark}.
+   */
+  fetchCounterRates(
+    query: CohortQuery,
+    minRate: number,
+  ): Promise<AnalyticsFetch<ReadonlyMap<number, ItemRates>>> {
+    return this.#fetchCommunityData(counterItemStatsRequest(query), (json) =>
+      parseCounterRates(json, minRate),
+    );
+  }
+
+  /**
+   * Download and validate what each hero does per match in a cohort (kills, deaths, assists, damage
+   * dealt and taken), which the purchase review measures the enemies of a match against.
+   *
+   * Same rules as {@link DeadlockApiService.fetchMetricBenchmark}.
+   *
+   * @param query - The community: a period, a duration window and a badge range.
+   * @returns The averages of each hero, by hero id, or why they were not downloaded.
+   * @throws AppError, as {@link DeadlockApiService.fetchMetricBenchmark}.
+   */
+  fetchHeroAverages(query: CohortQuery): Promise<AnalyticsFetch<ReadonlyMap<number, HeroAverage>>> {
+    return this.#fetchCommunityData(heroAveragesRequest(query), parseHeroAverages);
   }
 
   /**

@@ -95,7 +95,7 @@ export interface BuildView {
 }
 
 /** What the Builds page shows. */
-export interface BuildsPageView {
+export interface BuildsPageView extends ItemDataView {
   /** Start of the period the page covers, in Unix seconds. */
   readonly periodStartUnixS: number;
   /** The matches of Paige in the period. */
@@ -104,6 +104,10 @@ export interface BuildsPageView {
   readonly popularRows: readonly PopularItemRow[];
   /** The builds, the most played first. */
   readonly builds: readonly BuildView[];
+}
+
+/** What an item tile needs to show its card on hover (see {@link BuildsPageService.getItemData}). */
+export interface ItemDataView {
   /** The item catalogue, by id: the detail of a build names its items and imbue targets with it. */
   readonly itemsById: ReadonlyMap<number, CatalogueItem>;
   /** The item catalogue, by class name: a card names the items its item is built from with it. */
@@ -233,10 +237,37 @@ export class BuildsPageService {
     if (data === undefined) {
       return null;
     }
+    const itemData = await this.getItemData(language);
+    const byId = itemData.itemsById;
+    return {
+      periodStartUnixS: data.periodStartUnixS,
+      heroMatches: data.heroMatches,
+      popularRows: popularItemGrid(data.popular, byId),
+      builds: data.builds.map((build, index) => ({
+        rank: index + 1,
+        build,
+        endgame: endgameInventory(build.categories, byId),
+      })),
+      ...itemData,
+    };
+  }
+
+  /**
+   * The item data an item tile needs to show its card on hover: the catalogue by id and by class
+   * name, and the cards in the language of the UI. The Builds page carries it, and the match page
+   * asks for it alone (its purchases and its final build show the same cards); nothing of the page
+   * is downloaded.
+   *
+   * @param language - The language of the UI: the cards' texts come in it.
+   * @returns The item data. The cards are left out (an empty map) when they can be neither read nor
+   *   downloaded: the items then show without their details (a warning is logged).
+   * @throws AppError when the item catalogue can be neither read nor downloaded.
+   */
+  async getItemData(language: Language): Promise<ItemDataView> {
     const { assets } = this.#dependencies;
     const [{ byId, byClassName }, tooltipsById] = await Promise.all([
       assets.getItemCatalogue(),
-      // The cards are details: without them, the page still shows (a warning is logged).
+      // The cards are details: without them, the items still show.
       assets.getItemTooltips(language).catch((error: unknown) => {
         this.#dependencies.logger.log(
           'warn',
@@ -247,19 +278,7 @@ export class BuildsPageService {
         return new Map<number, ItemTooltip>();
       }),
     ]);
-    return {
-      periodStartUnixS: data.periodStartUnixS,
-      heroMatches: data.heroMatches,
-      popularRows: popularItemGrid(data.popular, byId),
-      builds: data.builds.map((build, index) => ({
-        rank: index + 1,
-        build,
-        endgame: endgameInventory(build.categories, byId),
-      })),
-      itemsById: byId,
-      itemsByClassName: byClassName,
-      tooltipsById,
-    };
+    return { itemsById: byId, itemsByClassName: byClassName, tooltipsById };
   }
 
   /**

@@ -33,6 +33,7 @@ import {
 import { FIXTURE_ACCOUNT_ID } from '../adapters/dev/fixtures/match-history.fixture';
 import type { RawItemEntry } from '../adapters/dev/fixtures/match-damage.fixture';
 import type { DamageBreakdown, SourceKind } from '../core/analysis/damage-breakdown';
+import { SUPPORT_KEY_PREFIX } from '../core/analysis/support';
 import { damageSourceKey } from '../core/analysis/damage-sources';
 import { PERSONAL_WINDOW } from '../core/analysis/insights/thresholds';
 import { communityWindowKey, METRICS, PROJECTION_VERSION } from '../core/analysis/registry';
@@ -100,8 +101,8 @@ const METRIC_KEYS: ReadonlySet<string> = new Set(
 );
 
 /**
- * Whether a stored key is one of the metrics or of the review values: every key of a match that
- * has no damage matrix.
+ * Whether a stored key is one of the metrics, of the review values or of the support figures: every
+ * key of a match that has no damage matrix.
  *
  * @param key - A key of the stored values of a match.
  * @returns `true` for a metric key or a review key.
@@ -111,6 +112,7 @@ function isMetricOrReviewKey(key: string): boolean {
     METRIC_KEYS.has(key) ||
     key === VALVE_RANK_KEY ||
     key === AVOIDABLE_DEATHS_KEY ||
+    key.startsWith(SUPPORT_KEY_PREFIX) ||
     REVIEW_KEY_PREFIXES.some((prefix) => key.startsWith(prefix))
   );
 }

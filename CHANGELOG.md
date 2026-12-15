@@ -10,6 +10,22 @@ Fixed and Removed.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-15
+
+### Added
+
+- Items in the Review, and in the damage table of a match, show their full card when hovered, like in the Builds tab.
+
+### Changed
+
+- In the Deaths and resistance tab of the Review, your resistance items stand on the right, beside your deaths, when the window is wide enough.
+- The icons of the game rules, beside the map of a match, are larger.
+- The objectives history writes the colour of each lane as a word, in that colour and in the language of the app, instead of a dot.
+
+### Fixed
+
+- The tracks and the legend under the map of a match could show squares and circles instead of the icons of the Guardians, the Walkers and the Mid Boss. They now show the same icons as the map.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

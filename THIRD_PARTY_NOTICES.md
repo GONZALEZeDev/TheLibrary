@@ -9,15 +9,15 @@ app; do not edit it by hand.
 
 - @babel/runtime 7.29.14 — MIT — [text 1](#text-1)
 - @fabianlars/tauri-plugin-oauth 2.1.0 — MIT OR Apache-2.0 — licence text not shipped by the package
-- @fontsource/alegreya-sans 5.3.0 — OFL-1.1 — [text 2](#text-2)
-- @fontsource/alegreya-sc 5.3.0 — OFL-1.1 — [text 3](#text-3)
-- @hpcc-js/wasm-zstd 1.19.0 — Apache-2.0 — [text 4](#text-4)
+- @fontsource/alegreya-sans 5.3.1 — OFL-1.1 — [text 2](#text-2)
+- @fontsource/alegreya-sc 5.3.1 — OFL-1.1 — [text 3](#text-3)
+- @hpcc-js/wasm-zstd 1.19.1 — Apache-2.0 — [text 4](#text-4)
 - @tanstack/history 1.162.5 — MIT — [text 5](#text-5)
-- @tanstack/query-core 5.108.4 — MIT — [text 5](#text-5)
-- @tanstack/react-query 5.108.4 — MIT — [text 5](#text-5)
-- @tanstack/react-router 1.170.46 — MIT — [text 5](#text-5)
+- @tanstack/query-core 5.108.7 — MIT — [text 5](#text-5)
+- @tanstack/react-query 5.108.7 — MIT — [text 5](#text-5)
+- @tanstack/react-router 1.171.0 — MIT — [text 5](#text-5)
 - @tanstack/react-store 0.11.2 — MIT — [text 6](#text-6)
-- @tanstack/router-core 1.171.39 — MIT — [text 5](#text-5)
+- @tanstack/router-core 1.172.0 — MIT — [text 5](#text-5)
 - @tanstack/store 0.11.2 — MIT — [text 6](#text-6)
 - @tauri-apps/api 2.12.5 — Apache-2.0 OR MIT — [text 4](#text-4), [text 7](#text-7)
 - @tauri-apps/plugin-fs 2.7.1 — MIT OR Apache-2.0 — [text 8](#text-8)
@@ -31,7 +31,7 @@ app; do not edit it by hand.
 - html-parse-stringify 4.0.1 — MIT — [text 10](#text-10)
 - i18next 26.7.2 — MIT — [text 11](#text-11)
 - isbot 5.2.3 — Unlicense — [text 12](#text-12)
-- lucide-react 1.87.0 — ISC — [text 13](#text-13)
+- lucide-react 1.90.0 — ISC — [text 13](#text-13)
 - react 19.3.1 — MIT — [text 14](#text-14)
 - react-dom 19.3.1 — MIT — [text 14](#text-14)
 - react-i18next 17.1.13 — MIT — [text 15](#text-15)
@@ -40,7 +40,7 @@ app; do not edit it by hand.
 - seroval-plugins 1.8.0 — MIT — [text 16](#text-16)
 - use-sync-external-store 1.7.0 — MIT — [text 14](#text-14)
 - zod 4.6.7 — MIT — [text 17](#text-17)
-- zstd (Zstandard, compiled into @hpcc-js/wasm-zstd) in 1.19.0 — BSD-3-Clause — [text 18](#text-18)
+- zstd (Zstandard, compiled into @hpcc-js/wasm-zstd) in 1.19.1 — BSD-3-Clause — [text 18](#text-18)
 
 ## Rust crates
 

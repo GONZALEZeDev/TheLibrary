@@ -10,6 +10,22 @@ Ajouts, Modifications, Corrections et Suppressions.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-15
+
+### Ajouts
+
+- Les objets du Bilan, et du tableau des dégâts d'une partie, montrent leur fiche complète au survol, comme dans l'onglet Builds.
+
+### Modifications
+
+- Dans l'onglet Morts et résistance du Bilan, tes objets de résistance se placent à droite, à côté de tes morts, quand la fenêtre est assez large.
+- Les icônes des règles du jeu, à côté de la carte d'une partie, sont plus grandes.
+- L'historique des objectifs écrit la couleur de chaque lane en toutes lettres, dans cette couleur et dans la langue de l'app, au lieu d'un point.
+
+### Corrections
+
+- Les pistes et la légende sous la carte d'une partie pouvaient afficher des carrés et des ronds au lieu des icônes des Guardians, des Walkers et du Mid Boss. Elles affichent maintenant les mêmes icônes que la carte.
+
 ## [0.2.0] - 2026-12-14
 
 ### Ajouts

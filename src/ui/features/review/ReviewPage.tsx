@@ -76,6 +76,7 @@ import { ReviewPlayers } from './ReviewPlayers';
 import { ReviewStats } from './ReviewStats';
 import { ReviewSummary } from './ReviewSummary';
 import { useReviewWithCommunity } from './use-review';
+import { ItemDataProvider } from '../builds/ItemDataProvider';
 
 /**
  * Typed access to the search parameters of the `/review` route (see `ui/app/router.ts`).
@@ -340,7 +341,8 @@ export function ReviewPage() {
           void navigate({ to: '/review', search: { tab: next }, replace: true });
         }}
       >
-        {renderTabPanel(tab, ready)}
+        {/* The items of every tab show the game's card on hover (see `ItemDataProvider`). */}
+        <ItemDataProvider>{renderTabPanel(tab, ready)}</ItemDataProvider>
       </Tabs>
     );
   } else if (view?.kind === 'no_account') {

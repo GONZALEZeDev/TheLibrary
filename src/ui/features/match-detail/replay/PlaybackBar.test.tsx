@@ -108,11 +108,21 @@ function testView(): ReplayData {
   };
 }
 
-/** The masked icon span (a tinted `GameIcon`) inside a marker button. */
-function maskOf(marker: HTMLElement): HTMLElement {
-  const span = marker.querySelector<HTMLElement>('span');
-  if (span === null) throw new Error('the marker has no masked icon');
-  return span;
+/** The tinted icon (an SVG of a tinted `GameIcon`, which holds a mask) inside a marker button. */
+function maskOf(marker: HTMLElement): SVGSVGElement {
+  const icon = marker.querySelector<SVGSVGElement>('svg:has(mask)');
+  if (icon === null) throw new Error('the marker has no masked icon');
+  return icon;
+}
+
+/**
+ * The picture that masks a tinted icon.
+ *
+ * @param icon - The tinted icon.
+ * @returns The URL of its picture.
+ */
+function pictureOf(icon: SVGSVGElement): string | null {
+  return icon.querySelector('mask image')?.getAttribute('href') ?? null;
 }
 
 /** A playback whose controls are spies. */
@@ -231,10 +241,10 @@ describe('PlaybackBar', () => {
     const ally = screen.getByTitle('Haze · Hidden King · 5:00');
     const enemy = screen.getByTitle('Abrams · Archmother · 6:40');
     // The skull is masked and filled with the team colour; the side no longer changes the shape.
-    expect(maskOf(ally).style.maskImage).toContain(GAME_ICONS.death);
-    expect(maskOf(ally)).toHaveClass('bg-team-hidden-king');
-    expect(maskOf(enemy).style.maskImage).toContain(GAME_ICONS.death);
-    expect(maskOf(enemy)).toHaveClass('bg-team-archmother');
+    expect(pictureOf(maskOf(ally))).toContain(GAME_ICONS.death);
+    expect(maskOf(ally)).toHaveClass('text-team-hidden-king');
+    expect(pictureOf(maskOf(enemy))).toContain(GAME_ICONS.death);
+    expect(maskOf(enemy)).toHaveClass('text-team-archmother');
     expect(ally).not.toHaveAttribute('data-shape');
     await user.click(enemy);
     expect(playback.seek).toHaveBeenCalledWith(400);
@@ -244,21 +254,21 @@ describe('PlaybackBar', () => {
     await renderBar(testPlayback());
     const walker = maskOf(screen.getByTitle('Walker · Archmother · 12:34'));
     const death = maskOf(screen.getByTitle('Abrams · Archmother · 6:40'));
-    expect(walker).toHaveClass('bg-team-archmother');
-    expect(death).toHaveClass('bg-team-archmother');
-    expect(walker.style.maskImage).toContain(GAME_ICONS.walker);
-    expect(walker.style.maskImage).not.toBe(death.style.maskImage);
+    expect(walker).toHaveClass('text-team-archmother');
+    expect(death).toHaveClass('text-team-archmother');
+    expect(pictureOf(walker)).toContain(GAME_ICONS.walker);
+    expect(pictureOf(walker)).not.toBe(pictureOf(death));
   });
 
   it('draws the icon of each objective kind in the colour of its team', async () => {
     await renderBar(testPlayback());
     // Guardians and base guardians use the guardian icon; walkers the walker icon.
     const guardian = maskOf(screen.getByTitle('Guardian · Hidden King · 4:10'));
-    expect(guardian.style.maskImage).toContain(GAME_ICONS.guardian);
-    expect(guardian).toHaveClass('bg-team-hidden-king');
+    expect(pictureOf(guardian)).toContain(GAME_ICONS.guardian);
+    expect(guardian).toHaveClass('text-team-hidden-king');
     const baseGuardian = maskOf(screen.getByTitle('Base Guardian · Archmother · 14:00'));
-    expect(baseGuardian.style.maskImage).toContain(GAME_ICONS.guardian);
-    expect(baseGuardian).toHaveClass('bg-team-archmother');
+    expect(pictureOf(baseGuardian)).toContain(GAME_ICONS.guardian);
+    expect(baseGuardian).toHaveClass('text-team-archmother');
     // The Titan, the Core and the Shrine are drawn glyphs, outlined or filled by team.
     const titan = screen.getByTitle('Titan · Archmother · 15:00').querySelector('path');
     expect(titan?.getAttribute('class')).toContain('stroke-team-archmother');
@@ -272,11 +282,11 @@ describe('PlaybackBar', () => {
   it('the Mid Boss kill takes the killer team colour, the return is neutral and faded', async () => {
     await renderBar(testPlayback());
     const kill = screen.getByTitle('Mid Boss killed by Hidden King, claimed by Archmother · 15:00');
-    expect(maskOf(kill).style.maskImage).toContain(GAME_ICONS.mid_boss);
-    expect(maskOf(kill)).toHaveClass('bg-team-hidden-king');
+    expect(pictureOf(maskOf(kill))).toContain(GAME_ICONS.mid_boss);
+    expect(maskOf(kill)).toHaveClass('text-team-hidden-king');
     const back = screen.getByTitle('Mid Boss is back · 18:20');
-    expect(maskOf(back).style.maskImage).toContain(GAME_ICONS.mid_boss);
-    expect(maskOf(back)).toHaveClass('bg-fg-muted');
+    expect(pictureOf(maskOf(back))).toContain(GAME_ICONS.mid_boss);
+    expect(maskOf(back)).toHaveClass('text-fg-muted');
     expect(back).toHaveClass('opacity-50');
     expect(document.querySelector('.bg-accent-bright, .bg-loss')).toBeNull();
   });

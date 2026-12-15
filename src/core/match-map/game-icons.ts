@@ -52,12 +52,17 @@ export const GAME_ICONS: Readonly<Record<GameIconId, string>> = {
  * The factor by which an icon must be enlarged so that its visible drawing fills its box.
  *
  * Some files carry a wide transparent margin around the drawing (the Mid Boss marker fills only
- * the middle of its picture), so at a small box size the drawing would look tiny. An icon missing
- * from this table needs no enlargement (factor 1). Like {@link GAME_ICONS}, it is maintained by
- * hand, from a look at the file.
+ * the middle of its picture, a camp marker even less), so at a small box size the drawing would
+ * look tiny. An icon missing from this table needs no enlargement (factor 1). Like
+ * {@link GAME_ICONS}, it is maintained by hand, from a look at the file.
  */
 export const GAME_ICON_CONTENT_SCALE: Readonly<Partial<Record<GameIconId, number>>> = {
   mid_boss: 1.7,
+  // The three camp markers share one factor: their drawings differ in size on purpose (the larger
+  // the camp, the larger its marker), and that difference must stay.
+  camp_small: 1.5,
+  camp_medium: 1.5,
+  camp_large: 1.5,
 };
 
 /**

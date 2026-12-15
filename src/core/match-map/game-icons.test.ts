@@ -55,6 +55,12 @@ describe('GAME_ICON_CONTENT_SCALE', () => {
     expect(gameIconContentScale('mid_boss')).toBe(1.7);
   });
 
+  it('enlarges the three camp markers by one factor, so their sizes keep telling the camp', () => {
+    expect(gameIconContentScale('camp_small')).toBe(1.5);
+    expect(gameIconContentScale('camp_medium')).toBe(1.5);
+    expect(gameIconContentScale('camp_large')).toBe(1.5);
+  });
+
   it('leaves an icon without an entry at its natural size', () => {
     expect(gameIconContentScale('walker')).toBe(1);
   });

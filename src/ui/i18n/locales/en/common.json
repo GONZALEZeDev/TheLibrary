@@ -357,7 +357,12 @@
     "history": {
       "title": "Objectives history",
       "empty": "No objective has been destroyed in this match.",
-      "pending": "not fallen yet"
+      "pending": "not fallen yet",
+      "laneColour": {
+        "1": "Yellow",
+        "3": "Blue",
+        "4": "Green"
+      }
     },
     "rules": {
       "title": "Game rules",

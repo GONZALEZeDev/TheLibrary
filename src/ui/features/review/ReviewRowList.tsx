@@ -26,7 +26,7 @@
  * @packageDocumentation
  */
 import type { ReviewRow as ReviewRowData } from '../../../services/review-view';
-import { GamePicture } from '../../components/GamePicture';
+import { ItemPicture } from '../builds/ItemPicture';
 import { reviewRowKey, reviewTabOf } from './review-format';
 import { REVIEW_LIST_BOX, REVIEW_ROW_LIST_MAX_WIDTH } from './review-layout';
 import { ReviewRow } from './ReviewRow';
@@ -50,16 +50,17 @@ export interface ReviewRowListProps {
  * lists it, and takes the same room from the name beside it.
  *
  * @param row - The row.
- * @returns The picture of the item for a row about a resistance item, which `GamePicture` replaces by
- *   a neutral square when the catalogue has no image or it cannot be loaded; nothing for any other
- *   point.
+ * @returns The picture of the item for a row about a resistance item, with the game's card of the
+ *   item on hover (`ItemPicture`, a neutral square when the catalogue has no image or it cannot be
+ *   loaded); nothing for any other point.
  */
 function pictureOf(row: ReviewRowData) {
   const { subject } = row;
   if (subject.kind !== 'resistance_minute' && subject.kind !== 'resistance_rate') {
     return undefined;
   }
-  return <GamePicture src={subject.item.imageUrl} size="small" fit="contain" fallback="square" />;
+  // The game's card of the item on hover, when the page provides the item data.
+  return <ItemPicture itemId={subject.item.itemId} imageUrl={subject.item.imageUrl} size="small" />;
 }
 
 /**

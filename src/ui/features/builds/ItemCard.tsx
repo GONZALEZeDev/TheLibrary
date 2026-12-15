@@ -20,7 +20,7 @@ import { MessageSquareText } from 'lucide-react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CatalogueItem, ItemSlot } from '../../../core/deadlock-api/assets.schema';
-import { GamePicture } from '../../components/GamePicture';
+import { GamePicture, type GamePictureSize } from '../../components/GamePicture';
 import { useHoverPanel } from '../../components/hover-panel';
 import { useItemData } from './item-data-context';
 import { itemName } from './item-name';
@@ -36,15 +36,23 @@ const SLOT_CLASSES = {
 /** The classes of a tile whose slot is unknown. */
 const NO_SLOT_CLASSES = 'border-border bg-surface-raised';
 
+/** The box of each size of square tile, and the size of the picture inside it. */
+const SQUARE_SIZES = {
+  small: { box: 'size-7', picture: 'small' },
+  icon: { box: 'size-10', picture: 'medium' },
+  square: { box: 'size-14', picture: 'large' },
+} as const satisfies Record<string, { box: string; picture: GamePictureSize }>;
+
 /** Props of {@link ItemCard}. */
 export interface ItemCardProps {
   /** The item, from the item catalogue. */
   readonly item: CatalogueItem;
   /**
-   * `icon`: a small tinted square with the picture; `square`: a larger one (56 px), for a page that
-   * writes the name beside it; `card`: the picture, the tags and the name.
+   * `small`: a tinted square (28 px) for a line of text, like a row of the review; `icon`: a tinted
+   * square (40 px) with the picture; `square`: a larger one (56 px), for a page that writes the name
+   * beside it; `card`: the picture, the tags and the name.
    */
-  readonly size: 'icon' | 'square' | 'card';
+  readonly size: 'small' | 'icon' | 'square' | 'card';
   /** The author's note on the item, if any. */
   readonly note?: string | null;
   /** The ability the author chose to imbue with the item, if the catalogue knows it. */
@@ -164,13 +172,11 @@ export function ItemCard({
       {size === 'card' ? null : (
         <span
           data-item-tile
-          className={`relative flex items-center justify-center rounded border transition-colors group-hover:border-fg-muted ${tint} ${
-            size === 'icon' ? 'size-10' : 'size-14'
-          }`}
+          className={`relative flex items-center justify-center rounded border transition-colors group-hover:border-fg-muted ${tint} ${SQUARE_SIZES[size].box}`}
         >
           <GamePicture
             src={item.imageUrl}
-            size={size === 'icon' ? 'medium' : 'large'}
+            size={SQUARE_SIZES[size].picture}
             fit="contain"
             fallback="none"
           />

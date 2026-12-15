@@ -357,7 +357,12 @@
     "history": {
       "title": "Historique des objectifs",
       "empty": "Aucun objectif n'a été détruit dans cette partie.",
-      "pending": "pas encore tombé"
+      "pending": "pas encore tombé",
+      "laneColour": {
+        "1": "Jaune",
+        "3": "Bleu",
+        "4": "Vert"
+      }
     },
     "rules": {
       "title": "Règles du jeu",

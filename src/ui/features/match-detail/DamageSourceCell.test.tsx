@@ -12,7 +12,9 @@ import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it } from 'vitest';
 import type { SourceKind } from '../../../core/analysis/damage-breakdown';
 import type { Language } from '../../../core/settings/language';
+import type { CatalogueItem } from '../../../core/deadlock-api/assets.schema';
 import { createI18n } from '../../i18n/i18n';
+import { ItemDataContext, NO_ITEM_DATA } from '../builds/item-data-context';
 import { DamageSourceCell, SOURCE_CELL, type DamageSourceCellProps } from './DamageSourceCell';
 
 /** Where the images of the catalogues live: the one origin the app lets the page load pictures from. */
@@ -55,6 +57,7 @@ async function renderCell(
     <DamageSourceCell
       name="Express Shot"
       kind="weapon"
+      itemId={null}
       imageUrl={`${IMAGE_ORIGIN}weapons/express-shot.webp`}
       {...overrides}
     />,
@@ -132,6 +135,37 @@ describe('DamageSourceCell', () => {
           .getAllByText(/./u)
           .map((element) => element.textContent),
       ).toEqual(['Express Shot']);
+    },
+  );
+
+  it.each([
+    ['an item', 'item', true],
+    ['an ability', 'ability', false],
+  ] as const satisfies readonly (readonly [string, SourceKind, boolean])[])(
+    "gives %s the catalogue knows the game's card on hover: %s",
+    async (_case, kind, hasCard) => {
+      const decay: CatalogueItem = {
+        id: 12,
+        className: 'upgrade_decay',
+        name: 'Decay',
+        kind: 'upgrade',
+        slot: 'spirit',
+        tier: 3,
+        imageUrl: null,
+        cost: 3_200,
+        isActive: true,
+        isImbue: false,
+        componentClassNames: [],
+      };
+      await renderIn(
+        'en',
+        <ItemDataContext value={{ ...NO_ITEM_DATA, itemsById: new Map([[12, decay]]) }}>
+          <DamageSourceCell name="Decay" kind={kind} itemId={12} imageUrl={null} />
+        </ItemDataContext>,
+      );
+
+      // Only an item has a card: the weapon, the melee attack and the abilities keep their picture.
+      expect(document.querySelector('[role="tooltip"]') !== null).toBe(hasCard);
     },
   );
 

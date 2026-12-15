@@ -93,7 +93,12 @@ function renderRow(row: DamageShareRow, columns: WindowColumns, t: TFunction, la
   return (
     <li key={row.className}>
       <div className={GRID}>
-        <DamageSourceCell name={row.name} kind={row.kind} imageUrl={row.imageUrl} />
+        <DamageSourceCell
+          name={row.name}
+          kind={row.kind}
+          itemId={row.itemId}
+          imageUrl={row.imageUrl}
+        />
         <div className={FIGURE_CELL}>
           {row.shareNow === null ? (
             <ReviewFigure

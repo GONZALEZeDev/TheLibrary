@@ -18,6 +18,13 @@ import { formatGameTime } from '../analysis-format';
 import { objectiveHistory, type ReplayData } from './replay-model';
 import { LANE_COLOR, TEAM_TEXT } from './team-style';
 
+/** The translation key of the name of the colour of each lane (yellow, blue, green). */
+const LANE_COLOUR_KEY = {
+  1: 'replay.history.laneColour.1',
+  3: 'replay.history.laneColour.3',
+  4: 'replay.history.laneColour.4',
+} as const satisfies Record<MapLaneId, string>;
+
 /** The props of {@link ObjectivesHistory}. */
 export interface ObjectivesHistoryProps {
   /** The replay. */
@@ -45,7 +52,7 @@ interface LineProps {
 }
 
 /**
- * One line of the history: its time, the lane dot, the kind and the team that lost it.
+ * One line of the history: its time, the colour of its lane, the kind and the team that lost it.
  *
  * @returns The line, as a button that seeks.
  */
@@ -73,14 +80,15 @@ const HistoryLine = memo(function HistoryLine({
         <span className="w-10 shrink-0 tabular-nums text-fg-muted">
           {formatGameTime(destroyedAtS)}
         </span>
-        {lane !== null && (
-          <span
-            aria-hidden="true"
-            data-lane-dot
-            className="size-2 shrink-0 rounded-full"
-            style={{ backgroundColor: LANE_COLOR[lane] }}
-          />
-        )}
+        {/* The colour of the lane, as a word written in that colour, in the language of the app.
+            The column keeps its width on a line without a lane, so the names stay aligned. */}
+        <span
+          data-lane-colour={lane ?? undefined}
+          className="w-12 shrink-0"
+          style={lane === null ? undefined : { color: LANE_COLOR[lane] }}
+        >
+          {lane === null ? null : t(LANE_COLOUR_KEY[lane])}
+        </span>
         <span>{t(`replay.objective.${kind}`)}</span>
         <span className={TEAM_TEXT[team]}>{t(`replay.teams.${team}`)}</span>
         {pending && <span className="sr-only">{t('replay.history.pending')}</span>}

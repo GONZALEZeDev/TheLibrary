@@ -19,9 +19,10 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { DamageSourceRow, SourceKind } from '../../../core/analysis/damage-breakdown';
 import { GamePicture } from '../../components/GamePicture';
+import { ItemPicture } from '../builds/ItemPicture';
 
 /** Props of {@link DamageSourceCell}. */
-export type DamageSourceCellProps = Pick<DamageSourceRow, 'name' | 'kind' | 'imageUrl'>;
+export type DamageSourceCellProps = Pick<DamageSourceRow, 'name' | 'kind' | 'itemId' | 'imageUrl'>;
 
 /**
  * The classes of the cell of a source, at the start of a row: the picture beside the name, with the
@@ -54,13 +55,18 @@ function kindWordOf(kind: SourceKind, t: TFunction): string | null {
  *
  * @returns The cell: the picture, then the name with the word of its kind under it.
  */
-export function DamageSourceCell({ name, kind, imageUrl }: DamageSourceCellProps) {
+export function DamageSourceCell({ name, kind, itemId, imageUrl }: DamageSourceCellProps) {
   const { t } = useTranslation();
   const kindWord = kindWordOf(kind, t);
 
   return (
     <div className={SOURCE_CELL}>
-      <GamePicture src={imageUrl} size="medium" fit="contain" fallback="square" />
+      {kind === 'item' ? (
+        // An item shows the game's card on hover when the page provides the item data.
+        <ItemPicture itemId={itemId} imageUrl={imageUrl} size="medium" />
+      ) : (
+        <GamePicture src={imageUrl} size="medium" fit="contain" fallback="square" />
+      )}
       <div className="min-w-0">
         <p className="text-sm font-medium">{name}</p>
         {kindWord !== null && <p className="text-xs text-fg-muted">{kindWord}</p>}

@@ -3,17 +3,22 @@
  * and a drawn shape in its place when it fails, in the very same box so that nothing around it
  * moves. (The map is an SVG and draws its own fallback.)
  *
+ * A tinted icon is drawn the way the map draws its tinted markers: an inline SVG whose `<mask>`
+ * holds the picture, over a square of the team colour. A CSS `mask-image` would fetch the picture
+ * in CORS mode, and the browser refuses that request once the map has fetched the same picture
+ * without CORS: the tracks then showed their fallback shapes instead of the icons of the map.
+ *
  * @packageDocumentation
  */
 
-import { useEffect, useState } from 'react';
+import { useId, useState } from 'react';
 import {
   GAME_ICONS,
   gameIconContentScale,
   type GameIconId,
 } from '../../../../core/match-map/game-icons';
 import type { TeamIdentity } from '../../../../core/match-map/team-identity';
-import { TEAM_FILL, TEAM_TEXT } from './team-style';
+import { TEAM_TEXT } from './team-style';
 
 /** The shape drawn when the picture of an icon cannot be loaded. */
 export type GameIconFallback = 'circle' | 'diamond' | 'square';
@@ -38,17 +43,8 @@ export interface GameIconProps {
 }
 
 /**
- * The background class of a tinted icon (the colour that shows through the mask).
- *
- * @param tint - The team of the icon, or `'neutral'`.
- * @returns The `bg-` class.
- */
-function tintFill(tint: TeamIdentity | 'neutral'): string {
-  return tint === 'neutral' ? 'bg-fg-muted' : TEAM_FILL[tint];
-}
-
-/**
- * The text class of a tinted fallback shape (the shape is filled with `currentColor`).
+ * The text class of a tinted icon: its mask and its fallback shape are both filled with
+ * `currentColor`.
  *
  * @param tint - The team of the icon, or `'neutral'`.
  * @returns The `text-` class.
@@ -56,6 +52,9 @@ function tintFill(tint: TeamIdentity | 'neutral'): string {
 function tintText(tint: TeamIdentity | 'neutral'): string {
   return tint === 'neutral' ? 'text-fg-muted' : TEAM_TEXT[tint];
 }
+
+/** The side of the drawing box of a fallback shape and of a tinted icon, in SVG units. */
+const VIEW_BOX_SIDE = 24;
 
 /** The shape of each fallback, in a 24 by 24 box, filled with the text colour of the parent. */
 const FALLBACK_SHAPES: Readonly<Record<GameIconFallback, React.JSX.Element>> = {
@@ -72,30 +71,12 @@ const FALLBACK_SHAPES: Readonly<Record<GameIconFallback, React.JSX.Element>> = {
 export function GameIcon({ icon, label, size, fallback, decorative = false, tint }: GameIconProps) {
   // The icon whose picture failed: a different icon gets its own try.
   const [failedIcon, setFailedIcon] = useState<GameIconId | null>(null);
+  // One mask per tinted icon: the ids must not collide in the page.
+  const maskId = useId();
 
-  const tinted = tint !== undefined;
   // Some files carry transparent margin: the drawing is enlarged, the outer box is not.
   const contentScale = gameIconContentScale(icon);
   const enlarged = contentScale !== 1;
-
-  // A mask has no load event, so a tinted icon preloads its picture to learn whether it failed.
-  useEffect(() => {
-    if (!tinted) {
-      return;
-    }
-    const probe = new Image();
-    probe.onerror = () => {
-      setFailedIcon(icon);
-    };
-    // A CSS mask is fetched in CORS mode, so the probe is too: it fails exactly when the mask
-    // would.
-    probe.crossOrigin = 'anonymous';
-    probe.src = GAME_ICONS[icon];
-    return () => {
-      // A stale probe must not report the failure of an icon that is no longer shown.
-      probe.onerror = null;
-    };
-  }, [icon, tinted]);
 
   if (failedIcon === icon) {
     return (
@@ -103,7 +84,7 @@ export function GameIcon({ icon, label, size, fallback, decorative = false, tint
         role={decorative ? undefined : 'img'}
         aria-label={decorative ? undefined : label}
         aria-hidden={decorative ? true : undefined}
-        viewBox="0 0 24 24"
+        viewBox={`0 0 ${String(VIEW_BOX_SIDE)} ${String(VIEW_BOX_SIDE)}`}
         width={size}
         height={size}
         className={tint === undefined ? 'shrink-0' : `shrink-0 ${tintText(tint)}`}
@@ -113,29 +94,44 @@ export function GameIcon({ icon, label, size, fallback, decorative = false, tint
     );
   }
   if (tint !== undefined) {
-    // The picture is the mask and the team colour is the background that shows through it.
-    const mask = `url("${GAME_ICONS[icon]}")`;
-    // The mask is as large as the scale says and stays centred, so it overflows the box evenly.
-    const maskSize = enlarged ? `${String(contentScale * 100)}%` : 'contain';
+    // The picture is the mask and a square of the team colour shows through it. The picture is as
+    // large as the scale says and stays centred; the box clips what overflows it.
+    const side = VIEW_BOX_SIDE * contentScale;
+    const offset = (VIEW_BOX_SIDE - side) / 2;
     return (
-      <span
+      <svg
         role={decorative ? undefined : 'img'}
         aria-label={decorative ? undefined : label}
         aria-hidden={decorative ? true : undefined}
-        className={`inline-block shrink-0 ${tintFill(tint)}`}
-        style={{
-          width: size,
-          height: size,
-          maskImage: mask,
-          maskSize,
-          maskRepeat: 'no-repeat',
-          maskPosition: 'center',
-          WebkitMaskImage: mask,
-          WebkitMaskSize: maskSize,
-          WebkitMaskRepeat: 'no-repeat',
-          WebkitMaskPosition: 'center',
-        }}
-      />
+        viewBox={`0 0 ${String(VIEW_BOX_SIDE)} ${String(VIEW_BOX_SIDE)}`}
+        width={size}
+        height={size}
+        className={`shrink-0 ${tintText(tint)}`}
+      >
+        <defs>
+          {/* The picture as a stencil: only its opaque parts let the team colour through. */}
+          <mask id={maskId} style={{ maskType: 'alpha' }}>
+            <image
+              href={GAME_ICONS[icon]}
+              x={offset}
+              y={offset}
+              width={side}
+              height={side}
+              onError={() => {
+                setFailedIcon(icon);
+              }}
+            />
+          </mask>
+        </defs>
+        <rect
+          x={offset}
+          y={offset}
+          width={side}
+          height={side}
+          fill="currentColor"
+          mask={`url(#${maskId})`}
+        />
+      </svg>
     );
   }
   return (

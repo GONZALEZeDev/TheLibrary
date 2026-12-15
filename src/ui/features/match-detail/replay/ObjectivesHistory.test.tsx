@@ -52,13 +52,14 @@ const OBJECTIVES = [
   }),
 ];
 
-/** Render the card in English. */
+/** Render the card, in English unless a language is given. */
 async function renderHistory(
   view: ReplayData,
   timeS: number,
   onSeek: (timeS: number) => void = vi.fn(),
+  language: 'en' | 'fr' = 'en',
 ): Promise<void> {
-  const i18n = await createI18n('en');
+  const i18n = await createI18n(language);
   render(
     <I18nextProvider i18n={i18n}>
       <ObjectivesHistory view={view} timeS={timeS} onSeek={onSeek} />
@@ -73,18 +74,40 @@ describe('ObjectivesHistory', () => {
     // Only destroyed objectives, oldest first: the standing guardian is not listed.
     const lines = screen.getAllByRole('button');
     expect(lines).toHaveLength(2);
-    expect(lines[0]?.textContent).toBe('0:30WalkerArchmother');
+    expect(lines[0]?.textContent).toBe('0:30YellowWalkerArchmother');
     expect(lines[1]?.textContent).toBe('1:00ShrineArchmothernot fallen yet');
     // The walker has fallen by 40 s; the shrine has not, so it is greyed (but still clickable).
     expect(lines[0]?.getAttribute('data-pending')).toBeNull();
     expect(lines[1]?.getAttribute('data-pending')).toBe('true');
     expect(lines[1]?.hasAttribute('aria-disabled')).toBe(false);
-    // The owner team is in its colour, and the walker has the dot of its lane.
+    // The owner team is in its colour, and the walker names the colour of its lane in that colour.
     expect(screen.getAllByText('Archmother')[0]?.className).toContain('text-team-archmother');
-    expect(lines[0]?.querySelector<HTMLElement>('[data-lane-dot]')?.style.backgroundColor).toBe(
-      'rgb(241, 204, 48)',
-    );
-    expect(lines[1]?.querySelector('[data-lane-dot]')).toBeNull();
+    expect(screen.getByText('Yellow').style.color).toBe('rgb(241, 204, 48)');
+    // The shrine has no lane: its colour column stays, empty, so the names line up.
+    const shrineColour = lines[1]?.querySelector<HTMLElement>('span.w-12');
+    expect(shrineColour?.textContent).toBe('');
+    expect(shrineColour?.style.color).toBe('');
+  });
+
+  it('writes the colour of each lane in the language of the app, in that colour', async () => {
+    const view = testView([
+      ...OBJECTIVES,
+      objective({
+        destroyedAtS: 20,
+        team: 'hidden_king',
+        identity: { kind: 'walker', lane: 4, index: null },
+      }),
+      objective({
+        destroyedAtS: 25,
+        team: 'archmother',
+        identity: { kind: 'guardian', lane: 3, index: null },
+      }),
+    ]);
+    await renderHistory(view, 40, vi.fn(), 'fr');
+
+    expect(screen.getByText('Vert').style.color).toBe('rgb(89, 178, 71)');
+    expect(screen.getByText('Bleu').style.color).toBe('rgb(41, 177, 204)');
+    expect(screen.getByText('Jaune').style.color).toBe('rgb(241, 204, 48)');
   });
 
   it('a match without destroyed objective shows the empty sentence', async () => {

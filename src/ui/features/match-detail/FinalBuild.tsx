@@ -22,9 +22,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ITEM_SLOTS, type ItemSlot } from '../../../core/deadlock-api/assets.schema';
 import type { BuildItemView } from '../../../services/match-breakdown-view';
-import { GamePicture } from '../../components/GamePicture';
-import { ItemCard } from '../builds/ItemCard';
-import { useItemData } from '../builds/item-data-context';
+import { ItemPicture } from '../builds/ItemPicture';
 import { Panel } from '../../components/Panel';
 import { formatGameTime } from './analysis-format';
 
@@ -41,23 +39,6 @@ type BuildGroup = ItemSlot | 'other';
 const BUILD_GROUPS: readonly BuildGroup[] = [...ITEM_SLOTS, 'other'];
 
 /**
- * The picture of an item of the build: a tile with the game's card of the item on hover, like in the
- * Builds tab, when the item data is there (see `ItemDataProvider`); the plain picture otherwise.
- *
- * @param props - The props.
- * @param props.item - The item.
- * @returns The picture.
- */
-function BuildItemPicture({ item }: { readonly item: BuildItemView }) {
-  const known = useItemData().itemsById.get(item.itemId);
-  return known === undefined ? (
-    <GamePicture src={item.imageUrl} size="medium" fit="contain" fallback="square" />
-  ) : (
-    <ItemCard item={known} size="icon" nameBeside />
-  );
-}
-
-/**
  * One item of the build.
  *
  * @param item - The item.
@@ -72,7 +53,9 @@ function renderItem(item: BuildItemView, t: TFunction) {
       key={`${String(item.itemId)}-${String(item.boughtAtS)}`}
       className="flex items-center gap-2.5"
     >
-      <BuildItemPicture item={item} />
+      {/* The game's card of the item on hover, like in the Builds tab, when the item data is
+          there (see `ItemDataProvider`); the plain picture otherwise. */}
+      <ItemPicture itemId={item.itemId} imageUrl={item.imageUrl} size="medium" />
       <div className="min-w-0">
         <p className="text-sm font-medium">{item.name ?? `#${String(item.itemId)}`}</p>
         <p className="text-xs text-fg-muted tabular-nums">

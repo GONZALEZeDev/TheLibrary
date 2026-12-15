@@ -23,8 +23,8 @@ import type { ScheduleEntry, ScheduleEventKind } from '../../../../core/match-ma
 import { formatGameTime } from '../analysis-format';
 import { GameIcon } from './GameIcon';
 
-/** Side of the icon of a line, in pixels. */
-const ICON_SIZE = 16;
+/** Side of the icon of a line, in pixels: a little taller than the text, so the drawings read. */
+const ICON_SIZE = 22;
 
 /** Between the delays of the Mid Boss, in the line that tells how long it takes to return. */
 const DELAYS_SEPARATOR = ' / ';
@@ -89,7 +89,7 @@ interface RuleLineProps {
 function RuleLine({ icon, children }: RuleLineProps) {
   return (
     <li className="flex items-center gap-2">
-      <span className="flex w-4 shrink-0 justify-center">
+      <span className="flex w-6 shrink-0 justify-center">
         {icon === undefined ? null : (
           // Decorative: the text of the line names the event.
           <GameIcon icon={icon} label="" size={ICON_SIZE} fallback="circle" decorative />

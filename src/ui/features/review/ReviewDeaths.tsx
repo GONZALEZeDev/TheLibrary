@@ -31,6 +31,10 @@
  * a neutral square where its picture would be. The page around the tab handles every other state (no
  * account, no match, a review being read): this component only renders rows.
  *
+ * The deaths and the avoidable deaths form the left column and the resistance the right one, side by
+ * side when the tab is wide enough for two lists (`REVIEW_TWO_LISTS`, as the stats tab does), the
+ * resistance under the deaths otherwise.
+ *
  * The headings: the page title is the `h1` of the page, the tab panel is named by its tab, and each
  * section is an `h2` that names it, with the look of the sections of the review.
  *
@@ -42,7 +46,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Review } from '../../../services/review-view';
 import { formatMediumDateRange, formatMediumDateTime } from '../../format/date';
-import { REVIEW_LINK, REVIEW_SECTION_TITLE } from './review-layout';
+import { REVIEW_LINK, REVIEW_SECTION_TITLE, REVIEW_TWO_LISTS } from './review-layout';
 import { ReviewRowList } from './ReviewRowList';
 
 /** Props of {@link ReviewDeaths}. */
@@ -148,7 +152,8 @@ function renderAvoidableMatches(
 /**
  * The deaths and resistance of the review.
  *
- * @returns The deaths of each phase, then the avoidable deaths, then the resistance items, stacked.
+ * @returns The deaths of each phase and the avoidable deaths, with the resistance items beside them
+ *   on a wide tab and under them otherwise.
  */
 export function ReviewDeaths({ deaths, recentCount }: ReviewDeathsProps) {
   const { t, i18n } = useTranslation();
@@ -161,33 +166,42 @@ export function ReviewDeaths({ deaths, recentCount }: ReviewDeathsProps) {
   const leftOut = recentCount - deaths.avoidable.count;
 
   return (
-    <div className="space-y-6">
-      <section aria-labelledby={phasesId} className="space-y-2">
-        <h2 id={phasesId} className={REVIEW_SECTION_TITLE}>
-          {t('review.deaths.title')}
-        </h2>
-        <p className="text-sm text-fg-muted">{t('review.deaths.tierCaveat')}</p>
-        <ReviewRowList rows={deaths.phases} />
-      </section>
-      <section aria-labelledby={avoidableId} className="space-y-2">
-        <h2 id={avoidableId} className={REVIEW_SECTION_TITLE}>
-          {t('review.deaths.avoidable')}
-        </h2>
-        <p className="text-sm text-fg-muted">{t('review.deaths.avoidableCaption')}</p>
-        <ReviewRowList rows={[deaths.avoidable]} />
-        {leftOut > 0 && (
-          <p className="text-sm text-fg-muted">
-            {t('review.deaths.noPositions', { count: leftOut })}
-          </p>
-        )}
-        {renderAvoidableMatches(deaths.avoidable, avoidableSummaryId, t, i18n.language)}
-      </section>
-      <section aria-labelledby={resistanceId} className="space-y-2">
-        <h2 id={resistanceId} className={REVIEW_SECTION_TITLE}>
-          {t('review.deaths.resistanceTitle')}
-        </h2>
-        {renderResistance(deaths.resistance, t)}
-      </section>
+    // The container is what the grid reads its width from: the room of the tab, not the window.
+    // When the tab is wide enough for two lists, the deaths stand on the left and the resistance
+    // items on the right, beside them; otherwise the resistance items come under the deaths.
+    <div className="@container">
+      <div className={REVIEW_TWO_LISTS}>
+        <div className="space-y-6">
+          <section aria-labelledby={phasesId} className="space-y-2">
+            <h2 id={phasesId} className={REVIEW_SECTION_TITLE}>
+              {t('review.deaths.title')}
+            </h2>
+            <p className="text-sm text-fg-muted">{t('review.deaths.tierCaveat')}</p>
+            <ReviewRowList rows={deaths.phases} />
+          </section>
+          <section aria-labelledby={avoidableId} className="space-y-2">
+            <h2 id={avoidableId} className={REVIEW_SECTION_TITLE}>
+              {t('review.deaths.avoidable')}
+            </h2>
+            <p className="text-sm text-fg-muted">{t('review.deaths.avoidableCaption')}</p>
+            <ReviewRowList rows={[deaths.avoidable]} />
+            {leftOut > 0 && (
+              <p className="text-sm text-fg-muted">
+                {t('review.deaths.noPositions', { count: leftOut })}
+              </p>
+            )}
+            {renderAvoidableMatches(deaths.avoidable, avoidableSummaryId, t, i18n.language)}
+          </section>
+        </div>
+        {/* Stacked under the deaths, the gap of the grid is narrower than the space between the
+            sections: the top margin makes it up, and is dropped once the column stands beside. */}
+        <section aria-labelledby={resistanceId} className="mt-2 space-y-2 @min-[87rem]:mt-0">
+          <h2 id={resistanceId} className={REVIEW_SECTION_TITLE}>
+            {t('review.deaths.resistanceTitle')}
+          </h2>
+          {renderResistance(deaths.resistance, t)}
+        </section>
+      </div>
     </div>
   );
 }

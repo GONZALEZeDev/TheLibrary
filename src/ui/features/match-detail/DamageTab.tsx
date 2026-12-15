@@ -233,7 +233,12 @@ function renderRow(row: DamageSourceRow, t: TFunction, language: string) {
   const tint = row.flag === null ? '' : ` ${FLAG_STYLE[row.flag].tint}`;
   const cells = (
     <div className={`${GRID} rounded-lg${tint}`}>
-      <DamageSourceCell name={row.name} kind={row.kind} imageUrl={row.imageUrl} />
+      <DamageSourceCell
+        name={row.name}
+        kind={row.kind}
+        itemId={row.itemId}
+        imageUrl={row.imageUrl}
+      />
       {row.unlocked ? renderFigures(row, t, language) : renderNotUnlocked(t)}
     </div>
   );
@@ -310,31 +315,32 @@ export function DamageTab({ matchId }: DamageTabProps) {
       return <p className="text-sm text-fg-muted">{t('damage.catalogueUnavailable')}</p>;
     case 'ready':
       return (
-        <div className="space-y-6">
-          {/* The region of the damage holds the damage only: the build is a region of its own. */}
-          <section aria-labelledby={damageTitleId} className="space-y-3">
-            <div className="space-y-1">
-              <h2 id={damageTitleId} className="text-base font-semibold">
-                {t('damage.title')}
-              </h2>
-              {view.breakdown !== null && (
-                <p className="text-sm text-fg-muted tabular-nums">
-                  {t('damage.total', {
-                    value: formatMetricValue(view.breakdown.totalDamage, 'amount', i18n.language),
-                  })}
-                </p>
+        // The items of the damage table and of the build show the game's card on hover.
+        <ItemDataProvider>
+          <div className="space-y-6">
+            {/* The region of the damage holds the damage only: the build is a region of its own. */}
+            <section aria-labelledby={damageTitleId} className="space-y-3">
+              <div className="space-y-1">
+                <h2 id={damageTitleId} className="text-base font-semibold">
+                  {t('damage.title')}
+                </h2>
+                {view.breakdown !== null && (
+                  <p className="text-sm text-fg-muted tabular-nums">
+                    {t('damage.total', {
+                      value: formatMetricValue(view.breakdown.totalDamage, 'amount', i18n.language),
+                    })}
+                  </p>
+                )}
+              </div>
+              {view.breakdown === null ? (
+                <p className="text-sm text-fg-muted">{t('damage.noDetail')}</p>
+              ) : (
+                renderTable(view.breakdown, damageTitleId, t, i18n.language)
               )}
-            </div>
-            {view.breakdown === null ? (
-              <p className="text-sm text-fg-muted">{t('damage.noDetail')}</p>
-            ) : (
-              renderTable(view.breakdown, damageTitleId, t, i18n.language)
-            )}
-          </section>
-          <ItemDataProvider>
+            </section>
             <FinalBuild build={view.build} />
-          </ItemDataProvider>
-        </div>
+          </div>
+        </ItemDataProvider>
       );
   }
 }

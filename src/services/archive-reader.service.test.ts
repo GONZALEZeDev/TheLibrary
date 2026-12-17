@@ -292,6 +292,122 @@ describe('ArchiveReaderService.readArchive', () => {
   });
 });
 
+describe('ArchiveReaderService.readArchive: shared readings and decoded archives', () => {
+  /**
+   * Archive the envelope of the match, compressed.
+   *
+   * @param context - What {@link setUp} built.
+   * @param envelope - The envelope to archive.
+   */
+  async function archive(context: TestContext, envelope: ArchiveEnvelope): Promise<void> {
+    await plantArchive(context, await context.compressor.compress(encodeArchiveEnvelope(envelope)));
+  }
+
+  it('shares one decompression among the calls that overlap', async () => {
+    const context = setUp();
+    await archive(context, archivedEnvelope());
+    const decompress = vi.spyOn(context.compressor, 'decompress');
+
+    // The tabs of the match page ask for the same archive at once.
+    const reads = await Promise.all([
+      context.reader.readArchive(ACCOUNT, MATCH),
+      context.reader.readArchive(ACCOUNT, MATCH),
+      context.reader.readArchive(ACCOUNT, MATCH),
+    ]);
+
+    expect(decompress).toHaveBeenCalledTimes(1);
+    expect(reads.map((read) => read.kind)).toEqual(['read', 'read', 'read']);
+  });
+
+  it('does not decode again an archive whose file has not changed', async () => {
+    const context = setUp();
+    await archive(context, archivedEnvelope());
+    const first = await context.reader.readArchive(ACCOUNT, MATCH);
+    const decompress = vi.spyOn(context.compressor, 'decompress');
+
+    const second = await context.reader.readArchive(ACCOUNT, MATCH);
+
+    expect(decompress).not.toHaveBeenCalled();
+    // The very same envelope: it is read-only, so the callers share it.
+    expect(second.kind === 'read' && first.kind === 'read' && second.envelope).toBe(
+      first.kind === 'read' && first.envelope,
+    );
+  });
+
+  it('decodes again an archive whose file was written again', async () => {
+    const context = setUp();
+    await archive(context, archivedEnvelope());
+    await context.reader.readArchive(ACCOUNT, MATCH);
+    // A new download of the match: the same envelope, fetched later.
+    const later = { ...archivedEnvelope(), fetchedAt: START + 60_000 };
+    await archive(context, later);
+
+    const read = await context.reader.readArchive(ACCOUNT, MATCH);
+
+    expect(read).toEqual({ kind: 'read', envelope: later });
+  });
+
+  it('gives a call that starts after a new download the new archive, even while the old one decodes', async () => {
+    const context = setUp();
+    await archive(context, archivedEnvelope());
+    // The decompression of the first file is held until the test lets it go.
+    const original = context.compressor.decompress.bind(context.compressor);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let decoding: () => void = () => undefined;
+    const started = new Promise<void>((resolve) => {
+      decoding = resolve;
+    });
+    const decompress = vi
+      .spyOn(context.compressor, 'decompress')
+      .mockImplementationOnce(async (bytes) => {
+        decoding();
+        await held;
+        return original(bytes);
+      });
+    const first = context.reader.readArchive(ACCOUNT, MATCH);
+    // The first call has read the old file and is decompressing it.
+    await started;
+    // The match is downloaded again while the first file is still being decoded.
+    const later = { ...archivedEnvelope(), fetchedAt: START + 60_000 };
+    await archive(context, later);
+
+    const second = await context.reader.readArchive(ACCOUNT, MATCH);
+    release();
+
+    expect(second).toEqual({ kind: 'read', envelope: later });
+    expect((await first).kind).toBe('read');
+    // Two files, two decompressions: the second call did not join the first.
+    expect(decompress).toHaveBeenCalledTimes(2);
+  });
+
+  it('says an archive deleted since its last reading is absent', async () => {
+    const context = setUp();
+    await archive(context, archivedEnvelope());
+    await context.reader.readArchive(ACCOUNT, MATCH);
+    await context.archive.remove(ACCOUNT, MATCH);
+
+    const read = await context.reader.readArchive(ACCOUNT, MATCH);
+
+    expect(read).toEqual({ kind: 'unreadable', reason: 'absent' });
+  });
+
+  it('starts a new reading once the last one has settled, even a failed one', async () => {
+    const context = setUp();
+    await archive(context, archivedEnvelope());
+    const decompress = vi.spyOn(context.compressor, 'decompress');
+    decompress.mockRejectedValueOnce(new AppError('storage', 'The worker crashed'));
+
+    await expect(context.reader.readArchive(ACCOUNT, MATCH)).rejects.toThrow('The worker crashed');
+    const read = await context.reader.readArchive(ACCOUNT, MATCH);
+
+    expect(read.kind).toBe('read');
+    expect(decompress).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('ArchiveReaderService.reportUnreadable', () => {
   it('logs a warning with the step and the codes of an error of the app, without its stack', () => {
     const { reader, logger } = setUp();

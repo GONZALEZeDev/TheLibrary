@@ -26,7 +26,7 @@ import { ASSET_IMAGE_ORIGIN } from '../core/deadlock-api/assets.schema';
 import { errorLogContext, toAppError } from '../core/errors/app-error';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
-import type { ApiCacheRepository } from './api-cache.repository';
+import type { ApiCacheRepository, CacheEntry } from './api-cache.repository';
 
 /** Time after which a cached catalogue is refreshed: one week. */
 const CACHE_TTL_MS = 7 * 24 * 60 * 60_000;
@@ -155,7 +155,30 @@ export function cachedCatalogue<Entry>(
   dependencies: CachedCatalogueDependencies,
   source: CatalogueSource<Entry>,
 ): () => Promise<readonly Entry[]> {
-  return shareRun(() => readCatalogue(dependencies, source));
+  // One memory per reader: the last cache row it parsed (see `ParsedRowMemory`).
+  const memory: ParsedRowMemory<Entry> = { current: null };
+  return shareRun(() => readCatalogue(dependencies, source, memory));
+}
+
+/**
+ * The last cache row a catalogue reader parsed, with what it read from it.
+ *
+ * A catalogue is read from the cache on every call (the match page and the Builds tab ask for the
+ * item catalogue many times), and parsing it (`JSON.parse`, then the schema) is the costly part: the
+ * catalogues weigh up to about 1.4 MB. The row is still read each time, so that a row written or
+ * deleted by anyone is seen at once; only the parsing is skipped when the row has not changed since
+ * the last call (same download time and same text). The entries are read-only, so sharing them
+ * between the calls is safe.
+ */
+interface ParsedRowMemory<Entry> {
+  current: {
+    /** Download time of the parsed row. */
+    readonly fetchedAt: number;
+    /** Text of the parsed row: two rows of the same time with another text are not the same. */
+    readonly payloadJson: string;
+    /** What was read from it, `null` when it held nothing valid. */
+    readonly read: CachedEntries<Entry> | null;
+  } | null;
 }
 
 /**
@@ -189,6 +212,7 @@ function shareRun<Result>(run: () => Promise<Result>): () => Promise<Result> {
  *
  * @param dependencies - The account, the cache, the logger and the clock.
  * @param source - The catalogue.
+ * @param memory - The last cache row the reader parsed (see `ParsedRowMemory`).
  * @returns The catalogue.
  * @throws AppError when the linked account cannot be read, or when the download fails and nothing
  *   valid is cached.
@@ -196,9 +220,10 @@ function shareRun<Result>(run: () => Promise<Result>): () => Promise<Result> {
 async function readCatalogue<Entry>(
   dependencies: CachedCatalogueDependencies,
   source: CatalogueSource<Entry>,
+  memory: ParsedRowMemory<Entry>,
 ): Promise<readonly Entry[]> {
   const { accountSource, cache, logger } = dependencies;
-  const cached = await readCache(cache, source);
+  const cached = await readCache(cache, source, memory);
   if (source.requiresAccount !== false && (await accountSource.currentAccountId()) === null) {
     return cached?.entries ?? [];
   }
@@ -262,6 +287,7 @@ async function readCatalogue<Entry>(
  *
  * @param cache - Where the catalogues are kept.
  * @param source - The catalogue.
+ * @param memory - The last cache row the reader parsed: an unchanged row is not parsed again.
  * @returns The entries and the times of their download and of the end of their freshness, or `null`
  *   when nothing valid is cached. An entry that is not JSON, or fits neither the schema nor the
  *   legacy schema, reads as absent, quietly, because it is no fault to report: the catalogue is
@@ -272,11 +298,33 @@ async function readCatalogue<Entry>(
 async function readCache<Entry>(
   cache: ApiCacheRepository,
   source: CatalogueSource<Entry>,
+  memory: ParsedRowMemory<Entry>,
 ): Promise<CachedEntries<Entry> | null> {
   const entry = await cache.get(source.cacheKey);
   if (entry === null) {
     return null;
   }
+  // The row has not changed since it was last parsed: what was read from it still holds.
+  const last = memory.current;
+  if (last?.fetchedAt === entry.fetchedAt && last.payloadJson === entry.payloadJson) {
+    return last.read;
+  }
+  const read = parseCacheRow(entry, source);
+  memory.current = { fetchedAt: entry.fetchedAt, payloadJson: entry.payloadJson, read };
+  return read;
+}
+
+/**
+ * Parse a cache row of a catalogue (see {@link readCache} for what it returns).
+ *
+ * @param entry - The row: its text and its times.
+ * @param source - The catalogue.
+ * @returns The entries and their times, or `null` when the row holds nothing valid.
+ */
+function parseCacheRow<Entry>(
+  entry: CacheEntry,
+  source: CatalogueSource<Entry>,
+): CachedEntries<Entry> | null {
   let payload: unknown;
   try {
     payload = JSON.parse(entry.payloadJson);

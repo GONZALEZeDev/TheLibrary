@@ -9,7 +9,7 @@
  *
  * @packageDocumentation
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { MemoryLogger } from '../adapters/dev/memory-logger.adapter';
 import { AppError } from '../core/errors/app-error';
@@ -123,5 +123,37 @@ describe('cachedCatalogue with a game version', () => {
     const { cache } = setUp();
 
     await expect(cachedGameVersion(cache, CACHE_KEY)).resolves.toBeUndefined();
+  });
+});
+
+describe('cachedCatalogue: parsing of the cache row', () => {
+  it('parses an unchanged row once, and gives back the same entries', async () => {
+    const { read } = setUp();
+    const downloaded = await read();
+    const parse = vi.spyOn(JSON, 'parse');
+
+    const first = await read();
+    const second = await read();
+
+    // The first read parses the row the download wrote; the second finds it unchanged.
+    expect(parse).toHaveBeenCalledTimes(1);
+    expect(second).toBe(first);
+    expect(second).toEqual(downloaded);
+    parse.mockRestore();
+  });
+
+  it('parses the row again once someone else wrote it', async () => {
+    const { read, cache, clock } = setUp();
+    await read();
+    await read();
+    // Another writer keeps another catalogue under the key, of the same version and later.
+    await cache.put(CACHE_KEY, {
+      payloadJson: JSON.stringify({ gameVersion: 6899, entries: [42] }),
+      fetchedAt: clock.now + 1,
+      expiresAt: clock.now + 7 * DAY,
+    });
+    clock.now += 2;
+
+    await expect(read()).resolves.toEqual([42]);
   });
 });

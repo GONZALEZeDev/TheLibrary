@@ -10,6 +10,30 @@ Fixed and Removed.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-17
+
+### Added
+
+- The Builds tab names the author of each build, and shows the author's notes on an item in italics after "Author's note:".
+- The dashboard lists the items you buy first most often in each phase of your last 20 analysed matches.
+
+### Changed
+
+- Strengths and weaknesses are marked everywhere with the shop's zigzag arrow: rising in green, falling in red.
+- Every page loads in one large panel centred in its column.
+- In a match, the strengths and the purchases sit in one panel with short titles.
+- The neutral rows of the Review tables are tinted, and their header is set apart.
+- The description of a build is larger, on a raised panel.
+- A match opens faster: its data is read once for all its tabs, and the item catalogue is no longer read again for each of them.
+- The dashboard and the Review stay smooth while a synchronisation runs, instead of being recomputed after each match it records.
+- The Builds, Purchases and Review pages are lighter: the card of an item is drawn only when you hover it, and pictures load as they come into view.
+- The log files no longer contain your Windows user name, your account id or your Steam id, should you attach them to a report.
+- The installer is a little smaller.
+
+### Fixed
+
+- In the damage of a match, "Knocked off Zipline" (being knocked off a zipline) had no icon. It now shows the zipline icon of the game.
+
 ## [0.2.1] - 2026-12-15
 
 ### Added

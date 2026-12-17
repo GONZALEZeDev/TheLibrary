@@ -10,6 +10,30 @@ Ajouts, Modifications, Corrections et Suppressions.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-17
+
+### Ajouts
+
+- L'onglet Builds nomme l'auteur de chaque build, et montre ses notes sur un objet en italique après « Note de l’auteur : ».
+- Le tableau de bord liste les objets que tu achètes en premier le plus souvent dans chaque phase de tes 20 dernières parties analysées.
+
+### Modifications
+
+- Les forces et les faiblesses sont marquées partout par la flèche en zigzag de la boutique : montante en vert, descendante en rouge.
+- Chaque page se charge dans un grand panneau centré dans sa colonne.
+- Dans une partie, les forces et les achats tiennent dans un seul panneau aux titres courts.
+- Les lignes neutres des tableaux du Bilan sont teintées, et leur en-tête est mis à part.
+- La description d'un build est plus grande, sur un panneau en relief.
+- Une partie s'ouvre plus vite : ses données sont lues une seule fois pour tous ses onglets, et le catalogue des objets n'est plus relu pour chacun.
+- Le tableau de bord et le Bilan restent fluides pendant une synchronisation, au lieu d'être recalculés après chaque partie enregistrée.
+- Les pages Builds, Achats et Bilan sont plus légères : la fiche d'un objet n'est dessinée qu'à son survol, et les images se chargent quand elles arrivent à l'écran.
+- Les fichiers de log ne contiennent plus ton nom d'utilisateur Windows, ton identifiant de compte ni ton Steam id, si tu les joins à un signalement.
+- L'installateur est un peu plus léger.
+
+### Corrections
+
+- Dans les dégâts d'une partie, « Knocked off Zipline » (une chute de tyrolienne) n'avait pas d'icône. Elle affiche maintenant l'icône de tyrolienne du jeu.
+
 ## [0.2.1] - 2026-12-15
 
 ### Ajouts

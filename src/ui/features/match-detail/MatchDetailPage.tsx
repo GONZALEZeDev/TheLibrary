@@ -67,6 +67,7 @@ import { Panel } from '../../components/Panel';
 import { StatusLine } from '../../components/StatusLine';
 import { Tabs } from '../../components/Tabs';
 import { formatShortDateTimeMs } from '../../format/date';
+import { formatDecimal } from '../../format/number';
 import { LinkAccountButton } from '../account/LinkAccountButton';
 import {
   useHeroAssets,
@@ -94,27 +95,6 @@ const matchDetailRoute = getRouteApi('/matches/$matchId');
 /** The view of an archived match, the one that has tabs. */
 type ReadyView = Extract<MatchDetailView, { kind: 'ready' }>;
 
-/**
- * Translation key of the name of each tab of an archived match, in display order: the analysis, the
- * purchases, the timeline, the damage and build, the players. The `satisfies` clause makes the compiler reject this
- * table as soon as a tab is added to {@link MatchTab} without a name here, or a name is given to a
- * tab that does not exist. (The router validates the `tab` of the address against the same ids; this
- * page does not read them from `router.ts`, which imports the page.)
- */
-const TAB_LABEL_KEYS = {
-  analysis: 'matchDetail.tabs.analysis',
-  purchases: 'matchDetail.tabs.purchases',
-  timeline: 'matchDetail.tabs.timeline',
-  damage: 'matchDetail.tabs.damage',
-  players: 'matchDetail.tabs.players',
-} as const satisfies Readonly<Record<MatchTab, string>>;
-
-/**
- * The tabs of an archived match, in display order: the keys of {@link TAB_LABEL_KEYS}, which are
- * exactly the tabs (its `satisfies` clause), in the order they are written there.
- */
-const TAB_IDS = Object.keys(TAB_LABEL_KEYS) as readonly MatchTab[];
-
 /** The tabs of an archived match: the one open, and how to open another. */
 interface TabsControl {
   /** The tab open, from the address of the page. */
@@ -127,8 +107,8 @@ interface TabsControl {
 interface Formatters {
   /** Writes a Unix ms time as a short date and short time, like the match list and the banner. */
   readonly dateTime: (time: number) => string;
-  /** Sizes in kilobytes, with one decimal at most. */
-  readonly kilobytes: Intl.NumberFormat;
+  /** Writes a size in kilobytes, with one decimal at most. */
+  readonly kilobytes: (kilobytes: number) => string;
 }
 
 /** The "Retry" button of a match whose detail failed. */
@@ -242,49 +222,74 @@ function renderArchiveLine(
       {t('matchDetail.archiveLine', {
         snapshots: facts.snapshots,
         items: facts.itemsBought,
-        size: format.kilobytes.format(archivedBytes / 1024),
+        size: format.kilobytes(archivedBytes / 1024),
         date: format.dateTime(facts.fetchedAt),
       })}
     </p>
   );
 }
 
-/**
- * The panel of the open tab of an archived match.
- *
- * @param tab - The open tab.
- * @param view - What the services say of the archived match.
- * @param matchId - The match.
- * @param t - Translation function.
- * @param format - How to write dates and sizes.
- * @returns The analysis then the archive line, the purchases, the timeline, the damage and build,
- *   or the players.
- */
-function renderTabPanel(
-  tab: MatchTab,
-  view: ReadyView,
-  matchId: MatchId,
-  t: TFunction,
-  format: Formatters,
-) {
-  switch (tab) {
-    case 'analysis':
-      return (
-        <div className="space-y-6">
-          <AnalysisSection matchId={matchId} />
-          {renderArchiveLine(view.facts, view.archivedBytes, t, format)}
-        </div>
-      );
-    case 'purchases':
-      return <PurchasesTab matchId={matchId} />;
-    case 'timeline':
-      return <TimelineTab matchId={matchId} />;
-    case 'damage':
-      return <DamageTab matchId={matchId} />;
-    case 'players':
-      return <PlayersTab matchId={matchId} />;
-  }
+/** What the panel of a tab of an archived match is drawn from. */
+interface TabPanelContext {
+  /** What the services say of the archived match. */
+  readonly view: ReadyView;
+  /** The match. */
+  readonly matchId: MatchId;
+  /** Translation function. */
+  readonly t: TFunction;
+  /** How to write dates and sizes. */
+  readonly format: Formatters;
 }
+
+/** A tab of an archived match: the translation key of its name, and how its panel is drawn. */
+interface MatchTabDefinition {
+  readonly labelKey: string;
+  readonly render: (context: TabPanelContext) => ReactNode;
+}
+
+/**
+ * Every tab of an archived match, in display order: the analysis (then the archive line), the
+ * purchases, the timeline, the damage and build, the players.
+ *
+ * This is the one place a tab of the page is described. The router owns the ids, since it validates
+ * the `tab` of the address (`MATCH_TABS` in `ui/app/router.ts`, which imports this page, so the ids
+ * are not read from it here); the `satisfies` clause makes the compiler reject this table as soon as
+ * a tab is added there without a name and a panel here, or one is described here that the router
+ * does not know. Adding a tab is then: its id in the router, its entry here, its name in the locales.
+ */
+const MATCH_TAB_DEFINITIONS = {
+  analysis: {
+    labelKey: 'matchDetail.tabs.analysis',
+    render: ({ view, matchId, t, format }) => (
+      <div className="space-y-6">
+        <AnalysisSection matchId={matchId} />
+        {renderArchiveLine(view.facts, view.archivedBytes, t, format)}
+      </div>
+    ),
+  },
+  purchases: {
+    labelKey: 'matchDetail.tabs.purchases',
+    render: ({ matchId }) => <PurchasesTab matchId={matchId} />,
+  },
+  timeline: {
+    labelKey: 'matchDetail.tabs.timeline',
+    render: ({ matchId }) => <TimelineTab matchId={matchId} />,
+  },
+  damage: {
+    labelKey: 'matchDetail.tabs.damage',
+    render: ({ matchId }) => <DamageTab matchId={matchId} />,
+  },
+  players: {
+    labelKey: 'matchDetail.tabs.players',
+    render: ({ matchId }) => <PlayersTab matchId={matchId} />,
+  },
+} as const satisfies Readonly<Record<MatchTab, MatchTabDefinition>>;
+
+/**
+ * The tabs of an archived match, in display order: the keys of {@link MATCH_TAB_DEFINITIONS}, which
+ * are exactly the tabs (its `satisfies` clause), in the order they are written there.
+ */
+const TAB_IDS = Object.keys(MATCH_TAB_DEFINITIONS) as readonly MatchTab[];
 
 /**
  * What the page shows of a match under its header, depending on what the services say of it.
@@ -316,11 +321,11 @@ function renderView(
         <AnalysisRun key={matchId} matchId={matchId}>
           <Tabs
             label={t('matchDetail.tabs.label')}
-            tabs={TAB_IDS.map((id) => ({ id, label: t(TAB_LABEL_KEYS[id]) }))}
+            tabs={TAB_IDS.map((id) => ({ id, label: t(MATCH_TAB_DEFINITIONS[id].labelKey) }))}
             selected={tabs.selected}
             onSelect={tabs.onSelect}
           >
-            {renderTabPanel(tabs.selected, view, matchId, t, format)}
+            {MATCH_TAB_DEFINITIONS[tabs.selected].render({ view, matchId, t, format })}
           </Tabs>
         </AnalysisRun>
       );
@@ -426,7 +431,7 @@ export function MatchDetailPage() {
   useRefreshOnSync();
   const format: Formatters = {
     dateTime: (time) => formatShortDateTimeMs(time, i18n.language),
-    kilobytes: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }),
+    kilobytes: (kilobytes) => formatDecimal(kilobytes, i18n.language, 1),
   };
   // The row of the match in the history: `null` is an answer (the account has no such match, or no
   // account is linked), `undefined` means the row is still being read. The header needs the row

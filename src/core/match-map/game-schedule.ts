@@ -10,12 +10,14 @@
  *
  * @packageDocumentation
  */
+import { GAME_DATA_BUILD } from '../game-data/game-build';
 
 /**
- * The game build the schedule below was checked against (October 2026). A later patch may change
- * the timings, and they are then updated by hand.
+ * The game build the schedule below was checked against: the one of all the hand-kept game data
+ * ({@link GAME_DATA_BUILD}). A later patch may change the timings, and they are then updated by
+ * hand, with the other hand-kept tables.
  */
-export const SCHEDULE_GAME_BUILD = 6722;
+export const SCHEDULE_GAME_BUILD = GAME_DATA_BUILD;
 
 /** The kinds of scheduled event the replay shows. */
 export type ScheduleEventKind =

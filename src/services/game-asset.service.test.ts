@@ -38,6 +38,7 @@ import {
 import type { AccountId } from '../core/domain/account';
 import { RANK_TIER_NAMES } from '../core/domain/rank';
 import { AppError } from '../core/errors/app-error';
+import { GAME_DATA_BUILD } from '../core/game-data/game-build';
 import type { AccountSource } from '../ports/account-source.port';
 import type { HttpRequest } from '../ports/http-client.port';
 import { createTestDatabase, testAccountId } from '../test/test-data';
@@ -121,8 +122,13 @@ function catalogueRequests(requests: readonly HttpRequest[]): readonly HttpReque
  * @returns The lines, in order.
  */
 function catalogueLines(logger: MemoryLogger) {
+  // The line about the hand-kept game data (the fixture game is at a later build) is no line of a
+  // catalogue: it has its own test.
   return logger.entries.filter(
-    (entry) => entry.level !== 'debug' && !entry.message.includes('game version'),
+    (entry) =>
+      entry.level !== 'debug' &&
+      !entry.message.includes('game version') &&
+      entry.scope !== 'game-data',
   );
 }
 
@@ -358,6 +364,18 @@ describe('GameAssetService', () => {
         isImbue: false,
         componentClassNames: [],
       });
+    });
+
+    it('indexes an unchanged catalogue once, and gives back the same indexes', async () => {
+      const { assets } = await setUp();
+      await assets.getItemCatalogue();
+
+      const first = await assets.getItemCatalogue();
+      const second = await assets.getItemCatalogue();
+
+      // The cache row did not change between the two calls: neither it nor its indexes are rebuilt.
+      expect(second.byId).toBe(first.byId);
+      expect(second.byClassName).toBe(first.byClassName);
     });
 
     it('indexes items by id and class name', async () => {
@@ -900,6 +918,25 @@ describe('GameAssetService', () => {
         .map((request) => request.url)
         .toSorted(),
     ).toEqual([itemsRequest({ clientVersion: LATEST_VERSION }).url, ranksRequest().url].toSorted());
+  });
+});
+
+describe('GameAssetService hand-kept game data', () => {
+  it('tells the log once per session that the game is at a later build than the hand-kept data', async () => {
+    const { assets, logger } = await setUp();
+
+    await assets.latestGameVersion();
+    await assets.latestGameVersion();
+
+    const lines = logger.entries.filter((entry) => entry.scope === 'game-data');
+    expect(lines).toEqual([
+      {
+        level: 'warn',
+        scope: 'game-data',
+        message: 'The hand-kept game data was checked against an earlier game build',
+        context: { checkedBuild: GAME_DATA_BUILD, latestBuild: LATEST_VERSION },
+      },
+    ]);
   });
 });
 

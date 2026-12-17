@@ -25,6 +25,7 @@ import { apiLanguage } from '../core/deadlock-api/endpoints';
 import { itemTooltipSchema, type ItemTooltip } from '../core/deadlock-api/item-tooltip.schema';
 import type { MapLayout } from '../core/deadlock-api/map.schema';
 import { AppError } from '../core/errors/app-error';
+import { GAME_DATA_BUILD, handKeptDataStatus } from '../core/game-data/game-build';
 import type { Language } from '../core/settings/language';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
@@ -224,10 +225,26 @@ export class GameAssetService {
   readonly #readGameVersion: () => Promise<readonly number[]>;
   /** The reader of the item cards of each language, made at its first use. */
   readonly #tooltipReaders = new Map<Language, () => Promise<readonly ItemTooltip[]>>();
+  /** Whether the log was told that the hand-kept game data is out of date (once per session). */
+  #handKeptDataReported = false;
   /** What every reader shares: the account, the cache, the logger and the clock. */
   readonly #shared: CachedCatalogueDependencies;
   /** Downloads the catalogues. */
   readonly #api: DeadlockApiService;
+  /**
+   * The indexes already built for a list of entries. A reader gives back the very same list while
+   * its cache row does not change, so each list is indexed once instead of on every call; a list
+   * that is no longer used is dropped with its index.
+   */
+  readonly #itemIndexes = new WeakMap<readonly CatalogueItem[], ItemCatalogue>();
+  readonly #tooltipIndexes = new WeakMap<
+    readonly ItemTooltip[],
+    ReadonlyMap<number, ItemTooltip>
+  >();
+  readonly #rankIndexes = new WeakMap<
+    readonly CatalogueRank[],
+    ReadonlyMap<number, CatalogueRank>
+  >();
 
   /**
    * @param dependencies - See {@link GameAssetServiceDependencies}.
@@ -293,10 +310,10 @@ export class GameAssetService {
    */
   async getItemCatalogue(): Promise<ItemCatalogue> {
     const items = await this.#readItems();
-    return {
+    return indexOnce(this.#itemIndexes, items, () => ({
       byId: new Map(items.map((item) => [item.id, item])),
       byClassName: new Map(items.map((item) => [item.className, item])),
-    };
+    }));
   }
 
   /**
@@ -307,13 +324,38 @@ export class GameAssetService {
    *   (offline on a first launch, say): the catalogues then keep their own freshness rule.
    */
   async latestGameVersion(): Promise<number | null> {
+    let latest: number | null;
     try {
       const [version] = await this.#readGameVersion();
-      return version ?? null;
+      latest = version ?? null;
     } catch {
       // No version is not an error for the catalogues: they fall back on their age.
-      return null;
+      latest = null;
     }
+    this.#reportHandKeptData(latest);
+    return latest;
+  }
+
+  /**
+   * Write in the log, once per session, that the game is at a later build than the one the
+   * hand-kept game data was checked against (see `core/game-data/game-build.ts`): the schedule of
+   * the replay, the resistance items and the rules may then be out of date. Nothing is written
+   * while the latest build is unknown, nor when the data is current.
+   *
+   * @param latest - The latest game build, or `null` when unknown.
+   */
+  #reportHandKeptData(latest: number | null): void {
+    if (this.#handKeptDataReported || handKeptDataStatus(latest) !== 'outdated') {
+      return;
+    }
+    this.#handKeptDataReported = true;
+    // Its own scope: this is about the app's tables, not about a catalogue of the assets.
+    this.#shared.logger.log(
+      'warn',
+      'game-data',
+      'The hand-kept game data was checked against an earlier game build',
+      { checkedBuild: GAME_DATA_BUILD, latestBuild: latest },
+    );
   }
 
   /**
@@ -330,7 +372,11 @@ export class GameAssetService {
    */
   async getItemTooltips(language: Language): Promise<ReadonlyMap<number, ItemTooltip>> {
     const cards = await this.#tooltipReaderOf(language)();
-    return new Map(cards.map((card) => [card.itemId, card]));
+    return indexOnce(
+      this.#tooltipIndexes,
+      cards,
+      () => new Map(cards.map((card) => [card.itemId, card])),
+    );
   }
 
   /**
@@ -399,7 +445,11 @@ export class GameAssetService {
    */
   async getRankCatalogue(): Promise<ReadonlyMap<number, CatalogueRank>> {
     const ranks = await this.#readRanks();
-    return new Map(ranks.map((rank) => [rank.tier, rank]));
+    return indexOnce(
+      this.#rankIndexes,
+      ranks,
+      () => new Map(ranks.map((rank) => [rank.tier, rank])),
+    );
   }
 
   /**
@@ -419,4 +469,26 @@ export class GameAssetService {
     }
     return layout;
   }
+}
+
+/**
+ * Give the index of a list of entries, building it at the first call for that list only.
+ *
+ * @param indexes - The indexes already built, by list.
+ * @param list - The entries, as a catalogue reader gave them.
+ * @param build - Builds the index of the list.
+ * @returns The index of the list.
+ */
+function indexOnce<Entry, Index extends object>(
+  indexes: WeakMap<readonly Entry[], Index>,
+  list: readonly Entry[],
+  build: () => Index,
+): Index {
+  const known = indexes.get(list);
+  if (known !== undefined) {
+    return known;
+  }
+  const index = build();
+  indexes.set(list, index);
+  return index;
 }

@@ -7,7 +7,7 @@
 | `app/`                | App shell, router, providers, query client, route error screen, the way back from a match to the history, the app version                                       |
 | `features/<feature>/` | Screens and components of one feature (account, dashboard, matches, match-detail, review, settings, update) and their hooks                                     |
 | `components/`         | Shared presentational components (button, panel, status line, result badge, stat tile, segmented control, tabs…), the shared button styles and the focus helper |
-| `format/`             | Display formatters shared by several features (durations, dates in the local time zone)                                                                         |
+| `format/`             | Display formatters shared by several features (durations, dates in the local time zone, numbers and percentages with cached `Intl` formatters)                  |
 | `i18n/`               | i18next setup and the `en`/`fr` catalogues                                                                                                                      |
 | `theme/`              | `theme.css` only (design tokens); Inter comes from `@fontsource-variable/inter`                                                                                 |
 
@@ -96,7 +96,7 @@ The review page (`/review`, opened from the sidebar) sums up the player's last 2
 
 ## The match page
 
-The match page (`/matches/$matchId`) has four tabs, kept in the address (`?tab=analysis|timeline|damage|players`, the analysis by default; `MATCH_TABS` in `app/router.ts`). The timeline tab is named "Chronologie" in French.
+The match page (`/matches/$matchId`) has five tabs, kept in the address (`?tab=analysis|purchases|timeline|damage|players`, the analysis by default; `MATCH_TABS` in `app/router.ts`). Each tab is described once, its name and its panel, in `MATCH_TAB_DEFINITIONS` (`features/match-detail/MatchDetailPage.tsx`). The timeline tab is named "Chronologie" in French.
 
 | File                                               | Role                                                                                                                                                                                                                                                                                                                                                             |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

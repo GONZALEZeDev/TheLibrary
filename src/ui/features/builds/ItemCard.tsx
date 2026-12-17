@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import type { CatalogueItem, ItemSlot } from '../../../core/deadlock-api/assets.schema';
 import { GamePicture, type GamePictureSize } from '../../components/GamePicture';
 import { useHoverPanel } from '../../components/hover-panel';
+import { formatPercent } from '../../format/number';
 import { useItemData } from './item-data-context';
 import { itemName } from './item-name';
 import { ItemHoverCard } from './ItemHoverCard';
@@ -114,12 +115,7 @@ function TileFace({
           {itemName(item)}
         </span>
         {pickRate !== undefined && (
-          <span className="text-xs text-fg-muted">
-            {new Intl.NumberFormat(i18n.language, {
-              style: 'percent',
-              maximumFractionDigits: 0,
-            }).format(pickRate)}
-          </span>
+          <span className="text-xs text-fg-muted">{formatPercent(pickRate, i18n.language)}</span>
         )}
       </div>
       {imbueTarget !== null && (
@@ -147,7 +143,7 @@ export function ItemCard({
 }: ItemCardProps) {
   const panelId = useId();
   const { tooltipsById, itemsByClassName } = useItemData();
-  const { wrapperRef, panelRef, dismissed, handlers } = useHoverPanel('start', item.id);
+  const { wrapperRef, panelRef, open, dismissed, handlers } = useHoverPanel('start', item.id);
   const tint = item.slot === null ? NO_SLOT_CLASSES : SLOT_CLASSES[item.slot];
   // The items it is built from, as the catalogue knows them.
   const components = item.componentClassNames.flatMap((className) => {
@@ -199,13 +195,18 @@ export function ItemCard({
           dismissed ? 'hidden' : 'hidden group-focus-visible:block group-hover:block'
         }`}
       >
-        <ItemHoverCard
-          item={item}
-          tooltip={tooltipsById.get(item.id) ?? null}
-          components={components}
-          imbueTarget={imbueTarget}
-          note={note}
-        />
+        {/* The card is drawn only while it is open: a page shows dozens of tiles (a hundred on the
+            Builds tab), and each card holds sections, descriptions and pictures nobody sees. The
+            panel itself stays, empty, so that the tile always names its description. */}
+        {open && (
+          <ItemHoverCard
+            item={item}
+            tooltip={tooltipsById.get(item.id) ?? null}
+            components={components}
+            imbueTarget={imbueTarget}
+            note={note}
+          />
+        )}
       </div>
     </div>
   );

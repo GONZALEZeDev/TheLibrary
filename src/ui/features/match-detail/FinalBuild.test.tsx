@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it } from 'vitest';
@@ -61,6 +61,8 @@ describe('FinalBuild', () => {
     );
 
     const item = screen.getByRole('group', { name: 'Divine Barrier' });
+    // The card is drawn only while the item is hovered or focused.
+    fireEvent.mouseEnter(item);
     expect(within(item).getByRole('tooltip', { hidden: true })).toHaveTextContent('Divine Barrier');
     // The name is written once beside the picture, the time under it.
     expect(screen.getAllByText('Divine Barrier', { ignore: '[role=tooltip] *' })).toHaveLength(1);

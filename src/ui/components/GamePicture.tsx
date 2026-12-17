@@ -84,6 +84,10 @@ export function GamePicture({ src, size, fit, fallback }: GamePictureProps) {
       alt=""
       width={pixels}
       height={pixels}
+      // Loaded once it nears the window, and decoded off the main thread: long tables (the review,
+      // the purchases) show many pictures below the fold.
+      loading="lazy"
+      decoding="async"
       onError={() => {
         setFailedSrc(src);
       }}

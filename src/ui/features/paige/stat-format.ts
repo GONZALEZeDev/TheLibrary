@@ -6,6 +6,7 @@
  */
 import type { TFunction } from 'i18next';
 import type { StatUnit } from '../../../core/hero-page/stat-panels';
+import { formatDecimal } from '../../format/number';
 
 /** The units a number of the page may come with: those of the stat panels, or `m` from the API. */
 export type ShownUnit = StatUnit | 'm';
@@ -18,7 +19,7 @@ export type ShownUnit = StatUnit | 'm';
  * @returns The number with at most two decimals, in the number format of the language.
  */
 export function formatStatNumber(value: number, language: string): string {
-  return new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(value);
+  return formatDecimal(value, language, 2);
 }
 
 /**

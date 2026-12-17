@@ -21,6 +21,7 @@ import { LoadingGate, useMinimumLoading } from '../../components/LoadingGate';
 import { PageHeader } from '../../components/PageHeader';
 import { Panel } from '../../components/Panel';
 import { StatusLine } from '../../components/StatusLine';
+import { formatNumber, formatPercent } from '../../format/number';
 import { ItemCard } from './ItemCard';
 import { PopularItemsGrid } from './PopularItemsGrid';
 import { ItemDataContext } from './item-data-context';
@@ -89,12 +90,10 @@ export function BuildsQueryGate({ title, children }: BuildsQueryGateProps) {
       </>
     );
   }
-  const { tooltipsById, itemsByClassName, itemsById } = page.data;
-  return (
-    <ItemDataContext value={{ tooltipsById, itemsByClassName, itemsById }}>
-      {children(page.data)}
-    </ItemDataContext>
-  );
+  // The page itself holds the item data, and TanStack Query keeps it the same object while it does
+  // not change: every item tile reads the context, so a new object at each render would redraw them
+  // all.
+  return <ItemDataContext value={page.data}>{children(page.data)}</ItemDataContext>;
 }
 
 /**
@@ -107,10 +106,8 @@ export function BuildsQueryGate({ title, children }: BuildsQueryGateProps) {
  */
 export function buildStatsLine(build: BuildView['build'], language: string, t: TFunction): string {
   return t('builds.list.stats', {
-    matches: new Intl.NumberFormat(language).format(build.matches),
-    winRate: new Intl.NumberFormat(language, { style: 'percent', maximumFractionDigits: 0 }).format(
-      build.matches === 0 ? 0 : build.wins / build.matches,
-    ),
+    matches: formatNumber(build.matches, language),
+    winRate: formatPercent(build.matches === 0 ? 0 : build.wins / build.matches, language),
   });
 }
 
@@ -168,7 +165,6 @@ function CollapsedBuild({ view }: { readonly view: BuildView }) {
  */
 function BuildsContent({ page }: { readonly page: BuildsPageView }) {
   const { t, i18n } = useTranslation();
-  const percent = new Intl.NumberFormat(i18n.language, { style: 'percent' });
   return (
     <>
       <PageHeader title={t('builds.title')} />
@@ -182,7 +178,7 @@ function BuildsContent({ page }: { readonly page: BuildsPageView }) {
         </h2>
         <p className="mt-1 mb-4 text-sm text-fg-muted">
           {t('builds.popular.caption', {
-            percent: percent.format(POPULAR_ITEM_MIN_PICK_RATE),
+            percent: formatPercent(POPULAR_ITEM_MIN_PICK_RATE, i18n.language),
             days: BUILDS_PERIOD_DAYS,
           })}
         </p>

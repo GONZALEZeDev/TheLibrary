@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Language } from '../../../core/settings/language';
 import type { BuildsPageView } from '../../../services/builds-page.service';
@@ -67,13 +67,15 @@ function cardOf(category: HTMLElement, name: string): HTMLElement {
 }
 
 /**
- * The hover card of an item tile: always in the page (the style sheet shows it), so it is found
- * among the hidden elements.
+ * The hover card of an item tile, once the pointer is on the tile: the card is drawn only while the
+ * tile is hovered or focused, and the style sheet shows it then, so it is found among the hidden
+ * elements.
  *
  * @param card - The list item of the tile.
  * @returns The hover card.
  */
 function hoverCardOf(card: HTMLElement): HTMLElement {
+  fireEvent.mouseEnter(within(card).getByRole('group'));
   return within(card).getByRole('tooltip', { hidden: true });
 }
 

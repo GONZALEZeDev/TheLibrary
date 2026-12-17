@@ -130,6 +130,11 @@ export interface HoverPanel {
   readonly wrapperRef: RefObject<HTMLDivElement | null>;
   /** To put on the panel: it is measured and placed on screen. */
   readonly panelRef: RefObject<HTMLDivElement | null>;
+  /**
+   * Whether the panel is open: the pointer or the focus is on the wrapper, and Escape did not close
+   * it. A panel heavy to draw can render its content only then.
+   */
+  readonly open: boolean;
   /** Whether Escape closed the panel: the style sheet then hides it. */
   readonly dismissed: boolean;
   /** The handlers of the wrapper: the pointer, the focus and the Escape key. */
@@ -205,6 +210,7 @@ export function useHoverPanel(placement: PanelPlacement, contentKey: unknown): H
   return {
     wrapperRef,
     panelRef,
+    open: (hovered || focused) && !dismissed,
     dismissed,
     handlers: {
       onMouseEnter: () => {

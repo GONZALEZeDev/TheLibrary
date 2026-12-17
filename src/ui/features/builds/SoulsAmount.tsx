@@ -9,6 +9,7 @@
  */
 import { useTranslation } from 'react-i18next';
 import { ASSET_IMAGE_ORIGIN } from '../../../core/deadlock-api/assets.schema';
+import { formatNumber } from '../../format/number';
 
 /** The souls glyph of the game, as the shop shows it before a price. */
 export const SOULS_ICON = `${ASSET_IMAGE_ORIGIN}assets-api-res/icons/hud/icons/icon_soul.svg`;
@@ -45,7 +46,7 @@ export function SoulsAmount({ amount, className = '' }: SoulsAmountProps) {
         className="inline-block h-[1em] w-[0.55em] shrink-0 bg-current"
         style={GLYPH_STYLE}
       />
-      {new Intl.NumberFormat(i18n.language).format(amount)}
+      {formatNumber(amount, i18n.language)}
     </span>
   );
 }

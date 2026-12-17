@@ -6,8 +6,8 @@
  * replay, the damage and build tab, the players tab, the purchases tab (whose references never hold
  * it longer than the service's budget), and the comparison of the analysis with the community when
  * it has to be downloaded. The tabs mount later on the same queries and find them
- * read (the queries stay fresh for a moment, see `TAB_STALE_TIME_MS`), so opening any tab of the
- * match then shows it whole at once.
+ * read (the queries stay fresh until something changes them, see `TAB_STALE_TIME_MS`), so opening
+ * any tab of the match then shows it whole at once.
  *
  * A read that fails counts as answered: the tab shows its error, which is content too, and the gate
  * must not stay closed for it. The analysis itself is read by the page (`useMatchAnalysis`), which
@@ -66,7 +66,8 @@ export function useMatchTabsReady(
   const replay = useMatchReplay(matchId, options);
   const damage = useDamageTab(matchId, options);
   const players = usePlayersTab(matchId, options);
-  const purchases = usePurchasesTab(matchId, options);
+  // Read behind the gate, not shown: the tab polls its pending references itself once it mounts.
+  const purchases = usePurchasesTab(matchId, { ...options, poll: false });
   const ready = analysis?.kind === 'ready' ? analysis.analysis : null;
   // Two cohorts: the match's own, and the tier above that the support block compares with.
   const refreshNeeded =

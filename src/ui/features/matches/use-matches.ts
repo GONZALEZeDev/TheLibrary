@@ -9,11 +9,18 @@
  *
  * @packageDocumentation
  */
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { Hero, HeroId } from '../../../core/domain/hero';
 import type { MatchId } from '../../../core/domain/match';
 import type { HistoryFilter } from '../../../services/matches.service';
+import type { AppServices } from '../../../services/app-services';
 import { useServices } from '../../app/ServicesContext';
 
 /** Prefix of every query about stored matches. */
@@ -291,15 +298,79 @@ export function createThrottle(action: () => void, intervalMs: number): Throttle
 }
 
 /**
- * Whether a query key is one of the tabs of a match that break it down: the keys built by
- * `BREAKDOWN_QUERY_KEY_OF` (in `../match-detail/use-match-breakdown`), which sit under
- * {@link DETAILS_QUERY_KEY} with `breakdown` next.
+ * The branches under {@link DETAILS_QUERY_KEY} that the ticks of the detail queue do not read again
+ * (the second element of their key):
+ * - `breakdown`: the tabs of an open match (its replay, timeline, damage, players and purchases),
+ *   built by `BREAKDOWN_QUERY_KEY_OF` in `../match-detail/use-match-breakdown`. They are read from the
+ *   match's archive and projection, which the queue does not change while it runs: read again at
+ *   each tick, the archive would be read up to once a second for nothing;
+ * - `review`: the review of the last matches (`REVIEW_QUERY_KEY` in `../review/use-review`). It sums
+ *   up projected matches, which the synchronisation projects after the queue, so a tick has nothing
+ *   new to show it; read again at each tick, its long read (twenty matches, the cohorts, the
+ *   catalogues) would be cancelled and started again before it could ever end.
+ * Both are read again when the synchronisation starts and ends.
+ */
+const BRANCHES_SKIPPED_BY_QUEUE_TICKS: ReadonlySet<unknown> = new Set(['breakdown', 'review']);
+
+/**
+ * Whether a query key belongs to a branch the ticks of the detail queue leave alone (see
+ * {@link BRANCHES_SKIPPED_BY_QUEUE_TICKS}).
  *
  * @param queryKey - The key of a query.
- * @returns `true` for the key of a breakdown tab.
+ * @returns `true` for a key under {@link DETAILS_QUERY_KEY} in one of those branches.
  */
-function isBreakdownKey(queryKey: readonly unknown[]): boolean {
-  return queryKey[0] === DETAILS_QUERY_KEY[0] && queryKey[1] === 'breakdown';
+function isSkippedByQueueTicks(queryKey: readonly unknown[]): boolean {
+  return queryKey[0] === DETAILS_QUERY_KEY[0] && BRANCHES_SKIPPED_BY_QUEUE_TICKS.has(queryKey[1]);
+}
+
+/**
+ * The background refresh of each query client: one subscription to the synchronisation and the
+ * detail queue, and how many mounted components ask for it.
+ *
+ * Several components of one screen call {@link useRefreshOnSync} (the dashboard's blocks and its
+ * synchronisation banner, say). Each with its own subscription, every event would read the same
+ * queries again once per component; they share one instead, made by the first component that
+ * mounts and ended by the last one that unmounts. The services of an app never change for the life
+ * of its query client, so the client alone identifies the subscription.
+ */
+const refreshSubscriptions = new WeakMap<
+  QueryClient,
+  { holders: number; readonly unsubscribe: () => void }
+>();
+
+/**
+ * Subscribe a query client to the events that change what the screen shows (see
+ * {@link useRefreshOnSync} for what each event reads again).
+ *
+ * @param sync - The synchronisation service.
+ * @param details - The match detail service, whose queue records matches one by one.
+ * @param queryClient - The query client whose queries are read again.
+ * @returns A function that ends the subscription.
+ */
+function subscribeToBackgroundChanges(
+  sync: AppServices['sync'],
+  details: AppServices['details'],
+  queryClient: QueryClient,
+): () => void {
+  const unsubscribeSync = sync.subscribe(() => {
+    void queryClient.invalidateQueries({ queryKey: SYNC_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: MATCHES_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: DETAILS_QUERY_KEY });
+  });
+  const refresh = createThrottle(() => {
+    void queryClient.invalidateQueries({
+      queryKey: DETAILS_QUERY_KEY,
+      predicate: (query) => !isSkippedByQueueTicks(query.queryKey),
+    });
+    void queryClient.invalidateQueries({ queryKey: MATCHES_QUERY_KEY });
+  }, DETAIL_REFRESH_INTERVAL_MS);
+  const unsubscribeDetails = details.subscribe(refresh.trigger);
+  return () => {
+    unsubscribeSync();
+    unsubscribeDetails();
+    // A refresh that waits for the end of the interval has no one left to refresh.
+    refresh.cancel();
+  };
 }
 
 /**
@@ -309,38 +380,35 @@ function isBreakdownKey(queryKey: readonly unknown[]): boolean {
  *   screen…), the synchronisation status, the matches and the details are read again;
  * - while the detail queue runs, each match it records changes the counts of the details and the
  *   detail column of the list, so those are read again too, at most once a second
- *   ({@link DETAIL_REFRESH_INTERVAL_MS}), but not the tabs of an open match, which the queue does
- *   not change. The last match of a burst is always taken into account.
+ *   ({@link DETAIL_REFRESH_INTERVAL_MS}), but not the tabs of an open match nor the review (see
+ *   {@link BRANCHES_SKIPPED_BY_QUEUE_TICKS}). The last match of a burst is always taken into account.
+ *
+ * However many components of the screen call it, the queries are read again once per event (see
+ * {@link refreshSubscriptions}).
  */
 export function useRefreshOnSync(): void {
   const { sync, details } = useServices();
   const queryClient = useQueryClient();
-  useEffect(
-    () =>
-      sync.subscribe(() => {
-        void queryClient.invalidateQueries({ queryKey: SYNC_QUERY_KEY });
-        void queryClient.invalidateQueries({ queryKey: MATCHES_QUERY_KEY });
-        void queryClient.invalidateQueries({ queryKey: DETAILS_QUERY_KEY });
-      }),
-    [sync, queryClient],
-  );
   useEffect(() => {
-    const refresh = createThrottle(() => {
-      // Not the tabs of an open match (its breakdown: the replay, the timeline, the damage and the
-      // players): they are read from its archive and its projection, which the queue does not
-      // change while it runs. Read again each time, the archive would be decompressed and decoded
-      // up to once a second for nothing; the end of the synchronisation reads them again.
-      void queryClient.invalidateQueries({
-        queryKey: DETAILS_QUERY_KEY,
-        predicate: (query) => !isBreakdownKey(query.queryKey),
+    const held = refreshSubscriptions.get(queryClient);
+    if (held === undefined) {
+      refreshSubscriptions.set(queryClient, {
+        holders: 1,
+        unsubscribe: subscribeToBackgroundChanges(sync, details, queryClient),
       });
-      void queryClient.invalidateQueries({ queryKey: MATCHES_QUERY_KEY });
-    }, DETAIL_REFRESH_INTERVAL_MS);
-    const unsubscribe = details.subscribe(refresh.trigger);
+    } else {
+      held.holders += 1;
+    }
     return () => {
-      unsubscribe();
-      // A refresh that waits for the end of the interval has no one left to refresh.
-      refresh.cancel();
+      const current = refreshSubscriptions.get(queryClient);
+      if (current === undefined) {
+        return;
+      }
+      current.holders -= 1;
+      if (current.holders === 0) {
+        current.unsubscribe();
+        refreshSubscriptions.delete(queryClient);
+      }
     };
-  }, [details, queryClient]);
+  }, [sync, details, queryClient]);
 }

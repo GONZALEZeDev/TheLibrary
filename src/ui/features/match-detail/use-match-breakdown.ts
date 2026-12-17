@@ -33,13 +33,16 @@ export const BREAKDOWN_QUERY_KEY_OF = (matchId: MatchId) =>
   [...DETAILS_QUERY_KEY, 'breakdown', matchId] as const;
 
 /**
- * How long a read of a tab of a match counts as fresh: five seconds, like the analysis. The match
- * page reads every tab behind its loading gate (see `useMatchTabsReady`), and the tab that mounts as
- * the gate opens, or a moment later, takes that read instead of asking for the same one again (the
- * replay would be built twice). Everything that changes a tab reads it again whatever its age: the
- * key sits under {@link DETAILS_QUERY_KEY}, and an analysis run reads the tabs of its match again.
+ * How long a read of a tab of a match counts as fresh: until something changes it. The tabs are
+ * built from the match's archive and projection, which never change on their own once the match is
+ * archived. The match page reads every tab behind its loading gate (see `useMatchTabsReady`), and
+ * the tabs that mount later, or when the player comes back to the match, take that read instead of
+ * reading the archive again. Everything that changes a tab reads it again whatever its age: the key
+ * sits under {@link DETAILS_QUERY_KEY}, read again when a synchronisation starts and ends, and an
+ * analysis run reads the tabs of its match again. A tab no screen shows is still forgotten after
+ * TanStack Query's garbage-collection delay.
  */
-export const TAB_STALE_TIME_MS = 5_000;
+export const TAB_STALE_TIME_MS = Number.POSITIVE_INFINITY;
 
 /**
  * The damage and build tab of one match: how the player's damage splits between the weapon, the

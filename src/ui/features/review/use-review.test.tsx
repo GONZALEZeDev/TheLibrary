@@ -274,6 +274,51 @@ describe('useReviewCommunityRefresh', () => {
     expect(result.current.community.data).toBe('updated');
   });
 
+  it('shares one background subscription among the blocks of a screen', async () => {
+    const { services } = await setUp();
+    const syncSubscribe = vi.spyOn(services.sync, 'subscribe');
+    const detailsSubscribe = vi.spyOn(services.details, 'subscribe');
+
+    // Two blocks of the dashboard, each reading the review and keeping it up to date.
+    renderWithServices(services, () => {
+      useRefreshOnSync();
+      useRefreshOnSync();
+      return useReview();
+    });
+    await settle();
+
+    expect(syncSubscribe).toHaveBeenCalledTimes(1);
+    expect(detailsSubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('a tick of the detail queue does not read the review again', async () => {
+    const { services } = await setUp();
+    const listeners: (() => void)[] = [];
+    vi.spyOn(services.details, 'subscribe').mockImplementation((listener) => {
+      listeners.push(listener);
+      return () => undefined;
+    });
+    const read = vi.spyOn(services.review, 'getReview');
+    const { result } = renderWithServices(services, () => {
+      useRefreshOnSync();
+      return useReview();
+    });
+    await waitFor(() => {
+      expect(result.current.data).toBeDefined();
+    });
+    const readsBeforeTick = read.mock.calls.length;
+
+    // The queue records a match: the counts of the details are read again, not the review.
+    act(() => {
+      for (const listener of listeners) {
+        listener();
+      }
+    });
+    await settle();
+
+    expect(read).toHaveBeenCalledTimes(readsBeforeTick);
+  });
+
   it('is reset on an account change and asks again for the account it finds', async () => {
     const { services } = await setUp();
     const refresh = vi.spyOn(services.review, 'refreshCommunity');

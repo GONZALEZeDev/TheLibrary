@@ -19,7 +19,9 @@ import { DETAILS_QUERY_KEY, useRefreshOnSync } from '../matches/use-matches';
 /**
  * The key of the review. It sits under {@link DETAILS_QUERY_KEY}: whatever refreshes the match
  * details (a synchronisation, an account change) reads the review again, since the matches it sums
- * up are the ones the synchronisation stores and analyses.
+ * up are the ones the synchronisation stores and analyses. The ticks of the detail queue leave it
+ * alone (see `useRefreshOnSync`): the matches it sums up are projected after the queue, and the end
+ * of the synchronisation reads it again.
  */
 export const REVIEW_QUERY_KEY = [...DETAILS_QUERY_KEY, 'review'] as const;
 
@@ -141,8 +143,8 @@ function lacksCommunityData(community: ReviewCommunity): boolean {
 
 /**
  * The review of the linked account, kept up to date the way a screen that shows it needs: read again
- * whenever a synchronisation runs or advances (it stores and analyses the matches the review sums
- * up), and with the comparison with the tier above downloaded when the review lacks it.
+ * when a synchronisation starts and ends (it stores and analyses the matches the review sums up), and
+ * with the comparison with the tier above downloaded when the review lacks it.
  *
  * The download is asked for once the review has been read, and only for a review that lacks the
  * comparison. Asked for from the first render, the read that follows the download would join the
@@ -154,7 +156,8 @@ function lacksCommunityData(community: ReviewCommunity): boolean {
 export function useReviewWithCommunity() {
   const review = useReview();
   // A synchronisation stores and analyses matches, which the review sums up: the review is read
-  // again whenever one runs or advances.
+  // again when one starts and ends. The blocks of a screen that each call this share one
+  // subscription (see `useRefreshOnSync`).
   useRefreshOnSync();
   const view = review.data;
   const refresh = useReviewCommunityRefresh(

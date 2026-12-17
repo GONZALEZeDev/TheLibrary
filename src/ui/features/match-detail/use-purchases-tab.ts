@@ -48,17 +48,26 @@ export function refetchWhilePending(view: PurchasesTabView | undefined): number 
  * @param matchId - The match.
  * @param options - How the tab is asked for.
  * @param options.enabled - Whether to read it now; `true` by default.
+ * @param options.poll - Whether this caller shows the tab, and so reads it again every
+ *   `PENDING_REFETCH_MS` while a download of the references is on its way; `true` by default. The
+ *   loading gate of the match page reads the tab without showing it, and passes `false`: each reading
+ *   reads the archive and the catalogues again, which is wasted while the player looks at another tab.
  * @returns The TanStack Query result holding the view of the tab: `ready`, `not_archived` or
  *   `unreadable`.
  */
-export function usePurchasesTab(matchId: MatchId, options: { readonly enabled?: boolean } = {}) {
+export function usePurchasesTab(
+  matchId: MatchId,
+  options: { readonly enabled?: boolean; readonly poll?: boolean } = {},
+) {
+  const poll = options.poll ?? true;
   const { purchases } = useServices();
   return useQuery({
     queryKey: purchasesQueryKeyOf(matchId),
     queryFn: () => purchases.getPurchasesTab(matchId),
     enabled: options.enabled ?? true,
     staleTime: TAB_STALE_TIME_MS,
-    refetchInterval: (query) => refetchWhilePending(query.state.data),
+    // TanStack Query polls a query while one of its observers asks to: the ones that show the tab.
+    refetchInterval: (query) => (poll ? refetchWhilePending(query.state.data) : false),
     // A failed read is an answer the tab shows; the next opening asks again.
     retry: false,
   });

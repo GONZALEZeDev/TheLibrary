@@ -406,7 +406,11 @@ const placeRow = rowOf({ kind: 'place', stat: 'netWorth' }, 'strength');
  * @param test - The services of the test.
  * @param summary - The summary of the review.
  */
-function serveSummary(test: TestServices, summary: Review['summary']): void {
+function serveSummary(
+  test: TestServices,
+  summary: Review['summary'],
+  items: Review['items'] = { kind: 'catalogue_unavailable' },
+): void {
   const view: ReviewView = {
     kind: 'ready',
     review: {
@@ -422,6 +426,7 @@ function serveSummary(test: TestServices, summary: Review['summary']): void {
         stale: false,
         fetchedAt: NOW,
       },
+      items,
     } as Review,
   };
   vi.spyOn(test.services.review, 'getReview').mockResolvedValue(view);
@@ -478,6 +483,58 @@ describe('DashboardPage', () => {
       expect(await screen.findByRole('dialog', { name: dialog })).toBeInTheDocument();
     },
   );
+
+  it('keeps the section of the most-bought items without an account, saying to link one first', async () => {
+    await renderDashboard('/dashboard', { accountId: null }, 'fr');
+
+    const section = await screen.findByRole('region', { name: 'Tes objets les plus achetés' });
+    expect(
+      within(section).getByText(
+        "Lie d'abord ton compte Steam : TheLibrary affichera alors les objets que tu achètes le plus dans chaque phase.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('lists the items most bought in each phase, with how often', async () => {
+    const test = await setUp(THREE_PAIGE_MATCHES);
+    serveSummary(
+      test,
+      { weaknesses: [], strengths: [] },
+      {
+        kind: 'ready',
+        value: {
+          matches: 4,
+          phases: {
+            early: [
+              { itemId: 1, name: 'Extra Spirit', imageUrl: null, matches: 3, share: 0.75 },
+              { itemId: 2, name: null, imageUrl: null, matches: 1, share: 0.25 },
+            ],
+            mid: [{ itemId: 3, name: 'Divine Barrier', imageUrl: null, matches: 4, share: 1 }],
+            late: [],
+          },
+        },
+      },
+    );
+    await renderPage(test, '/dashboard');
+
+    const section = await screen.findByRole('region', { name: 'Your most-bought items' });
+    expect(
+      await within(section).findByText(
+        'Over your last 4 analysed matches, by the phase of their first purchase.',
+      ),
+    ).toBeInTheDocument();
+    const [early, mid] = within(section).getAllByRole('list');
+    expect(
+      within(early ?? expect.unreachable('the early game'))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Extra Spirit75%', 'Item 225%']);
+    expect(within(mid ?? expect.unreachable('the mid game')).getByText('100%')).toHaveAttribute(
+      'title',
+      'Bought in 4 of 4 matches',
+    );
+    expect(within(section).getByText('No item first bought in this phase.')).toBeInTheDocument();
+  });
 
   it('says the account is loading', async () => {
     const { answered, release } = gate<null>();
@@ -694,11 +751,21 @@ describe('DashboardPage', () => {
 
       const weaknesses = await screen.findByRole('region', { name: strings.weaknesses });
       const strengths = screen.getByRole('region', { name: strings.strengths });
-      // What a row says (its arrow, its name, the hidden word of its side) and where it leads.
+      // What a row says (the arrow of its side, its name, the hidden word of its side) and where it
+      // leads. The arrow is a picture: it is written here as the triangle of its side.
       const linksOf = (section: HTMLElement) =>
         within(section)
           .getAllByRole('listitem')
-          .map((item) => [item.textContent, within(item).getByRole('link').getAttribute('href')]);
+          .map((item) => {
+            const side = item
+              .querySelector('[data-insight-arrow]')
+              ?.getAttribute('data-insight-arrow');
+            const arrow = side === 'strength' ? '▲' : side === 'weakness' ? '▼' : '';
+            return [
+              `${arrow}${item.textContent}`,
+              within(item).getByRole('link').getAttribute('href'),
+            ];
+          });
       expect(linksOf(weaknesses)).toEqual([
         [`▼${strings.labels.lastHits} ${strings.weakness}`, '/review?tab=stats'],
         [`▼${strings.earlyDeaths} ${strings.weakness}`, '/review?tab=deaths'],

@@ -120,10 +120,10 @@ describe('ReviewRowHeader', () => {
     }
   });
 
-  it('is a small muted caption, in the colours of the theme', async () => {
+  it('is a small caption set apart from the rows by a rule, in the colours of the theme', async () => {
     await renderIn('en', <ReviewRowHeader />);
 
-    expect(headerOf('You')).toHaveClass('text-xs', 'text-fg-muted');
+    expect(headerOf('You')).toHaveClass('text-xs', 'text-fg/80', 'border-b', 'border-border');
   });
 
   it('is laid out on the grid of the rows, with as many cells as a row has columns', async () => {

@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/Button';
 import { PageHeader } from '../../components/PageHeader';
+import { LoadingGate } from '../../components/LoadingGate';
 import { StatusLine } from '../../components/StatusLine';
 import type { PaigePageView } from '../../../services/paige-page.service';
 import { AbilityDialog } from './AbilityDialog';
@@ -109,7 +110,7 @@ export function PaigePage() {
     return (
       <>
         <PageHeader title={t('paige.title')} />
-        <StatusLine kind="loading" text={t('paige.loading')} />
+        <LoadingGate text={t('paige.loading')} />
       </>
     );
   }

@@ -50,6 +50,7 @@ import {
 } from './review-format';
 import { ReviewFigure } from './ReviewFigure';
 import { REVIEW_LINK, REVIEW_ROW_GRID } from './review-layout';
+import { InsightArrow } from '../match-detail/InsightArrow';
 
 /** Props of {@link ReviewRow}. */
 export interface ReviewRowProps {
@@ -86,6 +87,13 @@ const SIDE_OF_MARK = {
  * next, with rounded corners for its tint and room above and below its figures.
  */
 const ROW = `${REVIEW_ROW_GRID} rounded-lg py-1.5`;
+
+/**
+ * The tint of a row that is neither weak nor strong: a light veil of the text colour, as strong as
+ * the tints of the weak and strong rows, so that every row stands out from the box around it (and
+ * from the header of the columns), not only the marked ones.
+ */
+const NEUTRAL_TINT = 'bg-fg/8';
 
 /** The classes of the text of a figure that is a small print: the marks, the progress, the gap. */
 const SMALL_FIGURE = 'text-xs text-fg-muted tabular-nums';
@@ -274,10 +282,9 @@ export function ReviewRow({ row, picture, tab }: ReviewRowProps) {
   const marks = formatMarks(row, t);
 
   const cells = (
-    <div className={mark === null ? ROW : `${ROW} ${mark.tint}`}>
-      <span aria-hidden="true" className={mark?.text}>
-        {mark?.arrow}
-      </span>
+    <div className={`${ROW} ${mark === null ? NEUTRAL_TINT : mark.tint}`}>
+      {/* The arrow of the side, or an empty cell that keeps the columns in place. */}
+      {mark === null ? <span /> : <InsightArrow side={mark.side} />}
       <div className="flex min-w-0 items-center gap-2.5">
         {picture}
         <span className="text-sm">

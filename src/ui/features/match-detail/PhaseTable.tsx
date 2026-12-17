@@ -42,6 +42,7 @@ import {
   GRID_CORNER_CELL,
   GRID_ROW_START_CELL,
 } from './table-styles';
+import { InsightArrow } from './InsightArrow';
 
 /** Props of {@link PhaseTable}. */
 export interface PhaseTableProps {
@@ -146,11 +147,7 @@ function renderCell(stat: PhaseStat, column: PhaseColumnView, t: TFunction, lang
   const figures = (
     <>
       <div className="text-base font-semibold">
-        {mark !== null && (
-          <span aria-hidden="true" className={`${mark.text} mr-1.5`}>
-            {mark.arrow}
-          </span>
-        )}
+        {mark !== null && <InsightArrow side={mark.side} className="mr-1.5 align-[-0.15em]" />}
         {formatPhaseTotal(cell.total, stat, language)}
         {mark !== null && <span className="sr-only">{mark.word}</span>}
       </div>

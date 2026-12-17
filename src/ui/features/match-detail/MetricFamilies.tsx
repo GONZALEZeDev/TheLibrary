@@ -32,6 +32,7 @@ import {
 } from './analysis-format';
 import { Evidence } from './Evidence';
 import { PercentileGauge } from './PercentileGauge';
+import { InsightArrow } from './InsightArrow';
 
 /** Props of {@link MetricFamilies}. */
 export interface MetricFamiliesProps {
@@ -219,9 +220,8 @@ function renderRow(row: MetricRowView, t: TFunction, language: string) {
     <li key={row.key}>
       <Evidence row={row} placement="end">
         <div className={mark === null ? ROW : `${ROW} ${mark.tint}`}>
-          <span aria-hidden="true" className={mark?.text}>
-            {mark?.arrow}
-          </span>
+          {/* The arrow of the side, or an empty cell that keeps the columns in place. */}
+          {mark === null ? <span /> : <InsightArrow side={mark.side} />}
           <span className="text-sm">
             {metricLabel(row.key, t, language)}
             {insight !== null && (

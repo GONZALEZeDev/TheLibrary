@@ -20,6 +20,7 @@ import { INSIGHT_STYLE } from '../match-detail/analysis-format';
 import { reviewLabel, reviewRowKey, reviewTabOf } from '../review/review-format';
 import { REVIEW_LINK, REVIEW_SECTION_TITLE } from '../review/review-layout';
 import { useReviewWithCommunity } from '../review/use-review';
+import { InsightArrow } from '../match-detail/InsightArrow';
 
 /** How many points of each side the dashboard lists: the first ones, which are the most often flagged. */
 const POINTS_PER_SIDE = 3;
@@ -71,9 +72,7 @@ function Point({ row, side }: PointProps) {
 
   return (
     <li className="flex gap-2 text-sm">
-      <span aria-hidden="true" className={mark.text}>
-        {mark.arrow}
-      </span>
+      <InsightArrow side={mark.side} className="mt-0.5" />
       {/* No `replace`: the dashboard and the review are two entries of the history, and going back
           from the review comes back to the dashboard. */}
       <Link to="/review" search={{ tab: reviewTabOf(row.subject) }} className={REVIEW_LINK}>

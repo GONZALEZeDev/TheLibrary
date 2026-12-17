@@ -31,6 +31,18 @@
     "points": {
       "loading": "Computing the review…"
     },
+    "items": {
+      "title": "Your most-bought items",
+      "loading": "Counting your purchases…",
+      "empty": "No analysed match yet: your purchases show after the next synchronisation.",
+      "caption_one": "Over your last analysed match, by the phase of their first purchase.",
+      "caption_other": "Over your last {{count}} analysed matches, by the phase of their first purchase.",
+      "matches_one": "Bought in {{count}} of {{total}} matches",
+      "matches_other": "Bought in {{count}} of {{total}} matches",
+      "none": "No item first bought in this phase.",
+      "noPurchase": "The purchases of your last matches are not known.",
+      "unlinked": "Link your Steam account first: TheLibrary will then show the items you buy most in each phase."
+    },
     "links": {
       "review": "See the full review",
       "matches": "All my matches"
@@ -464,7 +476,7 @@
   },
   "analysis": {
     "title": "Analysis",
-    "summaryTitle": "Your strengths and weaknesses in this match",
+    "summaryTitle": "Strengths and weaknesses",
     "strengths": "Strengths",
     "weaknesses": "Weaknesses",
     "noInsight": "Nothing stands out in this match.",

@@ -509,7 +509,17 @@ describe('metricLabel', () => {
 
 describe('INSIGHT_STYLE', () => {
   it('marks a strength with a rising arrow in the win colour and a weakness with a falling one in the loss colour', () => {
-    expect(INSIGHT_STYLE.strength).toEqual({ arrow: '▲', text: 'text-win', tint: 'bg-win/10' });
-    expect(INSIGHT_STYLE.weakness).toEqual({ arrow: '▼', text: 'text-loss', tint: 'bg-loss/10' });
+    expect(INSIGHT_STYLE.strength).toEqual({
+      side: 'strength',
+      arrow: '▲',
+      text: 'text-win',
+      tint: 'bg-win/10',
+    });
+    expect(INSIGHT_STYLE.weakness).toEqual({
+      side: 'weakness',
+      arrow: '▼',
+      text: 'text-loss',
+      tint: 'bg-loss/10',
+    });
   });
 });

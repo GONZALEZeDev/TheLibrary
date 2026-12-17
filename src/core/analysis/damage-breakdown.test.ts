@@ -356,6 +356,32 @@ describe('buildDamageBreakdown', () => {
     });
   });
 
+  it("shows the zipline boost's icon for a knock-off a zipline, which has none of its own", () => {
+    const boost = entry(8_201, 'citadel_ability_zipline_boost', null, 'ability');
+    const knockOff = {
+      ...entry(8_200, ZIP_LINE, 'Knocked off Zipline', 'ability'),
+      imageUrl: null,
+    };
+    const result = run(
+      stored({ damage: { [WEAPON]: 100, [ZIP_LINE]: 50 } }),
+      [],
+      [...CATALOGUE, knockOff, boost],
+    );
+
+    const row = result?.rows.find((candidate) => candidate.className === ZIP_LINE);
+    expect(row?.name).toBe('Knocked off Zipline');
+    expect(row?.imageUrl).toBe(boost.imageUrl);
+    // Without the zipline boost in the catalogue, it has no image, as before.
+    const without = run(
+      stored({ damage: { [WEAPON]: 100, [ZIP_LINE]: 50 } }),
+      [],
+      [...CATALOGUE, knockOff],
+    );
+    expect(
+      without?.rows.find((candidate) => candidate.className === ZIP_LINE)?.imageUrl,
+    ).toBeNull();
+  });
+
   it('always lists the weapon and melee', () => {
     // Only an ability dealt damage: the weapon and the melee are listed at 0 %, and compared on it.
     const result = breakdownOf(

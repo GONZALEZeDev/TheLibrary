@@ -29,7 +29,12 @@ export function ReviewRowHeader() {
   const { t } = useTranslation();
 
   return (
-    <div aria-hidden="true" className={`${REVIEW_ROW_GRID} pb-1 text-xs font-medium text-fg-muted`}>
+    // A rule under the captions sets them apart from the rows, and their colour is a step brighter
+    // than the small print of the rows.
+    <div
+      aria-hidden="true"
+      className={`${REVIEW_ROW_GRID} mb-1 border-b border-border pb-1.5 text-xs font-medium text-fg/80`}
+    >
       {/* The columns of the arrow and of the name have no caption: empty cells keep the others in
           their columns. */}
       <span />

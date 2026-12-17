@@ -827,10 +827,35 @@ describe('buildReview', () => {
 
       expect(review.deaths.resistance).toEqual({ kind: 'catalogue_unavailable' });
       expect(review.damage).toEqual({ kind: 'catalogue_unavailable' });
+      expect(review.items).toEqual({ kind: 'catalogue_unavailable' });
       // The rest of the review does not need it.
       expect(review.deaths.phases).toHaveLength(3);
       expect(review.stats.phases.length).toBeGreaterThan(0);
       expect(review.players.places).toHaveLength(5);
+    });
+
+    it('names the items most bought in each phase of the last matches, an unknown one by its id', () => {
+      // The first resistance item at 6:30 in five matches, and an item unknown to the catalogue at
+      // 12:00 in one of them.
+      const recent = listing(5, (index) =>
+        index === 0
+          ? { [itemBoughtAtKey(FIRST_ITEM_ID)]: 390, [itemBoughtAtKey(99_999)]: 720 }
+          : { [itemBoughtAtKey(FIRST_ITEM_ID)]: 390 },
+      );
+
+      const { items } = reviewOf({ recent, catalogue: fullCatalogue(), loadout: LOADOUT });
+
+      expect(items.kind).toBe('ready');
+      const value = items.kind === 'ready' ? items.value : expect.unreachable('the items');
+      expect(value.matches).toBe(5);
+      expect(value.phases.early).toEqual([
+        expect.objectContaining({ itemId: FIRST_ITEM_ID, matches: 5, share: 1 }),
+      ]);
+      expect(value.phases.early[0]?.name).not.toBeNull();
+      expect(value.phases.mid).toEqual([
+        { itemId: 99_999, name: null, imageUrl: null, matches: 1, share: 0.2 },
+      ]);
+      expect(value.phases.late).toEqual([]);
     });
 
     it('answers the damage unavailable without a loadout, and gives the resistance', () => {

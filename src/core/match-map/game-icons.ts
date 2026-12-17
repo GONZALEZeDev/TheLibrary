@@ -1,5 +1,6 @@
 /**
- * The game icons the match map replay draws, served by deadlock-api's asset bucket.
+ * The game icons the app draws (the match map replay, and the trend arrow of the strengths and
+ * weaknesses), served by deadlock-api's asset bucket.
  *
  * Every URL points into the bucket ({@link ASSET_IMAGE_ORIGIN}), so the app's image allow-list
  * needs no change. The icons are looked up by a stable id, never by a raw path, so the UI names
@@ -22,7 +23,8 @@ export type GameIconId =
   | 'camp_large'
   | 'patron_hidden_king'
   | 'patron_archmother'
-  | 'powerup_weapon';
+  | 'powerup_weapon'
+  | 'trend';
 
 /** The folder of the bucket that holds the game's own resources. */
 const GAME_RESOURCE_ROOT = `${ASSET_IMAGE_ORIGIN}assets-api-res/`;
@@ -46,6 +48,9 @@ export const GAME_ICONS: Readonly<Record<GameIconId, string>> = {
   patron_hidden_king: `${GAME_RESOURCE_ROOT}images/npcs/patron_hiddenking.png`,
   patron_archmother: `${GAME_RESOURCE_ROOT}images/npcs/patron_archmother.png`,
   powerup_weapon: `${GAME_RESOURCE_ROOT}icons/hud/icons/powerup_gun.svg`,
+  // The zigzag arrow of the shop's key stats, rising like a curve: the mark of a strength, and of a
+  // weakness turned over (see `InsightArrow`).
+  trend: `${GAME_RESOURCE_ROOT}icons/shop/keystat_boon_arrow.png`,
 };
 
 /**

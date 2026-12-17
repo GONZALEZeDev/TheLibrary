@@ -356,7 +356,6 @@ describe('ReviewRow', () => {
     {
       language: 'en',
       side: 'weakness',
-      arrow: '▼',
       word: 'weakness',
       tint: 'bg-loss/10',
       otherTint: 'bg-win/10',
@@ -365,7 +364,6 @@ describe('ReviewRow', () => {
     {
       language: 'en',
       side: 'strength',
-      arrow: '▲',
       word: 'strength',
       tint: 'bg-win/10',
       otherTint: 'bg-loss/10',
@@ -374,7 +372,6 @@ describe('ReviewRow', () => {
     {
       language: 'fr',
       side: 'weakness',
-      arrow: '▼',
       word: 'point faible',
       tint: 'bg-loss/10',
       otherTint: 'bg-win/10',
@@ -383,7 +380,6 @@ describe('ReviewRow', () => {
     {
       language: 'fr',
       side: 'strength',
-      arrow: '▲',
       word: 'point fort',
       tint: 'bg-win/10',
       otherTint: 'bg-loss/10',
@@ -391,16 +387,18 @@ describe('ReviewRow', () => {
     },
   ] as const)(
     'marks a weakness with an arrow and a word, not colour alone: $side in $language',
-    async ({ language, side, arrow, word, tint, otherTint, label }) => {
+    async ({ language, side, word, tint, otherTint, label }) => {
       await renderIn(language, <ReviewRow row={rowOf({ side })} />);
 
       const row = within(theRow());
-      expect(row.getByText(arrow)).toHaveAttribute('aria-hidden', 'true');
+      // The arrow of the side (the triangle stands in for it when its picture fails).
+      const mark = theRow().querySelector(`[data-insight-arrow="${side}"]`);
+      expect(mark).toHaveAttribute('aria-hidden', 'true');
       expect(row.getByText(word)).toHaveClass('sr-only');
       expect(theGrid()).toHaveClass(tint);
       expect(theGrid()).not.toHaveClass(otherTint);
       // Nothing else is marked: one arrow.
-      expect(row.getAllByText(/^[▲▼]$/)).toHaveLength(1);
+      expect(theRow().querySelectorAll('[data-insight-arrow]')).toHaveLength(1);
       // The word is set apart from the name, or a screen reader would say "Deathsweakness".
       expect(row.getByText(label)).toHaveTextContent(`${label} ${word}`);
     },
@@ -410,17 +408,22 @@ describe('ReviewRow', () => {
     await renderIn('en', <ReviewRow row={rowOf({ side: null })} />);
 
     const row = within(theRow());
-    expect(row.queryByText(/^[▲▼]$/)).not.toBeInTheDocument();
+    expect(theRow().querySelector('[data-insight-arrow]')).toBeNull();
     expect(row.queryByText(/^(weakness|strength)$/)).not.toBeInTheDocument();
     expect(theGrid()).not.toHaveClass('bg-loss/10');
     expect(theGrid()).not.toHaveClass('bg-win/10');
+    // It still stands out from the box around it, on a light veil of the text colour.
+    expect(theGrid()).toHaveClass('bg-fg/8');
   });
 
   it('marks a row with no match to list all the same', async () => {
     await renderIn('en', <ReviewRow row={rowOf({ matches: [], side: 'weakness' })} />);
 
     expect(theGrid()).toHaveClass('bg-loss/10');
-    expect(within(theRow()).getByText('▼')).toHaveAttribute('aria-hidden', 'true');
+    expect(theRow().querySelector('[data-insight-arrow="weakness"]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
     expect(within(theRow()).getByText('weakness')).toHaveClass('sr-only');
   });
 

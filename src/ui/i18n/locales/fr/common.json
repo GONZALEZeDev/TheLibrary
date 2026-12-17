@@ -28,6 +28,18 @@
       "record": "Victoires",
       "kda": "K / D / A moyen"
     },
+    "items": {
+      "title": "Tes objets les plus achetés",
+      "loading": "Décompte de tes achats…",
+      "empty": "Aucune partie analysée pour l'instant : tes achats s'afficheront après la prochaine synchronisation.",
+      "caption_one": "Sur ta dernière partie analysée, selon la phase de leur premier achat.",
+      "caption_other": "Sur tes {{count}} dernières parties analysées, selon la phase de leur premier achat.",
+      "matches_one": "Acheté dans {{count}} partie sur {{total}}",
+      "matches_other": "Acheté dans {{count}} parties sur {{total}}",
+      "none": "Aucun objet acheté pour la première fois dans cette phase.",
+      "noPurchase": "Les achats de tes dernières parties ne sont pas connus.",
+      "unlinked": "Lie d'abord ton compte Steam : TheLibrary affichera alors les objets que tu achètes le plus dans chaque phase."
+    },
     "points": {
       "loading": "Calcul du Bilan…"
     },
@@ -464,7 +476,7 @@
   },
   "analysis": {
     "title": "Analyse",
-    "summaryTitle": "Tes forces et faiblesses sur la partie",
+    "summaryTitle": "Forces et faiblesses",
     "strengths": "Points forts",
     "weaknesses": "Points faibles",
     "noInsight": "Rien ne ressort dans cette partie.",

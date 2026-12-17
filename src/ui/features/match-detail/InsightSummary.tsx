@@ -15,17 +15,17 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Insight } from '../../../core/analysis/insights/insights';
 import { INSIGHT_STYLE, metricLabel } from './analysis-format';
+import { InsightArrow } from './InsightArrow';
 
 /**
- * The layout of a line of the summary, shared with the purchases line under it: a column of fixed
- * width for the title, then the pills. The first pill of every line starts at the same place, and
- * a narrow window puts the pills under the title.
+ * The layout of a line of the summary, shared with the purchases line under it: the short title,
+ * then the pills under it. Both lines sit in one panel of the analysis (`AnalysisSection`), so the
+ * pills of every line start at the left edge of the panel, whatever the length of the title.
  */
-export const SUMMARY_LINE_CLASSES =
-  'grid gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] sm:items-start';
+export const SUMMARY_LINE_CLASSES = 'flex flex-col gap-2';
 
 /** The title of a line of the summary: in the titles' face, so it never reads as one of the pills. */
-export const SUMMARY_TITLE_CLASSES = 'font-title text-base leading-8 font-bold text-fg';
+export const SUMMARY_TITLE_CLASSES = 'font-title text-base font-bold text-fg';
 
 /** Props of {@link InsightSummary}. */
 export interface InsightSummaryProps {
@@ -57,9 +57,7 @@ function renderPills(insights: readonly Insight[], name: string, t: TFunction, l
             key={insight.key}
             className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-sm"
           >
-            <span aria-hidden="true" className={style.text}>
-              {style.arrow}
-            </span>
+            <InsightArrow side={style.side} />
             <span>{metricLabel(insight.key, t, language)}</span>
             <span className="sr-only">{t(`analysis.flag.${insight.side}`)}</span>
           </li>
@@ -72,10 +70,8 @@ function renderPills(insights: readonly Insight[], name: string, t: TFunction, l
 /**
  * The strengths and the weaknesses of a match.
  *
- * @returns A group that starts with its label, then holds the two lists of pills side by side, or a
- *   sentence when nothing stood out in the match. On a wide window the label is at the left of the
- *   pills and the pills wrap to its right; on a narrow one the pills no longer fit beside it and
- *   stand under it. The label never shrinks.
+ * @returns A group that starts with its label, then holds the two lists of pills side by side under
+ *   it, or a sentence when nothing stood out in the match.
  */
 export function InsightSummary({ strengths, weaknesses }: InsightSummaryProps) {
   const { t, i18n } = useTranslation();
@@ -88,7 +84,7 @@ export function InsightSummary({ strengths, weaknesses }: InsightSummaryProps) {
         {t('analysis.summaryTitle')}
       </p>
       {nothingStandsOut ? (
-        <p className="text-sm leading-8 text-fg-muted">{t('analysis.noInsight')}</p>
+        <p className="text-sm text-fg-muted">{t('analysis.noInsight')}</p>
       ) : (
         <div className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
           {renderPills(strengths, t('analysis.strengths'), t, i18n.language)}

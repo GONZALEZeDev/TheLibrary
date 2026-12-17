@@ -38,6 +38,7 @@ import { formatGameTime, formatMetricValue, INSIGHT_STYLE } from './analysis-for
 import { SUMMARY_LINE_CLASSES, SUMMARY_TITLE_CLASSES } from './InsightSummary';
 import { PurchaseTimeline } from './PurchaseTimeline';
 import { usePurchasesTab } from './use-purchases-tab';
+import { InsightArrow } from './InsightArrow';
 
 /** Props of {@link PurchasesView}. */
 export interface PurchasesViewProps {
@@ -263,9 +264,14 @@ function AdviceLine({
   const mark = markOf(kind);
   return (
     <li className="flex gap-2 text-sm">
-      <span aria-hidden="true" className={`w-3 shrink-0 ${mark?.text ?? ''}`}>
-        {mark?.arrow ?? '·'}
-      </span>
+      {mark === null ? (
+        // A verdict that is neither: a neutral dot, as wide as an arrow.
+        <span aria-hidden="true" className="w-[1.3em] shrink-0 text-center">
+          ·
+        </span>
+      ) : (
+        <InsightArrow side={mark.side} className="mt-0.5" />
+      )}
       <span className="space-y-0.5">
         <span className="flex flex-wrap items-center gap-2">
           <ItemLabel review={review} itemId={itemId} />
@@ -447,11 +453,7 @@ function KeyItemEntry({
       <ItemPicture review={review} itemId={advice.itemId} size="square" nameBeside />
       <div className="min-w-0 space-y-1">
         <p className="flex items-center gap-1.5 font-semibold">
-          {mark !== null && (
-            <span aria-hidden="true" className={mark.text}>
-              {mark.arrow}
-            </span>
-          )}
+          {mark !== null && <InsightArrow side={mark.side} />}
           {itemNameOf(review, advice.itemId, t)}
         </p>
         <p className="text-sm text-fg-muted">{keyItemSentence(advice, t, i18n.language)}</p>
@@ -669,9 +671,7 @@ export function PurchaseHighlights({ matchId }: PurchaseHighlightsProps) {
             key={`${side}-${String(lead.advice.itemId)}`}
             className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-sm"
           >
-            <span aria-hidden="true" className={INSIGHT_STYLE[side].text}>
-              {INSIGHT_STYLE[side].arrow}
-            </span>
+            <InsightArrow side={side} />
             {t(
               side === 'strength' ? 'purchases.highlights.niceCall' : 'purchases.highlights.lead',
               {

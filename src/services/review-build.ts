@@ -37,7 +37,9 @@ import {
   type ComparedWith,
 } from '../core/analysis/cohort';
 import { REVIEW_MATCHES } from '../core/analysis/insights/thresholds';
+import type { Phase } from '../core/analysis/phases';
 import { damageShares, type DamageShareRow } from '../core/analysis/review/damage-review';
+import { itemsByPhase } from '../core/analysis/review/items-by-phase';
 import { RESISTANCE_ITEMS } from '../core/analysis/review/resistance-items';
 import type { HeroLoadout } from '../core/domain/hero';
 import type { CohortRead } from './benchmark.service';
@@ -55,6 +57,8 @@ import type {
   Review,
   ReviewCommunity,
   ReviewDeaths,
+  ReviewItemsByPhase,
+  ReviewPhaseItem,
   ReviewItemStats,
   ReviewMatch,
   ReviewPlayers,
@@ -304,6 +308,40 @@ function damageSectionOf(
 }
 
 /**
+ * Count the items the player buys most in each phase of the last matches, named by the catalogue.
+ *
+ * @param catalogue - The item catalogue, or `null` when it could not be read.
+ * @param lastMatches - The last matches.
+ * @returns The items of each phase, or `catalogue_unavailable` without the catalogue, which names
+ *   them. An item the catalogue does not know is still listed, by its id, without a picture.
+ */
+function itemsSectionOf(
+  catalogue: ItemCatalogue | null,
+  lastMatches: readonly RecentMatch[],
+): ReviewSection<ReviewItemsByPhase> {
+  if (catalogue === null) {
+    return { kind: 'catalogue_unavailable' };
+  }
+  const counted = itemsByPhase(lastMatches.map(({ values }) => values));
+  const named = (items: (typeof counted.phases)[Phase]): readonly ReviewPhaseItem[] =>
+    items.map((item) => {
+      const entry = catalogue.byId.get(item.itemId);
+      return { ...item, name: entry?.name ?? null, imageUrl: entry?.imageUrl ?? null };
+    });
+  return {
+    kind: 'ready',
+    value: {
+      matches: counted.matches,
+      phases: {
+        early: named(counted.phases.early),
+        mid: named(counted.phases.mid),
+        late: named(counted.phases.late),
+      },
+    },
+  };
+}
+
+/**
  * Pick the rows of one side of the summary.
  *
  * @param rows - The rows of the review, in the order of the tabs.
@@ -404,5 +442,6 @@ export function buildReview(inputs: ReviewInputs): Review {
     deaths,
     damage: damageSectionOf(catalogue, loadout, lastMatches, earlierMatches),
     players,
+    items: itemsSectionOf(catalogue, lastMatches),
   };
 }

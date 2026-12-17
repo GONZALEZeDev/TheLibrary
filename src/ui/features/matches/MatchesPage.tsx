@@ -18,6 +18,7 @@ import type { HistoryFilter } from '../../../services/matches.service';
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
 import { Panel } from '../../components/Panel';
+import { LoadingGate } from '../../components/LoadingGate';
 import { StatusLine } from '../../components/StatusLine';
 import { LinkAccountButton } from '../account/LinkAccountButton';
 import { HistoryFilters } from './HistoryFilters';
@@ -52,7 +53,7 @@ interface ListState {
 function renderList(state: ListState, t: TFunction) {
   const { history, heroNames, now, filter, onFilterChange } = state;
   if (history.isPending) {
-    return <StatusLine kind="loading" text={t('matches.loading')} />;
+    return <LoadingGate text={t('matches.loading')} />;
   }
   // A failed refresh keeps the matches already shown: the error only replaces an empty screen.
   if (history.data === undefined) {

@@ -440,7 +440,8 @@ describe('DamageTab', () => {
     // The word is on screen, with an arrow and the colours of a strength: the colour never says it alone.
     expect(aboveWord).toHaveClass(INSIGHT_STYLE.strength.text);
     expect(aboveWord).not.toHaveClass('sr-only');
-    expect(aboveWord).toHaveTextContent(`${INSIGHT_STYLE.strength.arrow} More than usual`);
+    expect(aboveWord).toHaveTextContent('More than usual');
+    expect(aboveWord.querySelector('[data-insight-arrow="strength"]')).not.toBeNull();
     expect(within(above).getByRole('group').firstElementChild).toHaveClass(
       INSIGHT_STYLE.strength.tint,
     );
@@ -448,7 +449,8 @@ describe('DamageTab', () => {
     const belowWord = within(below).getByText('Less than usual');
     expect(belowWord).toHaveClass(INSIGHT_STYLE.weakness.text);
     expect(belowWord).not.toHaveClass('sr-only');
-    expect(belowWord).toHaveTextContent(`${INSIGHT_STYLE.weakness.arrow} Less than usual`);
+    expect(belowWord).toHaveTextContent('Less than usual');
+    expect(belowWord.querySelector('[data-insight-arrow="weakness"]')).not.toBeNull();
     expect(within(below).getByRole('group').firstElementChild).toHaveClass(
       INSIGHT_STYLE.weakness.tint,
     );

@@ -107,6 +107,20 @@ export function itemBoughtAtKey(itemId: number): string {
 }
 
 /**
+ * The shop item a key of {@link itemBoughtAtKey} is about.
+ *
+ * @param key - A stored key.
+ * @returns The asset id of the item, or `null` for a key of another family (or a malformed one).
+ */
+export function itemBoughtAtIdOf(key: string): number | null {
+  if (!key.startsWith(ITEM_BOUGHT_AT_PREFIX)) {
+    return null;
+  }
+  const itemId = Number(key.slice(ITEM_BOUGHT_AT_PREFIX.length));
+  return Number.isInteger(itemId) && itemId > 0 ? itemId : null;
+}
+
+/**
  * The key of the deaths of the player before the first purchase of a shop item.
  *
  * @param itemId - The asset id of the shop item.

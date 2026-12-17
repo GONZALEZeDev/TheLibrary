@@ -188,14 +188,14 @@ async function findComparison(): Promise<void> {
  * Check the pills of one side of the summary.
  *
  * @param listName - The name of the list, as the page says it.
- * @param arrow - The arrow of the side.
+ * @param side - The side, whose arrow opens each pill.
  * @param word - The hidden word of the side.
  * @param insights - The insights the service gives for the side, strongest first.
  * @param t - Translation function of the language of the page.
  */
 function expectPills(
   listName: string,
-  arrow: string,
+  side: 'strength' | 'weakness',
   word: string,
   insights: readonly Insight[],
   t: TFunction,
@@ -207,8 +207,12 @@ function expectPills(
   }
   const pills = within(screen.getByRole('list', { name: listName })).getAllByRole('listitem');
   expect(pills.map((pill) => normalizeSpaces(pill.textContent))).toEqual(
-    insights.map((insight) => `${arrow}${metricLabel(insight.key, t, 'en')}${word}`),
+    insights.map((insight) => `${metricLabel(insight.key, t, 'en')}${word}`),
   );
+  // Each pill opens with the arrow of its side.
+  for (const pill of pills) {
+    expect(pill.firstElementChild).toHaveAttribute('data-insight-arrow', side);
+  }
 }
 
 /**
@@ -282,8 +286,8 @@ describe('MatchDetailPage analysis', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Analysis' })).toHaveClass('sr-only');
 
     // The summary: strengths then weaknesses, as pills.
-    expectPills('Strengths', '▲', 'strength', analysis.strengths, t);
-    expectPills('Weaknesses', '▼', 'weakness', analysis.weaknesses, t);
+    expectPills('Strengths', 'strength', 'strength', analysis.strengths, t);
+    expectPills('Weaknesses', 'weakness', 'weakness', analysis.weaknesses, t);
     expect(screen.queryByText('Nothing stands out in this match.')).not.toBeInTheDocument();
 
     // The phase table: the phases the match reached, the four figures, and their totals.

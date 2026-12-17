@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import type { TimelineDeath, TimelinePositions } from '../../../services/match-timeline-view';
 import { PANEL_CLASSES } from '../../components/Panel';
 import { formatGameTime, formatOneDecimal, INSIGHT_STYLE, NO_VALUE } from './analysis-format';
+import { InsightArrow } from './InsightArrow';
 
 /** Props of {@link DeathList}. */
 export interface DeathListProps {
@@ -137,7 +138,7 @@ function renderVerdict(verdict: TimelineDeath['verdict'], t: TFunction) {
         <span
           className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold ${AVOIDABLE_STYLE.text} ${AVOIDABLE_STYLE.tint}`}
         >
-          <span aria-hidden="true">{AVOIDABLE_STYLE.arrow}</span>
+          <InsightArrow side={AVOIDABLE_STYLE.side} />
           <span>{t('timeline.deaths.avoidable')}</span>
         </span>
       );

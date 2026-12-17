@@ -460,15 +460,21 @@ describe('MetricFamilies', () => {
     await renderFamilies('en', { families });
 
     const strength = rowOf('Healing to allies');
-    expect(within(strength).getByText('▲')).toHaveAttribute('aria-hidden', 'true');
+    expect(strength.querySelector('[data-insight-arrow="strength"]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
     expect(within(strength).getByText('strength')).toHaveClass('sr-only');
     expect(within(strength).getByRole('group').firstElementChild).toHaveClass('bg-win/10');
     const weakness = rowOf('Accuracy');
-    expect(within(weakness).getByText('▼')).toHaveAttribute('aria-hidden', 'true');
+    expect(weakness.querySelector('[data-insight-arrow="weakness"]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
     expect(within(weakness).getByText('weakness')).toHaveClass('sr-only');
     expect(within(weakness).getByRole('group').firstElementChild).toHaveClass('bg-loss/10');
     // Nothing else is marked: two arrows and two words.
-    expect(screen.getAllByText(/^[▲▼]$/)).toHaveLength(2);
+    expect(document.querySelectorAll('[data-insight-arrow]')).toHaveLength(2);
     expect(screen.getAllByText(/^(strength|weakness)$/)).toHaveLength(2);
     expect(within(rowOf('KDA')).getByRole('group').firstElementChild).not.toHaveClass('bg-win/10');
     expect(within(rowOf('KDA')).getByRole('group').firstElementChild).not.toHaveClass('bg-loss/10');

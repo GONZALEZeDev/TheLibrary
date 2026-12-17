@@ -127,7 +127,12 @@ export interface LoadingGateProps {
 }
 
 /**
- * The panel a page shows while its gate is closed: a turning icon and what the app is doing.
+ * The panel a page shows while it loads or analyses: a large turning icon and what the app is doing,
+ * in the middle of a tall panel that stands out from the background of the window.
+ *
+ * Every page loads with it, so the app always waits the same way. The panel spans the column of the
+ * page and centres its content in it, so that it lines up with the title and the elements above it
+ * (the header of a match, say) rather than with the window.
  *
  * It is a status: a screen reader announces the text politely. The icon only turns when the system
  * allows animations (`motion-safe`); the panel shows either way.
@@ -136,12 +141,17 @@ export interface LoadingGateProps {
  */
 export function LoadingGate({ text }: LoadingGateProps) {
   return (
-    <Panel as="div" padding="normal" role="status" className="flex items-center gap-3">
+    <Panel
+      as="div"
+      padding="roomy"
+      role="status"
+      className="flex min-h-[50vh] w-full flex-col items-center justify-center gap-4 text-center"
+    >
       <LoaderCircle
         aria-hidden="true"
-        className="size-5 text-accent-bright motion-safe:animate-spin"
+        className="size-12 text-accent-bright motion-safe:animate-spin"
       />
-      <span className="text-sm text-fg-muted">{text}</span>
+      <span className="text-lg text-fg">{text}</span>
     </Panel>
   );
 }

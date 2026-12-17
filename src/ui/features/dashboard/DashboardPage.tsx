@@ -23,12 +23,14 @@ import { BUTTON_CLASSES } from '../../components/button-styles';
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
 import { StatTile } from '../../components/StatTile';
+import { LoadingGate } from '../../components/LoadingGate';
 import { StatusLine } from '../../components/StatusLine';
 import { LinkAccountButton } from '../account/LinkAccountButton';
 import { useLinkedAccount } from '../account/use-account';
 import { formatOneDecimal } from '../match-detail/analysis-format';
 import { SyncBanner } from '../matches/SyncBanner';
 import { useLatestMatches } from '../matches/use-matches';
+import { DashboardItems, DashboardItemsUnlinked } from './DashboardItems';
 import { DashboardPoints } from './DashboardPoints';
 import { LatestResults } from './LatestResults';
 
@@ -87,6 +89,7 @@ function LinkedDashboard() {
       {/* A failed read again keeps the results already shown: the error only replaces an empty block. */}
       {latest.isError && answer === undefined && <StatusLine kind="error" error={latest.error} />}
       <DashboardPoints />
+      <DashboardItems />
       <div className="flex gap-3">
         <Link to="/review" className={BUTTON_CLASSES.subtle}>
           {t('dashboard.links.review')}
@@ -108,7 +111,7 @@ function LinkedDashboard() {
  */
 function renderBody(account: ReturnType<typeof useLinkedAccount>, t: TFunction) {
   if (account.isPending) {
-    return <StatusLine kind="loading" text={t('dashboard.loading')} />;
+    return <LoadingGate text={t('dashboard.loading')} />;
   }
   // A failed refresh keeps the account already shown: the error only replaces an empty screen.
   // An account that cannot be read is not one that is missing, so it never gets the invitation:
@@ -118,13 +121,17 @@ function renderBody(account: ReturnType<typeof useLinkedAccount>, t: TFunction) 
   }
   if (account.data === null) {
     return (
-      <EmptyState
-        icon={LayoutDashboard}
-        title={t('dashboard.invitation.title')}
-        description={t('dashboard.invitation.description')}
-      >
-        <LinkAccountButton />
-      </EmptyState>
+      <div className="space-y-6">
+        <EmptyState
+          icon={LayoutDashboard}
+          title={t('dashboard.invitation.title')}
+          description={t('dashboard.invitation.description')}
+        >
+          <LinkAccountButton />
+        </EmptyState>
+        {/* The section of the most-bought items is there all the same, and says to link first. */}
+        <DashboardItemsUnlinked />
+      </div>
     );
   }
   return <LinkedDashboard />;

@@ -438,19 +438,25 @@ describe('PhaseTable', () => {
     await renderIn('en', <PhaseTable phases={phases} />);
 
     const weakness = cellAt('Souls', 0);
-    expect(within(weakness).getByText('▼')).toHaveAttribute('aria-hidden', 'true');
+    expect(weakness.querySelector('[data-insight-arrow="weakness"]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
     expect(within(weakness).getByText('weakness')).toHaveClass('sr-only');
     expect(within(weakness).getByText('3,900')).toBeInTheDocument();
     expect(weakness).toHaveClass('bg-loss/10');
 
     const strength = cellAt('Damage to objectives', 1);
-    expect(within(strength).getByText('▲')).toHaveAttribute('aria-hidden', 'true');
+    expect(strength.querySelector('[data-insight-arrow="strength"]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
     expect(within(strength).getByText('strength')).toHaveClass('sr-only');
     expect(within(strength).getByText('8,200')).toBeInTheDocument();
     expect(strength).toHaveClass('bg-win/10');
 
     // Nothing else is marked: two arrows and two words in the table.
-    expect(screen.getAllByText(/^[▲▼]$/)).toHaveLength(2);
+    expect(document.querySelectorAll('[data-insight-arrow]')).toHaveLength(2);
     expect(screen.queryAllByText(/^(strength|weakness)$/)).toHaveLength(2);
     expect(cellAt('Souls', 1)).not.toHaveClass('bg-win/10');
     expect(cellAt('Souls', 1)).not.toHaveClass('bg-loss/10');
@@ -674,10 +680,9 @@ describe('the evidence of the cells of PhaseTable', () => {
     ).toBeInTheDocument();
     expect(within(cell).getByText('weakness')).toHaveClass('sr-only');
     // The arrow and the word are inside the focusable wrapper: the cell is read with them.
-    expect(within(within(cell).getByRole('group')).getByText('▼')).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
+    expect(
+      within(cell).getByRole('group').querySelector('[data-insight-arrow="weakness"]'),
+    ).toHaveAttribute('aria-hidden', 'true');
   });
 
   it.each([
@@ -785,15 +790,23 @@ describe('InsightSummary', () => {
       within(strengths)
         .getAllByRole('listitem')
         .map((pill) => pill.textContent),
-    ).toEqual(['▲KDAstrength', '▲Souls in midstrength']);
+    ).toEqual(['KDAstrength', 'Souls in midstrength']);
     expect(
       within(weaknesses)
         .getAllByRole('listitem')
         .map((pill) => pill.textContent),
-    ).toEqual(['▼Accuracyweakness']);
-    // The arrow is a mark for the eye and the word is for assistive technologies.
-    for (const arrow of screen.getAllByText(/^[▲▼]$/)) {
-      expect(arrow).toHaveAttribute('aria-hidden', 'true');
+    ).toEqual(['Accuracyweakness']);
+    // The arrow of its side opens each pill, a mark for the eye; the word is for assistive
+    // technologies.
+    for (const [list, side] of [
+      [strengths, 'strength'],
+      [weaknesses, 'weakness'],
+    ] as const) {
+      for (const pill of within(list).getAllByRole('listitem')) {
+        const arrow = pill.firstElementChild;
+        expect(arrow).toHaveAttribute('data-insight-arrow', side);
+        expect(arrow).toHaveAttribute('aria-hidden', 'true');
+      }
     }
     for (const word of screen.getAllByText(/^(strength|weakness)$/)) {
       expect(word).toHaveClass('sr-only');
@@ -814,13 +827,13 @@ describe('InsightSummary', () => {
   it.each([
     {
       language: 'en',
-      label: 'Your strengths and weaknesses in this match',
+      label: 'Strengths and weaknesses',
       strengths: 'Strengths',
       weaknesses: 'Weaknesses',
     },
     {
       language: 'fr',
-      label: 'Tes forces et faiblesses sur la partie',
+      label: 'Forces et faiblesses',
       strengths: 'Points forts',
       weaknesses: 'Points faibles',
     },
@@ -838,8 +851,8 @@ describe('InsightSummary', () => {
       // In the titles' face, so it never reads as one of the pills.
       expect(label).toHaveClass('font-title', 'font-bold');
       expect(screen.queryByRole('heading')).not.toBeInTheDocument();
-      // A column of its own, the width the purchases line under it shares: the first pills of
-      // both lines start at the same place.
+      // Above the pills, as the title of the purchases line under it: the first pills of both
+      // lines start at the same place, whatever the length of the titles.
       expect(label.parentElement).toHaveClass(...SUMMARY_LINE_CLASSES.split(' '));
       // It stands first in the group it names, which holds the two lists and their own names.
       const group = screen.getByRole('group', { name: input.label });
@@ -854,19 +867,19 @@ describe('InsightSummary', () => {
 
     expect(screen.getAllByRole('list')).toHaveLength(1);
     expect(screen.getByRole('list', { name: 'Weaknesses' })).toBeInTheDocument();
-    expect(screen.getByText('Your strengths and weaknesses in this match')).toBeInTheDocument();
+    expect(screen.getByText('Strengths and weaknesses')).toBeInTheDocument();
     expect(screen.queryByText('Nothing stands out in this match.')).not.toBeInTheDocument();
   });
 
   it.each([
     {
       language: 'en',
-      label: 'Your strengths and weaknesses in this match',
+      label: 'Strengths and weaknesses',
       sentence: 'Nothing stands out in this match.',
     },
     {
       language: 'fr',
-      label: 'Tes forces et faiblesses sur la partie',
+      label: 'Forces et faiblesses',
       sentence: 'Rien ne ressort dans cette partie.',
     },
   ] as const)(

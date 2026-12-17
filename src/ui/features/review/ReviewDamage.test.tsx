@@ -433,6 +433,7 @@ describe('ReviewDamage', () => {
 
     // Damage has no tier figure to judge it by: no arrow, no word, no tint, no colour of a verdict.
     expect(container.textContent).not.toMatch(/[▲▼]/u);
+    expect(container.querySelector('[data-insight-arrow]')).toBeNull();
     expect(screen.queryByText(/weak|strong|more than usual|less than usual/iu)).toBeNull();
     expect(container.querySelector(VERDICT_CLASSES)).toBeNull();
     // The comparison with the tier above is not here either.
@@ -443,6 +444,7 @@ describe('ReviewDamage', () => {
     const container = await renderSources('fr');
 
     expect(container.textContent).not.toMatch(/[▲▼]/u);
+    expect(container.querySelector('[data-insight-arrow]')).toBeNull();
     expect(screen.queryByText(/faible|fort|plus que d'habitude|moins que d'habitude/iu)).toBeNull();
     expect(container.querySelector(VERDICT_CLASSES)).toBeNull();
   });

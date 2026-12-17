@@ -329,6 +329,28 @@ export interface ReviewDeaths {
   readonly resistance: ReviewSection<ResistanceReview>;
 }
 
+/** One of the items a player buys most in a phase. */
+export interface ReviewPhaseItem {
+  /** The asset id of the item. */
+  readonly itemId: number;
+  /** The English name of the item, or `null` when the catalogue does not know it. */
+  readonly name: string | null;
+  /** The image of the item on the asset bucket, or `null` when it has none or is unknown. */
+  readonly imageUrl: string | null;
+  /** In how many of the last matches its first purchase fell in the phase. */
+  readonly matches: number;
+  /** That count over the last matches whose items are known, from 0 to 1. */
+  readonly share: number;
+}
+
+/** The items a player buys most in each phase, over the last matches. */
+export interface ReviewItemsByPhase {
+  /** How many of the last matches have known items: the count each share is taken over. */
+  readonly matches: number;
+  /** The items of each phase, the most often bought first. */
+  readonly phases: Readonly<Record<Phase, readonly ReviewPhaseItem[]>>;
+}
+
 /** The players tab. */
 export interface ReviewPlayers {
   /** The player's place among the players on each figure of the scoreboard. */
@@ -360,6 +382,8 @@ export interface Review {
   readonly damage: ReviewSection<readonly DamageShareRow[]>;
   /** The players tab. */
   readonly players: ReviewPlayers;
+  /** The items the player buys most in each phase of the last matches (the dashboard shows them). */
+  readonly items: ReviewSection<ReviewItemsByPhase>;
 }
 
 /**

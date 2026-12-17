@@ -114,7 +114,21 @@ export interface Source {
   readonly kind: SourceKind;
   /** The catalogue entry of the source, if the catalogue has one. */
   readonly entry: CatalogueItem | undefined;
+  /**
+   * The image of the source: its own, or the one it borrows ({@link BORROWED_IMAGES}); `null` when
+   * it has none.
+   */
+  readonly imageUrl: string | null;
 }
+
+/**
+ * The sources the catalogue knows without an image, and the catalogue entry whose image stands for
+ * them, by class name. Being knocked off a zipline (`citadel_ability_zip_line`) has no image of its
+ * own: it shows the icon of the zipline boost, the zipline icon of the game.
+ */
+const BORROWED_IMAGES: Readonly<Record<string, string>> = {
+  citadel_ability_zip_line: 'citadel_ability_zipline_boost',
+};
 
 /** The values stored for a match, with the damage keys read out of them. */
 export interface MatchReading {
@@ -229,7 +243,13 @@ export function describeSource(
   } else if (entry?.kind === 'upgrade') {
     kind = 'item';
   }
-  return { className, kind, entry };
+  const borrowedFrom = Object.hasOwn(BORROWED_IMAGES, className)
+    ? BORROWED_IMAGES[className]
+    : undefined;
+  const imageUrl =
+    entry?.imageUrl ??
+    (borrowedFrom === undefined ? null : (itemsByClassName.get(borrowedFrom)?.imageUrl ?? null));
+  return { className, kind, entry, imageUrl };
 }
 
 /**
@@ -246,7 +266,7 @@ export function sourceIdentityOf(
   return {
     itemId: source.entry?.id ?? null,
     name: source.entry?.name ?? readableSourceName(source.className),
-    imageUrl: source.entry?.imageUrl ?? null,
+    imageUrl: source.imageUrl,
   };
 }
 

@@ -53,6 +53,7 @@ import { EvidencePanel } from './EvidencePanel';
 import { ItemDataProvider } from '../builds/ItemDataProvider';
 import { FinalBuild } from './FinalBuild';
 import { useDamageTab } from './use-match-breakdown';
+import { InsightArrow } from './InsightArrow';
 
 /** Props of {@link DamageTab}. */
 export interface DamageTabProps {
@@ -189,7 +190,8 @@ function renderFigures(row: DamageSourceRow, t: TFunction, language: string) {
         {flag !== null && (
           // The word is on screen with the arrow: the colour never says it alone.
           <p className={`mt-0.5 text-xs ${flag.text}`}>
-            <span aria-hidden="true">{flag.arrow}</span> {flag.word}
+            <InsightArrow side={flag.side} className="mr-1 align-[-0.15em]" />
+            {flag.word}
           </p>
         )}
       </div>

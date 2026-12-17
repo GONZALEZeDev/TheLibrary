@@ -26,17 +26,22 @@ import { formatDuration } from '../../format/duration';
 export const NO_VALUE = '—';
 
 /**
- * The marks of a strength and of a weakness: an arrow that tells which one it is, so that the colour
- * never does it alone, the colour of the arrow, and the faint colour that tints a row or a cell of
- * the page. Colours are the theme's tokens.
+ * The marks of a strength and of a weakness: the side itself (which `InsightArrow` draws the arrow
+ * of), the triangle that stands in for that arrow when its picture cannot be loaded, the colour of
+ * the arrow, and the faint colour that tints a row or a cell of the page. Colours are the theme's
+ * tokens.
  */
 export const INSIGHT_STYLE = {
-  strength: { arrow: '▲', text: 'text-win', tint: 'bg-win/10' },
-  weakness: { arrow: '▼', text: 'text-loss', tint: 'bg-loss/10' },
-} as const satisfies Record<
-  Insight['side'],
-  { readonly arrow: string; readonly text: string; readonly tint: string }
->;
+  strength: { side: 'strength', arrow: '▲', text: 'text-win', tint: 'bg-win/10' },
+  weakness: { side: 'weakness', arrow: '▼', text: 'text-loss', tint: 'bg-loss/10' },
+} as const satisfies {
+  readonly [Side in Insight['side']]: {
+    readonly side: Side;
+    readonly arrow: string;
+    readonly text: string;
+    readonly tint: string;
+  };
+};
 
 /** The hyphen-minus that number formats write before a negative number. */
 const HYPHEN_MINUS = '-';

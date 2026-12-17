@@ -21,6 +21,7 @@ const ALL_ICON_IDS: readonly GameIconId[] = [
   'patron_hidden_king',
   'patron_archmother',
   'powerup_weapon',
+  'trend',
 ];
 
 describe('GAME_ICONS', () => {
@@ -31,7 +32,7 @@ describe('GAME_ICONS', () => {
     }
   });
 
-  it('holds exactly the 11 ids of GameIconId', () => {
+  it('holds exactly the 12 ids of GameIconId', () => {
     expect(Object.keys(GAME_ICONS).sort()).toEqual([...ALL_ICON_IDS].sort());
   });
 

@@ -70,8 +70,8 @@ const STRINGS = {
   },
 } as const satisfies Record<Language, unknown>;
 
-/** The shape that marks an avoidable death beside its word, so that the colour never does it alone. */
-const AVOIDABLE_SHAPE = '▼';
+/** The falling arrow that marks an avoidable death beside its word, so that the colour never does it alone. */
+const AVOIDABLE_SHAPE = '[data-insight-arrow="weakness"]';
 
 /**
  * The deaths of the player: two avoidable ones (one by a hero the catalogue does not name), an even
@@ -196,7 +196,7 @@ describe('DeathList', () => {
           expect(inRow.getByText(word)).toBeInTheDocument();
         }
         // An avoidable death carries its shape beside its word.
-        expect(row(index).textContent.includes(AVOIDABLE_SHAPE)).toBe(word === strings.words[0]);
+        expect(row(index).querySelector(AVOIDABLE_SHAPE) !== null).toBe(word === strings.words[0]);
       });
       // What the players near are read from, under the list.
       expect(screen.getByText(strings.estimate)).toBeInTheDocument();

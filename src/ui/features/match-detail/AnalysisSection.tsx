@@ -34,6 +34,7 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MatchId } from '../../../core/domain/match';
+import { Panel } from '../../components/Panel';
 import { StatusLine } from '../../components/StatusLine';
 import { useAnalysisRun } from './AnalysisRun';
 import { InsightSummary } from './InsightSummary';
@@ -102,11 +103,19 @@ export function AnalysisSection({ matchId }: AnalysisSectionProps) {
             {t('analysis.title')}
           </h2>
           <div className="space-y-6">
-            <InsightSummary
-              strengths={view.analysis.strengths}
-              weaknesses={view.analysis.weaknesses}
-            />
-            <PurchaseHighlights matchId={matchId} />
+            {/* The two lines of the summary in one panel, set apart from the blocks under it; a rule
+                separates the purchases line when there is one. */}
+            <Panel
+              as="div"
+              padding="normal"
+              className="divide-y divide-border [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0"
+            >
+              <InsightSummary
+                strengths={view.analysis.strengths}
+                weaknesses={view.analysis.weaknesses}
+              />
+              <PurchaseHighlights matchId={matchId} />
+            </Panel>
             <SupportBlock
               block={view.analysis.support}
               communityLoading={

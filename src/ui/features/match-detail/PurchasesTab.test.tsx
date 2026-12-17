@@ -3,7 +3,7 @@
  *
  * @packageDocumentation
  */
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it } from 'vitest';
@@ -13,7 +13,8 @@ import type { PurchaseReview } from '../../../services/purchase-review.service';
 import { createI18n } from '../../i18n/i18n';
 import type { CatalogueItem } from '../../../core/deadlock-api/assets.schema';
 import { ItemDataContext, NO_ITEM_DATA } from '../builds/item-data-context';
-import { highlightsOf, PurchasesView } from './PurchasesTab';
+import { highlightsOf } from './purchases-format';
+import { PurchasesView } from './PurchasesTab';
 import { refetchWhilePending } from './use-purchases-tab';
 
 /** Heroes and items of the tests. */
@@ -423,6 +424,8 @@ describe('PurchasesView', () => {
 
     const keyItems = screen.getByRole('region', { name: 'Key items of your style' });
     const tile = within(keyItems).getByRole('group', { name: 'Superior Cooldown' });
+    // The card is drawn only while the item is hovered or focused.
+    fireEvent.mouseEnter(tile);
     expect(within(tile).getByRole('tooltip', { hidden: true })).toHaveTextContent(
       'Superior Cooldown',
     );

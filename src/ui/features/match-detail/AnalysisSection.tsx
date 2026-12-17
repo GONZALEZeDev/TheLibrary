@@ -40,7 +40,7 @@ import { useAnalysisRun } from './AnalysisRun';
 import { InsightSummary } from './InsightSummary';
 import { MetricFamilies } from './MetricFamilies';
 import { PhaseTable } from './PhaseTable';
-import { PurchaseHighlights } from './PurchasesTab';
+import { PurchaseHighlights } from './PurchaseHighlights';
 import { SupportBlock } from './SupportBlock';
 import { useCommunityFetching, useMatchAnalysis } from './use-match-analysis';
 

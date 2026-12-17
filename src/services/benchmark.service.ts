@@ -15,9 +15,11 @@
  *   (`used: null`) without any further request;
  * - the benchmark and the performance curve of the cohort that is used.
  *
- * The choice of the cohort ({@link chooseCohort}), the request of a cohort ({@link cohortQuery}), the
- * age at which an entry is stale ({@link isStale}) and the schema of a rank ({@link cohortRankSchema})
- * are shared with the item statistics of the review, which keeps its own entries the same way.
+ * The choice of the cohort ({@link chooseCohort}), the request of a cohort ({@link cohortQuery}) and
+ * the schema of a rank ({@link cohortRankSchema}) are shared with the item statistics of the review
+ * and the purchase references. How the entries are kept (their age, one refresh at a time, the
+ * account check before a write, the report of an unreadable entry, the purge) is the rule of every
+ * service of the community data, in `analytics-cache.ts`.
  *
  * The data belongs to no player, but it is only stored while the account that asked for it is the
  * linked one: a download that ends after the account was unlinked or switched is thrown away, so that
@@ -45,29 +47,20 @@ import type { CurvePoint } from '../core/deadlock-api/performance-curve.schema';
 import type { AccountId } from '../core/domain/account';
 import { PAIGE_HERO_ID } from '../core/domain/hero';
 import { RANK_TIER_NAMES } from '../core/domain/rank';
-import { errorLogContext, toAppError, type AppError } from '../core/errors/app-error';
 import { describeFirstIssue } from '../core/errors/first-issue';
 import type { AccountSource } from '../ports/account-source.port';
-import type { LogContext, Logger } from '../ports/logger.port';
+import type { Logger } from '../ports/logger.port';
+import {
+  AnalyticsCache,
+  ANALYTICS_KEY_PREFIX,
+  COMMUNITY_LOG_SCOPE,
+  communityPeriodStartS,
+  isStale,
+  type CohortRefresh,
+  type DecodedEntry,
+} from './analytics-cache';
 import type { ApiCacheRepository } from './api-cache.repository';
 import type { AnalyticsFetch, DeadlockApiService } from './deadlock-api.service';
-
-/** How long the community data of a cohort is kept before it is downloaded again: a day, in ms. */
-export const COHORT_MAX_AGE_MS = 24 * 60 * 60_000;
-
-/**
- * How long an entry of the analytics is kept in the database, from its download: a week, in ms.
- * Entries are replaced when a cohort is refreshed, but a cohort that is never asked for again (a
- * window of a match long gone) would otherwise stay for good.
- */
-export const ANALYTICS_PURGE_AGE_MS = 7 * 24 * 60 * 60_000;
-
-/**
- * The start of the cache keys of every entry of the analytics: what the purge deletes from. The
- * entries of the other services of the community data (the item statistics) are kept under it, so
- * that the same purge covers them.
- */
-export const ANALYTICS_KEY_PREFIX = 'analytics.';
 
 /**
  * The start of the cache keys of the community data of a cohort.
@@ -78,21 +71,6 @@ export const ANALYTICS_KEY_PREFIX = 'analytics.';
  * They are deleted by the purge once a week old, like any entry of the analytics.
  */
 const COHORT_KEY_PREFIX = `${ANALYTICS_KEY_PREFIX}cohort.v3.`;
-
-/** The period the community is made of: the matches played in the last 30 days. */
-const COMMUNITY_PERIOD_DAYS = 30;
-
-/** Milliseconds in a day. */
-const MS_PER_DAY = 86_400_000;
-
-/** Seconds in a day. */
-const SECONDS_PER_DAY = 86_400;
-
-/** Scope of the log lines of the community data: this service's, and the item statistics'. */
-export const COMMUNITY_LOG_SCOPE = 'community';
-
-/** The message of the line about a cohort that could not be fetched. */
-const UNAVAILABLE = 'Community data unavailable';
 
 /**
  * The community data of a cohort, as the analysis reads it.
@@ -128,13 +106,6 @@ export type CohortRead =
   | { readonly kind: 'cached'; readonly data: CohortData; readonly stale: boolean }
   /** Nothing is cached for the cohort, or what is cached cannot be read. */
   | { readonly kind: 'missing' };
-
-/**
- * What {@link BenchmarkService.refresh} did: `fresh` when the cached data is less than a day old,
- * `updated` when new data was downloaded and stored, `unavailable` when it could not be (the
- * cached data, if any, stays as it was).
- */
-export type CohortRefresh = 'fresh' | 'updated' | 'unavailable';
 
 /** What {@link BenchmarkService} needs. */
 export interface BenchmarkServiceDependencies {
@@ -211,11 +182,6 @@ const storedDataSchema = z.object({
 /** The data of a cohort once downloaded, before it is stored: everything but the time. */
 type DownloadedData = Omit<CohortData, 'fetchedAt'>;
 
-/** What reading the JSON of an entry gave: the data, or the first problem as `<path>: <code>`. */
-type DecodedData =
-  | { readonly kind: 'decoded'; readonly data: DownloadedData }
-  | { readonly kind: 'unreadable'; readonly issue: string };
-
 /**
  * The cache key of the community data of a cohort.
  *
@@ -243,7 +209,7 @@ function encodeData(data: DownloadedData): string {
  * @returns The data, or `unreadable` with the path and the code of the first problem (never a value
  *   of the JSON).
  */
-function decodeData(payloadJson: string): DecodedData {
+function decodeData(payloadJson: string): DecodedEntry<DownloadedData> {
   let payload: unknown;
   try {
     payload = JSON.parse(payloadJson);
@@ -252,37 +218,8 @@ function decodeData(payloadJson: string): DecodedData {
   }
   const stored = storedDataSchema.safeParse(payload);
   return stored.success
-    ? { kind: 'decoded', data: { ...stored.data, benchmark: new Map(stored.data.benchmark) } }
+    ? { kind: 'decoded', value: { ...stored.data, benchmark: new Map(stored.data.benchmark) } }
     : { kind: 'unreadable', issue: describeFirstIssue(stored.error) };
-}
-
-/**
- * Tell whether community data is too old to be trusted without a new download.
- *
- * Data dated in the future is: the clock moved backwards since, so its age cannot be told, and it
- * would otherwise stay fresh until the clock caught up.
- *
- * @param fetchedAt - When the data was downloaded (Unix ms).
- * @param now - The current time (Unix ms).
- * @returns `true` when the data is a day old or more (a day exactly is old), or dated in the future.
- */
-export function isStale(fetchedAt: number, now: number): boolean {
-  const age = now - fetchedAt;
-  return age < 0 || age >= COHORT_MAX_AGE_MS;
-}
-
-/**
- * The start of the period the community is made of: 30 days before today's UTC midnight.
- *
- * deadlock-api rounds the date down to the hour, and a UTC midnight keeps the requests of a day the
- * same, so that the answers can be reused until the next day. Every community request of the app
- * asks for this period, so that they all describe the same matches.
- *
- * @param now - The current time (Unix ms).
- * @returns The start of the period (Unix s).
- */
-export function communityPeriodStartS(now: number): number {
-  return (Math.floor(now / MS_PER_DAY) - COMMUNITY_PERIOD_DAYS) * SECONDS_PER_DAY;
 }
 
 /**
@@ -360,47 +297,30 @@ export async function chooseCohort(
   };
 }
 
-/**
- * What to log about an error that stopped a download: its kind and, when it carries one, the
- * template of its endpoint. Not its message nor its cause, which an error of the network can fill
- * with the URL it failed on.
- *
- * @param error - The error.
- * @returns The context of the line.
- */
-export function unavailableContext(error: AppError): LogContext {
-  const { endpoint } = error.context;
-  return typeof endpoint === 'string' ? { kind: error.kind, endpoint } : { kind: error.kind };
-}
-
 /** Keeps the community data of the cohorts the matches are compared with. */
 export class BenchmarkService {
   readonly #api: DeadlockApiService;
-  readonly #cache: ApiCacheRepository;
-  readonly #accountSource: AccountSource;
   readonly #logger: Logger;
-  readonly #now: () => number;
-  /**
-   * The keys of the entries already reported as unreadable. An entry that cannot be read stays so
-   * until it is replaced, and the analysis reads it at every page: it is reported once, not at
-   * every read. A key leaves the set when its entry is written again.
-   */
-  readonly #reportedKeys = new Set<string>();
-  /**
-   * The refreshes that are running, by cache key of their cohort. A call for a cohort that is being
-   * refreshed gets the running promise, and the run leaves the map when it is over, however it ends.
-   */
-  readonly #refreshing = new Map<string, Promise<CohortRefresh>>();
+  /** The entries of the cohorts, under the rules every service of the community data follows. */
+  readonly #analytics: AnalyticsCache;
 
   /**
    * @param dependencies - See {@link BenchmarkServiceDependencies}.
    */
   constructor(dependencies: BenchmarkServiceDependencies) {
     this.#api = dependencies.api;
-    this.#cache = dependencies.cache;
-    this.#accountSource = dependencies.accountSource;
     this.#logger = dependencies.logger;
-    this.#now = dependencies.now ?? Date.now;
+    this.#analytics = new AnalyticsCache({
+      cache: dependencies.cache,
+      accountSource: dependencies.accountSource,
+      logger: dependencies.logger,
+      now: dependencies.now ?? Date.now,
+      messages: {
+        unavailable: 'Community data unavailable',
+        unreadable: 'Cached community data is unreadable',
+        notStored: 'Community data not stored, the account changed',
+      },
+    });
   }
 
   /**
@@ -416,7 +336,7 @@ export class BenchmarkService {
     const data = await this.#readEntry(cohort);
     return data === null
       ? { kind: 'missing' }
-      : { kind: 'cached', data, stale: isStale(data.fetchedAt, this.#now()) };
+      : { kind: 'cached', data, stale: isStale(data.fetchedAt, this.#analytics.now()) };
   }
 
   /**
@@ -441,42 +361,12 @@ export class BenchmarkService {
    * @returns A promise that never rejects: `fresh`, `updated`, or `unavailable`.
    */
   refresh(accountId: AccountId, cohort: Cohort): Promise<CohortRefresh> {
-    const key = cacheKey(cohort);
-    const running = this.#refreshing.get(key);
-    if (running !== undefined) {
-      return running;
-    }
-    // The run is registered in the very turn it starts in, so that no call can slip in between.
-    const run = this.#runRefresh(accountId, cohort).finally(() => {
-      this.#refreshing.delete(key);
-    });
-    this.#refreshing.set(key, run);
-    return run;
+    return this.#analytics.once(cacheKey(cohort), () => this.#refresh(accountId, cohort));
   }
 
   /**
-   * Run a refresh, and turn whatever fails into `unavailable`, with a line in the log.
-   *
-   * @param accountId - The account that asks.
-   * @param cohort - The cohort the match is compared with.
-   * @returns A promise that never rejects.
-   */
-  async #runRefresh(accountId: AccountId, cohort: Cohort): Promise<CohortRefresh> {
-    try {
-      return await this.#refresh(accountId, cohort);
-    } catch (error) {
-      this.#logger.log(
-        'warn',
-        COMMUNITY_LOG_SCOPE,
-        UNAVAILABLE,
-        unavailableContext(toAppError(error)),
-      );
-      return 'unavailable';
-    }
-  }
-
-  /**
-   * Do the refresh, and let anything that fails reach `#runRefresh`.
+   * Do the refresh, and let anything that fails reach `AnalyticsCache.once`, which answers
+   * `unavailable` with a line in the log.
    *
    * @param accountId - The account that asks.
    * @param wanted - The cohort the match is compared with.
@@ -485,37 +375,26 @@ export class BenchmarkService {
    *   deadlock-api cannot be reached or answers an error or something invalid.
    */
   async #refresh(accountId: AccountId, wanted: Cohort): Promise<CohortRefresh> {
-    const now = this.#now();
+    const now = this.#analytics.now();
     const cached = await this.#readEntry(wanted);
     if (cached !== null && !isStale(cached.fetchedAt, now)) {
       return 'fresh';
     }
     const download = await this.#download(wanted, communityPeriodStartS(now));
     if (download.kind !== 'fetched') {
-      // deadlock-api is paused or the budget of the minute is spent: expected, and tried again
-      // later, so it is not a warning (the rank service does the same).
-      this.#logger.log('debug', COMMUNITY_LOG_SCOPE, UNAVAILABLE, { kind: download.kind });
+      return this.#analytics.skipped(download.kind);
+    }
+    const stored = await this.#analytics.store(
+      accountId,
+      cacheKey(wanted),
+      encodeData(download.value),
+      now,
+    );
+    if (!stored) {
       return 'unavailable';
     }
-    // The downloads took time: the account may have been unlinked or switched meanwhile, and the
-    // erasure of its data must not be followed by a write.
-    if ((await this.#accountSource.currentAccountId()) !== accountId) {
-      this.#logger.log(
-        'debug',
-        COMMUNITY_LOG_SCOPE,
-        'Community data not stored, the account changed',
-      );
-      return 'unavailable';
-    }
-    const key = cacheKey(wanted);
-    await this.#cache.put(key, {
-      payloadJson: encodeData(download.value),
-      fetchedAt: now,
-      expiresAt: now + COHORT_MAX_AGE_MS,
-    });
-    this.#reportedKeys.delete(key);
     this.#logDownload(download.value);
-    await this.#purge(now);
+    await this.#analytics.purge(now);
     return 'updated';
   }
 
@@ -527,22 +406,8 @@ export class BenchmarkService {
    * @throws AppError of kind `storage` when the database fails.
    */
   async #readEntry(cohort: Cohort): Promise<CohortData | null> {
-    const key = cacheKey(cohort);
-    const entry = await this.#cache.get(key);
-    if (entry === null) {
-      return null;
-    }
-    const decoded = decodeData(entry.payloadJson);
-    if (decoded.kind === 'unreadable') {
-      if (!this.#reportedKeys.has(key)) {
-        this.#reportedKeys.add(key);
-        this.#logger.log('warn', COMMUNITY_LOG_SCOPE, 'Cached community data is unreadable', {
-          issue: decoded.issue,
-        });
-      }
-      return null;
-    }
-    return { ...decoded.data, fetchedAt: entry.fetchedAt };
+    const entry = await this.#analytics.read(cacheKey(cohort), decodeData);
+    return entry === null ? null : { ...entry.value, fetchedAt: entry.fetchedAt };
   }
 
   /**
@@ -604,25 +469,6 @@ export class BenchmarkService {
         benchmarkKeys,
         curvePoints,
       });
-    }
-  }
-
-  /**
-   * Delete the entries of the analytics that were downloaded more than a week ago. A failure is
-   * logged: the data just stored is good, and the purge is tried again at the next update.
-   *
-   * @param now - The current time (Unix ms).
-   */
-  async #purge(now: number): Promise<void> {
-    try {
-      await this.#cache.deleteOlderThan(ANALYTICS_KEY_PREFIX, now - ANALYTICS_PURGE_AGE_MS);
-    } catch (error) {
-      this.#logger.log(
-        'warn',
-        COMMUNITY_LOG_SCOPE,
-        'Could not purge the old community data',
-        errorLogContext(toAppError(error)),
-      );
     }
   }
 }

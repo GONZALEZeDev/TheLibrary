@@ -100,7 +100,8 @@ import { ARCHIVED_GAME_MODE } from '../../core/match-detail/detail-status';
 import { findTrackedPlayer, pruneForPlayer } from '../../core/match-detail/pruning';
 import { readScoreboard } from '../../core/match-detail/scoreboard';
 import { finalBuildOf, readTrackedItems } from '../../core/match-detail/tracked-items';
-import { cohortQuery, communityPeriodStartS } from '../../services/benchmark.service';
+import { communityPeriodStartS } from '../../services/analytics-cache';
+import { cohortQuery } from '../../services/benchmark.service';
 import { compressBytes, decompressBytes } from '../../workers/zstd-codec';
 
 /** Replaced by Vite with the version of package.json (see `define` in vitest.canary.config.ts). */

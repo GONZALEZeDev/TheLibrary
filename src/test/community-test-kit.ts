@@ -22,7 +22,7 @@ import { AppError } from '../core/errors/app-error';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Database } from '../ports/database.port';
 import { ApiCacheRepository } from '../services/api-cache.repository';
-import { COMMUNITY_LOG_SCOPE } from '../services/benchmark.service';
+import { COMMUNITY_LOG_SCOPE } from '../services/analytics-cache';
 import { DeadlockApiService } from '../services/deadlock-api.service';
 import { SyncStateRepository } from '../services/sync-state.repository';
 import { createTestDatabase } from './test-data';

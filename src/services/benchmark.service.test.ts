@@ -30,12 +30,10 @@ import {
 import { testAccountId } from '../test/test-data';
 import {
   ANALYTICS_PURGE_AGE_MS,
-  BenchmarkService,
   COHORT_MAX_AGE_MS,
   communityPeriodStartS,
-  type CohortData,
-  type CohortRead,
-} from './benchmark.service';
+} from './analytics-cache';
+import { BenchmarkService, type CohortData, type CohortRead } from './benchmark.service';
 
 const START = Date.UTC(2026, 9, 20, 15, 30, 0);
 const MINUTE = 60_000;

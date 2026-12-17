@@ -61,7 +61,7 @@ import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
 import { archivedAccountOf } from './analysis-subject';
 import type { ArchiveReaderService } from './archive-reader.service';
-import type { CohortRefresh } from './benchmark.service';
+import type { CohortRefresh } from './analytics-cache';
 import type { GameAssetService, ItemCatalogue } from './game-asset.service';
 import type { HeroCatalogService } from './hero-catalog.service';
 import type { LinkedAccountRepository } from './linked-account.repository';

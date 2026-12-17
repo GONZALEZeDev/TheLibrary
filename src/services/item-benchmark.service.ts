@@ -46,30 +46,24 @@ import {
 } from '../core/analysis/cohort';
 import type { ItemStatsRow } from '../core/deadlock-api/item-stats.schema';
 import type { AccountId } from '../core/domain/account';
-import { toAppError } from '../core/errors/app-error';
 import { describeFirstIssue } from '../core/errors/first-issue';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
-import type { ApiCacheRepository } from './api-cache.repository';
 import {
+  AnalyticsCache,
   ANALYTICS_KEY_PREFIX,
-  chooseCohort,
-  COHORT_MAX_AGE_MS,
-  cohortQuery,
-  cohortRankSchema,
   COMMUNITY_LOG_SCOPE,
   communityPeriodStartS,
   isStale,
-  unavailableContext,
   type CohortRefresh,
-} from './benchmark.service';
+  type DecodedEntry,
+} from './analytics-cache';
+import type { ApiCacheRepository } from './api-cache.repository';
+import { chooseCohort, cohortQuery, cohortRankSchema } from './benchmark.service';
 import type { AnalyticsFetch, DeadlockApiService } from './deadlock-api.service';
 
 /** The start of the cache keys of the item statistics: the rank key follows it. */
 const ITEMS_KEY_PREFIX = `${ANALYTICS_KEY_PREFIX}items.`;
-
-/** The message of the line about statistics that could not be fetched. */
-const UNAVAILABLE = 'Item statistics unavailable';
 
 /** When one item is bought during the matches of a cohort. */
 export interface ItemTiming {
@@ -136,11 +130,6 @@ const storedDataSchema = z.object({
 
 /** The data of a rank once downloaded, before it is stored: everything but the time. */
 type DownloadedData = Omit<ItemBenchmarkData, 'fetchedAt'>;
-
-/** What reading the JSON of an entry gave: the data, or the first problem as `<path>: <code>`. */
-type DecodedData =
-  | { readonly kind: 'decoded'; readonly data: DownloadedData }
-  | { readonly kind: 'unreadable'; readonly issue: string };
 
 /**
  * The cache key of the item statistics of a rank.
@@ -226,7 +215,7 @@ function encodeData(data: DownloadedData): string {
  * @returns The data, or `unreadable` with the path and the code of the first problem (never a value
  *   of the JSON).
  */
-function decodeData(payloadJson: string, wanted: CohortRank): DecodedData {
+function decodeData(payloadJson: string, wanted: CohortRank): DecodedEntry<DownloadedData> {
   let payload: unknown;
   try {
     payload = JSON.parse(payloadJson);
@@ -240,7 +229,7 @@ function decodeData(payloadJson: string, wanted: CohortRank): DecodedData {
   const { used, sampleMatches, items } = stored.data;
   return {
     kind: 'decoded',
-    data: {
+    value: {
       wanted,
       used,
       sampleMatches,
@@ -252,31 +241,27 @@ function decodeData(payloadJson: string, wanted: CohortRank): DecodedData {
 /** Keeps the item statistics of the rank tiers the review compares the player with. */
 export class ItemBenchmarkService {
   readonly #api: DeadlockApiService;
-  readonly #cache: ApiCacheRepository;
-  readonly #accountSource: AccountSource;
   readonly #logger: Logger;
-  readonly #now: () => number;
-  /**
-   * The keys of the entries already reported as unreadable. An entry that cannot be read stays so
-   * until it is replaced, and the review reads it at every page: it is reported once, not at every
-   * read. A key leaves the set when its entry is written again.
-   */
-  readonly #reportedKeys = new Set<string>();
-  /**
-   * The refreshes that are running, by cache key of their rank. A call for a rank that is being
-   * refreshed gets the running promise, and the run leaves the map when it is over, however it ends.
-   */
-  readonly #refreshing = new Map<string, Promise<CohortRefresh>>();
+  /** The entries of the ranks, under the rules every service of the community data follows. */
+  readonly #analytics: AnalyticsCache;
 
   /**
    * @param dependencies - See {@link ItemBenchmarkServiceDependencies}.
    */
   constructor(dependencies: ItemBenchmarkServiceDependencies) {
     this.#api = dependencies.api;
-    this.#cache = dependencies.cache;
-    this.#accountSource = dependencies.accountSource;
     this.#logger = dependencies.logger;
-    this.#now = dependencies.now ?? Date.now;
+    this.#analytics = new AnalyticsCache({
+      cache: dependencies.cache,
+      accountSource: dependencies.accountSource,
+      logger: dependencies.logger,
+      now: dependencies.now ?? Date.now,
+      messages: {
+        unavailable: 'Item statistics unavailable',
+        unreadable: 'Cached item statistics are unreadable',
+        notStored: 'Item statistics not stored, the account changed',
+      },
+    });
   }
 
   /**
@@ -294,7 +279,7 @@ export class ItemBenchmarkService {
     const data = await this.#readEntry(rank, storableItemIds(itemIds));
     return data === null
       ? { kind: 'missing' }
-      : { kind: 'cached', data, stale: isStale(data.fetchedAt, this.#now()) };
+      : { kind: 'cached', data, stale: isStale(data.fetchedAt, this.#analytics.now()) };
   }
 
   /**
@@ -325,47 +310,14 @@ export class ItemBenchmarkService {
     rank: CohortRank,
     itemIds: readonly number[],
   ): Promise<CohortRefresh> {
-    const key = cacheKey(rank);
-    const running = this.#refreshing.get(key);
-    if (running !== undefined) {
-      return running;
-    }
-    // The run is registered in the very turn it starts in, so that no call can slip in between.
-    const run = this.#runRefresh(accountId, rank, storableItemIds(itemIds)).finally(() => {
-      this.#refreshing.delete(key);
-    });
-    this.#refreshing.set(key, run);
-    return run;
+    return this.#analytics.once(cacheKey(rank), () =>
+      this.#refresh(accountId, rank, storableItemIds(itemIds)),
+    );
   }
 
   /**
-   * Run a refresh, and turn whatever fails into `unavailable`, with a line in the log.
-   *
-   * @param accountId - The account that asks.
-   * @param rank - The rank the player is compared with.
-   * @param itemIds - The items the review looks at.
-   * @returns A promise that never rejects.
-   */
-  async #runRefresh(
-    accountId: AccountId,
-    rank: CohortRank,
-    itemIds: readonly number[],
-  ): Promise<CohortRefresh> {
-    try {
-      return await this.#refresh(accountId, rank, itemIds);
-    } catch (error) {
-      this.#logger.log(
-        'warn',
-        COMMUNITY_LOG_SCOPE,
-        UNAVAILABLE,
-        unavailableContext(toAppError(error)),
-      );
-      return 'unavailable';
-    }
-  }
-
-  /**
-   * Do the refresh, and let anything that fails reach `#runRefresh`.
+   * Do the refresh, and let anything that fails reach `AnalyticsCache.once`, which answers
+   * `unavailable` with a line in the log.
    *
    * @param accountId - The account that asks.
    * @param rank - The rank the player is compared with.
@@ -379,35 +331,24 @@ export class ItemBenchmarkService {
     rank: CohortRank,
     itemIds: readonly number[],
   ): Promise<CohortRefresh> {
-    const now = this.#now();
+    const now = this.#analytics.now();
     const cached = await this.#readEntry(rank, itemIds);
     if (cached !== null && !isStale(cached.fetchedAt, now)) {
       return 'fresh';
     }
     const download = await this.#download(rank, itemIds, communityPeriodStartS(now));
     if (download.kind !== 'fetched') {
-      // deadlock-api is paused or the budget of the minute is spent: expected, and tried again
-      // later, so it is not a warning (the rank service does the same).
-      this.#logger.log('debug', COMMUNITY_LOG_SCOPE, UNAVAILABLE, { kind: download.kind });
+      return this.#analytics.skipped(download.kind);
+    }
+    const stored = await this.#analytics.store(
+      accountId,
+      cacheKey(rank),
+      encodeData(download.value),
+      now,
+    );
+    if (!stored) {
       return 'unavailable';
     }
-    // The downloads took time: the account may have been unlinked or switched meanwhile, and the
-    // erasure of its data must not be followed by a write.
-    if ((await this.#accountSource.currentAccountId()) !== accountId) {
-      this.#logger.log(
-        'debug',
-        COMMUNITY_LOG_SCOPE,
-        'Item statistics not stored, the account changed',
-      );
-      return 'unavailable';
-    }
-    const key = cacheKey(rank);
-    await this.#cache.put(key, {
-      payloadJson: encodeData(download.value),
-      fetchedAt: now,
-      expiresAt: now + COHORT_MAX_AGE_MS,
-    });
-    this.#reportedKeys.delete(key);
     this.#logDownload(download.value);
     return 'updated';
   }
@@ -425,22 +366,13 @@ export class ItemBenchmarkService {
     rank: CohortRank,
     itemIds: readonly number[],
   ): Promise<ItemBenchmarkData | null> {
-    const key = cacheKey(rank);
-    const entry = await this.#cache.get(key);
+    const entry = await this.#analytics.read(cacheKey(rank), (payloadJson) =>
+      decodeData(payloadJson, rank),
+    );
     if (entry === null) {
       return null;
     }
-    const decoded = decodeData(entry.payloadJson, rank);
-    if (decoded.kind === 'unreadable') {
-      if (!this.#reportedKeys.has(key)) {
-        this.#reportedKeys.add(key);
-        this.#logger.log('warn', COMMUNITY_LOG_SCOPE, 'Cached item statistics are unreadable', {
-          issue: decoded.issue,
-        });
-      }
-      return null;
-    }
-    const { data } = decoded;
+    const data = entry.value;
     // An entry without a cohort holds no item by nature; any other lacks the items it was not
     // downloaded for, which is no damage: the next download will hold them.
     if (data.used !== null && !itemIds.every((itemId) => data.items.has(itemId))) {

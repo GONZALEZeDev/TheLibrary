@@ -40,22 +40,20 @@ import type {
 import { MIN_COHORT_MATCHES } from '../core/analysis/insights/thresholds';
 import { COUNTER_MIN_RATE } from '../core/analysis/purchases/purchase-rules';
 import type { AccountId } from '../core/domain/account';
-import { toAppError } from '../core/errors/app-error';
 import { describeFirstIssue } from '../core/errors/first-issue';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
-import type { ApiCacheRepository } from './api-cache.repository';
 import {
+  AnalyticsCache,
   ANALYTICS_KEY_PREFIX,
-  COHORT_MAX_AGE_MS,
-  cohortQuery,
-  cohortRankSchema,
   COMMUNITY_LOG_SCOPE,
   communityPeriodStartS,
   isStale,
-  unavailableContext,
   type CohortRefresh,
-} from './benchmark.service';
+  type DecodedEntry,
+} from './analytics-cache';
+import type { ApiCacheRepository } from './api-cache.repository';
+import { cohortQuery, cohortRankSchema } from './benchmark.service';
 import type { AnalyticsFetch, DeadlockApiService } from './deadlock-api.service';
 
 /** The start of the cache keys of the reference of a rank. */
@@ -63,9 +61,6 @@ const REFERENCE_KEY_PREFIX = `${ANALYTICS_KEY_PREFIX}purchases.`;
 
 /** The start of the cache keys of the style of a signature on a rank. */
 const STYLE_KEY_PREFIX = `${ANALYTICS_KEY_PREFIX}purchase-style.`;
-
-/** The message of a download that could not be made. */
-const UNAVAILABLE = 'Purchase references unavailable';
 
 /** What {@link PurchaseBenchmarkService.read} found for a rank. */
 export type PurchaseReferenceRead =
@@ -197,24 +192,27 @@ function styleKey(rank: CohortRank, itemId: number): string {
 /** Downloads, caches and reads the references of the purchase review. */
 export class PurchaseBenchmarkService {
   readonly #api: DeadlockApiService;
-  readonly #cache: ApiCacheRepository;
-  readonly #accountSource: AccountSource;
   readonly #logger: Logger;
-  readonly #now: () => number;
-  /** The refreshes running, by cache key: a second call for the same key shares the first's answer. */
-  readonly #refreshing = new Map<string, Promise<CohortRefresh>>();
-  /** The keys whose unreadable entry was already told, so that it is told once. */
-  readonly #reportedKeys = new Set<string>();
+  /** The references and styles, under the rules every service of the community data follows. */
+  readonly #analytics: AnalyticsCache;
 
   /**
    * @param dependencies - See {@link PurchaseBenchmarkServiceDependencies}.
    */
   constructor(dependencies: PurchaseBenchmarkServiceDependencies) {
     this.#api = dependencies.api;
-    this.#cache = dependencies.cache;
-    this.#accountSource = dependencies.accountSource;
     this.#logger = dependencies.logger;
-    this.#now = dependencies.now ?? Date.now;
+    this.#analytics = new AnalyticsCache({
+      cache: dependencies.cache,
+      accountSource: dependencies.accountSource,
+      logger: dependencies.logger,
+      now: dependencies.now ?? Date.now,
+      messages: {
+        unavailable: 'Purchase references unavailable',
+        unreadable: 'Cached purchase references are unreadable',
+        notStored: 'Purchase references not stored, the account changed',
+      },
+    });
   }
 
   /**
@@ -236,7 +234,7 @@ export class PurchaseBenchmarkService {
       reference: entry.data.reference,
       rank: entry.data.used,
       fetchedAt: entry.fetchedAt,
-      stale: isStale(entry.fetchedAt, this.#now()),
+      stale: isStale(entry.fetchedAt, this.#analytics.now()),
     };
   }
 
@@ -262,7 +260,7 @@ export class PurchaseBenchmarkService {
    * @returns `fresh`, `updated` or `unavailable`; never throws.
    */
   refresh(accountId: AccountId, rank: CohortRank): Promise<CohortRefresh> {
-    return this.#once(referenceKey(rank), () => this.#refreshReference(accountId, rank));
+    return this.#analytics.once(referenceKey(rank), () => this.#refreshReference(accountId, rank));
   }
 
   /**
@@ -275,40 +273,13 @@ export class PurchaseBenchmarkService {
    * @returns `fresh`, `updated` or `unavailable` (also without a cached reference); never throws.
    */
   refreshStyle(accountId: AccountId, rank: CohortRank, itemId: number): Promise<CohortRefresh> {
-    return this.#once(styleKey(rank, itemId), () => this.#refreshStyle(accountId, rank, itemId));
-  }
-
-  /**
-   * Run a refresh once per key at a time, and turn any error into `unavailable`.
-   *
-   * @param key - The cache key the refresh writes.
-   * @param run - The refresh.
-   * @returns Its answer, shared with the calls that come while it runs.
-   */
-  #once(key: string, run: () => Promise<CohortRefresh>): Promise<CohortRefresh> {
-    const running = this.#refreshing.get(key);
-    if (running !== undefined) {
-      return running;
-    }
-    const started = run()
-      .catch((error: unknown) => {
-        this.#logger.log(
-          'warn',
-          COMMUNITY_LOG_SCOPE,
-          UNAVAILABLE,
-          unavailableContext(toAppError(error)),
-        );
-        return 'unavailable' as const;
-      })
-      .finally(() => {
-        this.#refreshing.delete(key);
-      });
-    this.#refreshing.set(key, started);
-    return started;
+    return this.#analytics.once(styleKey(rank, itemId), () =>
+      this.#refreshStyle(accountId, rank, itemId),
+    );
   }
 
   async #refreshReference(accountId: AccountId, rank: CohortRank): Promise<CohortRefresh> {
-    const now = this.#now();
+    const now = this.#analytics.now();
     const cached = await this.#readReference(rank);
     if (cached !== null && !isStale(cached.fetchedAt, now)) {
       return 'fresh';
@@ -316,8 +287,7 @@ export class PurchaseBenchmarkService {
     const download = await this.#downloadReference(rank, communityPeriodStartS(now));
     if (download.kind !== 'fetched') {
       // Paused or out of budget: expected, tried again at the next opening.
-      this.#logger.log('debug', COMMUNITY_LOG_SCOPE, UNAVAILABLE, { kind: download.kind });
-      return 'unavailable';
+      return this.#analytics.skipped(download.kind);
     }
     const data = download.value;
     const payload = {
@@ -352,7 +322,7 @@ export class PurchaseBenchmarkService {
     rank: CohortRank,
     itemId: number,
   ): Promise<CohortRefresh> {
-    const now = this.#now();
+    const now = this.#analytics.now();
     const key = styleKey(rank, itemId);
     const cached = await this.#readEntry(key, storedStyleSchema);
     if (cached !== null && !isStale(cached.fetchedAt, now)) {
@@ -369,8 +339,7 @@ export class PurchaseBenchmarkService {
       itemId,
     );
     if (download.kind !== 'fetched') {
-      this.#logger.log('debug', COMMUNITY_LOG_SCOPE, UNAVAILABLE, { kind: download.kind });
-      return 'unavailable';
+      return this.#analytics.skipped(download.kind);
     }
     return this.#store(accountId, key, { rates: encodeRates(download.value) }, now, {
       items: download.value.items.size,
@@ -395,21 +364,9 @@ export class PurchaseBenchmarkService {
     now: number,
     counts: Readonly<Record<string, number | boolean>>,
   ): Promise<CohortRefresh> {
-    // The downloads took time: the erasure of an account's data must not be followed by a write.
-    if ((await this.#accountSource.currentAccountId()) !== accountId) {
-      this.#logger.log(
-        'debug',
-        COMMUNITY_LOG_SCOPE,
-        'Purchase references not stored, the account changed',
-      );
+    if (!(await this.#analytics.store(accountId, key, JSON.stringify(payload), now))) {
       return 'unavailable';
     }
-    await this.#cache.put(key, {
-      payloadJson: JSON.stringify(payload),
-      fetchedAt: now,
-      expiresAt: now + COHORT_MAX_AGE_MS,
-    });
-    this.#reportedKeys.delete(key);
     this.#logger.log('info', COMMUNITY_LOG_SCOPE, 'Purchase references downloaded', counts);
     return 'updated';
   }
@@ -542,26 +499,27 @@ export class PurchaseBenchmarkService {
     key: string,
     schema: z.ZodType<Value>,
   ): Promise<{ readonly value: Value; readonly fetchedAt: number } | null> {
-    const entry = await this.#cache.get(key);
-    if (entry === null) {
-      return null;
-    }
-    let issue: string;
-    try {
-      const parsed = schema.safeParse(JSON.parse(entry.payloadJson));
-      if (parsed.success) {
-        return { value: parsed.data, fetchedAt: entry.fetchedAt };
-      }
-      issue = describeFirstIssue(parsed.error);
-    } catch {
-      issue = 'not_json';
-    }
-    if (!this.#reportedKeys.has(key)) {
-      this.#reportedKeys.add(key);
-      this.#logger.log('warn', COMMUNITY_LOG_SCOPE, 'Cached purchase references are unreadable', {
-        issue,
-      });
-    }
-    return null;
+    return this.#analytics.read(key, (payloadJson) => decodeEntry(payloadJson, schema));
   }
+}
+
+/**
+ * Read the JSON of an entry back, checking all of it.
+ *
+ * @param payloadJson - The JSON that was stored.
+ * @param schema - The schema of the stored JSON.
+ * @returns The value, or `unreadable` with the path and the code of the first problem (never a
+ *   value of the JSON).
+ */
+function decodeEntry<Value>(payloadJson: string, schema: z.ZodType<Value>): DecodedEntry<Value> {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(payloadJson);
+  } catch {
+    return { kind: 'unreadable', issue: 'not_json' };
+  }
+  const parsed = schema.safeParse(payload);
+  return parsed.success
+    ? { kind: 'decoded', value: parsed.data }
+    : { kind: 'unreadable', issue: describeFirstIssue(parsed.error) };
 }

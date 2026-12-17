@@ -26,7 +26,8 @@ import {
 } from '../test/community-test-kit';
 import { testAccountId } from '../test/test-data';
 import type { ApiCacheRepository } from './api-cache.repository';
-import { BenchmarkService, COHORT_MAX_AGE_MS } from './benchmark.service';
+import { COHORT_MAX_AGE_MS } from './analytics-cache';
+import { BenchmarkService } from './benchmark.service';
 import {
   ItemBenchmarkService,
   type ItemBenchmarkData,

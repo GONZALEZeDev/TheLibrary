@@ -19,7 +19,7 @@ import type { ItemRates, PurchaseReference } from '../core/analysis/purchases/pu
 import { PAIGE_HERO_ID } from '../core/domain/hero';
 import { createArchiveEnvelope } from '../core/match-detail/archive-envelope';
 import { testAccountId, testMatchId } from '../test/test-data';
-import type { CohortRefresh } from './benchmark.service';
+import type { CohortRefresh } from './analytics-cache';
 import type { PurchaseReferenceRead, StyleRatesRead } from './purchase-benchmark.service';
 import {
   PurchaseReviewService,

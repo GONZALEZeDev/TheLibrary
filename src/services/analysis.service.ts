@@ -72,7 +72,8 @@ import {
 } from './analysis-subject';
 import { buildAnalysis, type MatchAnalysisView } from './analysis-view';
 import type { ArchiveReaderService } from './archive-reader.service';
-import type { BenchmarkService, CohortRefresh } from './benchmark.service';
+import type { CohortRefresh } from './analytics-cache';
+import type { BenchmarkService } from './benchmark.service';
 import type { LinkedAccountRank, LinkedAccountRepository } from './linked-account.repository';
 import type { MatchDetailRepository } from './match-detail.repository';
 import type { MetricsRepository, StoredProjection } from './metrics.repository';

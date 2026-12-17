@@ -12,6 +12,7 @@ import {
   issueOf,
   toAppError,
 } from './app-error';
+import { redactForLog } from './log-redaction';
 
 describe('AppError', () => {
   it('keeps its kind, message, cause and context', () => {
@@ -74,6 +75,16 @@ describe('toAppError', () => {
   });
 });
 
+/**
+ * A stack as the log keeps it: redacted, since the stacks of the tests quote the user's own paths.
+ *
+ * @param stack - The stack of an error.
+ * @returns The redacted stack.
+ */
+function redacted(stack: string | undefined): string {
+  return redactForLog(stack ?? expect.unreachable('the error has a stack'));
+}
+
 describe('errorLogContext', () => {
   it('keeps a string cause, as the Tauri plugins reject with strings, and the own stack', () => {
     const error = new AppError('storage', 'Could not read the settings', {
@@ -83,7 +94,7 @@ describe('errorLogContext', () => {
     expect(errorLogContext(error)).toEqual({
       kind: 'storage',
       cause: 'store is locked',
-      stack: error.stack,
+      stack: redacted(error.stack),
     });
   });
 
@@ -95,7 +106,7 @@ describe('errorLogContext', () => {
     expect(context).toEqual({
       kind: 'unexpected',
       cause: 'x is undefined',
-      stack: cause.stack,
+      stack: redacted(cause.stack),
     });
     expect(cause.stack).toContain('TypeError: x is undefined');
     expect(context.stack).not.toBe(error.stack);
@@ -109,7 +120,7 @@ describe('errorLogContext', () => {
     expect(errorLogContext(error)).toEqual({
       kind: 'unexpected',
       cause: 'no trace',
-      stack: error.stack,
+      stack: redacted(error.stack),
     });
   });
 
@@ -126,7 +137,7 @@ describe('errorLogContext', () => {
     const context = errorLogContext(error);
 
     expect(context).not.toHaveProperty('cause');
-    expect(context).toEqual({ kind: 'timeout', stack: error.stack });
+    expect(context).toEqual({ kind: 'timeout', stack: redacted(error.stack) });
   });
 
   it('keeps a null cause, which is a value thrown like any other', () => {
@@ -159,5 +170,17 @@ describe('issueOf', () => {
 describe('APP_ERROR_KINDS', () => {
   it('lists every kind exactly once', () => {
     expect(new Set(APP_ERROR_KINDS).size).toBe(APP_ERROR_KINDS.length);
+  });
+});
+
+describe('errorLogContext redaction', () => {
+  it('redacts a path that a plugin quotes in a string cause', () => {
+    const error = new AppError('storage', 'The archive could not be written', {
+      cause: String.raw`failed to write C:\Users\Jane\AppData\Local\app\archive\123456\789.zst.tmp`,
+    });
+
+    expect(errorLogContext(error).cause).toBe(
+      String.raw`failed to write C:\Users\{user}\AppData\Local\app\archive\{account_id}\789.zst.tmp`,
+    );
   });
 });

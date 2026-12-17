@@ -9,6 +9,7 @@
  *
  * @packageDocumentation
  */
+import { redactForLog } from './log-redaction';
 
 /** Every category of failure the application knows how to explain to the user. */
 export const APP_ERROR_KINDS = [
@@ -105,6 +106,8 @@ export function toAppError(value: unknown): AppError {
  * - `cause`, when the error has one: the message of an `Error`, or the description of any other value;
  * - `stack`, when one exists: the stack of the cause if it is an `Error` (where the failure
  *   actually happened), otherwise the stack of the error itself.
+ * Both are redacted (`redactForLog`): the user name of a profile path, the account id of an archive
+ * path and any Steam id are replaced, since the player may attach the logs to a public issue.
  *
  * A key without a value is left out.
  *
@@ -119,8 +122,10 @@ export function errorLogContext(error: AppError): AppErrorContext {
   return {
     ...error.context,
     kind: error.kind,
-    ...(cause === undefined ? {} : { cause: describeThrownValue(cause) }),
-    ...(stack === undefined ? {} : { stack }),
+    // The cause and the stack are text from elsewhere (a plugin may quote a file path): what in
+    // them identifies the player is replaced (see `redactForLog`).
+    ...(cause === undefined ? {} : { cause: redactForLog(describeThrownValue(cause)) }),
+    ...(stack === undefined ? {} : { stack: redactForLog(stack) }),
   };
 }
 

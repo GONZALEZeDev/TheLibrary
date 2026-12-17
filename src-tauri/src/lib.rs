@@ -945,10 +945,12 @@ mod tests {
         // A looser policy (`unsafe-inline`, another script or connect host…) lets foreign code run
         // in the webview; any other key (an inline `capabilities` list, `assetProtocol`,
         // `devCsp`, `pattern`…) changes what the webview may do or load without touching the files
-        // above, so it must be reviewed too.
+        // above, so it must be reviewed too. `freezePrototype` freezes `Object.prototype` before any
+        // script of the page runs, so that a polluted prototype cannot reach the app's objects.
         assert_eq!(
             release_config()["app"]["security"],
             serde_json::json!({
+                "freezePrototype": true,
                 "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; \
                         worker-src 'self'; style-src 'self'; \
                         img-src 'self' data: https://assets-bucket.deadlock-api.com https://cdn.deadlock.wiki; \

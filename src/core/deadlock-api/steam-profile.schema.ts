@@ -73,6 +73,38 @@ export function parseSteamProfiles(body: unknown, accountId: AccountId): SteamPr
 }
 
 /**
+ * Read the persona names of several accounts out of deadlock-api's answer: the names of the authors
+ * of the builds the Builds tab shows.
+ *
+ * @param body - The parsed JSON body of the response.
+ * @returns The cleaned persona name of each account the answer names (by `normalisePersonaName`);
+ *   an account without a readable name is left out.
+ * @throws AppError of kind `invalid_payload` when the body is not an array (the context `issue` is
+ *   `<path>: <code>` of the first problem, never a value of the payload).
+ */
+export function parsePersonaNames(body: unknown): ReadonlyMap<number, string> {
+  const profiles = steamProfilesSchema.safeParse(body);
+  if (!profiles.success) {
+    throw new AppError('invalid_payload', 'The Steam profiles are invalid', {
+      context: { issue: describeFirstIssue(profiles.error) },
+    });
+  }
+  const names = new Map<number, string>();
+  for (const element of profiles.data) {
+    const row = steamProfileRowSchema.safeParse(element);
+    // An element that does not fit the schema is skipped, as for a single profile.
+    const name =
+      row.success && row.data.personaname !== undefined && row.data.personaname !== null
+        ? normalisePersonaName(row.data.personaname)
+        : null;
+    if (row.success && name !== null) {
+      names.set(row.data.account_id, name);
+    }
+  }
+  return names;
+}
+
+/**
  * Map a validated element to the profile the app keeps.
  *
  * The medium avatar is the one the app stores, so its URL is tried first; the small and the full

@@ -51,6 +51,9 @@ function shopItem(id: number, cost: number): CatalogueItem {
 /** The catalogue of the tests: three shop items. */
 const ITEMS = [shopItem(1, 800), shopItem(2, 1600), shopItem(3, 6400)];
 
+/** The account of the author of a build of the tests: its id plus this. */
+const AUTHOR_OFFSET = 1000;
+
 /**
  * A build of the tests, with every item of the catalogue in one category.
  *
@@ -61,6 +64,8 @@ function build(buildId: number): HeroBuild {
   return {
     buildId,
     name: `Build ${String(buildId)}`,
+    // The author of each build of the tests: its id plus 1000.
+    authorAccountId: AUTHOR_OFFSET + buildId,
     description: null,
     version: 1,
     lastUpdatedUnixS: null,
@@ -106,6 +111,10 @@ function setUp() {
     ] as ItemPurchases[],
     heroMatches: 1000,
     popularAnswer: null as AnalyticsFetch<readonly ItemPurchases[]> | null,
+    /** The persona names deadlock-api knows, by account. */
+    authorNames: new Map<number, string>(),
+    /** Whether the request for the names of the authors fails. */
+    authorsFail: false,
     /** Every call made, by method. */
     calls: [] as string[],
   };
@@ -126,6 +135,19 @@ function setUp() {
       state.calls.push('popular');
       return Promise.resolve(state.popularAnswer ?? fetched(state.purchases));
     },
+    fetchBuildAuthorNames: (accountIds) => {
+      state.calls.push(`authors:${accountIds.join(',')}`);
+      return state.authorsFail
+        ? Promise.reject(new AppError('service_unavailable', 'deadlock-api is down'))
+        : Promise.resolve(
+            new Map(
+              accountIds.flatMap((id) => {
+                const name = state.authorNames.get(id);
+                return name === undefined ? [] : [[id, name] as const];
+              }),
+            ),
+          );
+    },
   };
   const assets = {
     getItemTooltips: (language: Language) => {
@@ -143,15 +165,17 @@ function setUp() {
       }),
   };
   const database = createTestDatabase();
+  const cache = new ApiCacheRepository(database);
+  const logger = new MemoryLogger();
   const builds = new BuildsPageService({
     accountSource,
     api,
     assets,
-    cache: new ApiCacheRepository(database),
-    logger: new MemoryLogger(),
+    cache,
+    logger,
     now: () => clock.now,
   });
-  return { builds, state, clock, link, assets };
+  return { builds, state, clock, link, assets, cache, logger };
 }
 
 /**
@@ -285,6 +309,91 @@ describe('BuildsPageService.getBuildsPage', () => {
       outdated: true,
     });
     expect(state.calls).toEqual(['status:fr']);
+  });
+
+  it('names the author of each build, asking for all the authors in one request', async () => {
+    const { builds, state } = setUp();
+    rank(state, [10, 20, 30]);
+    state.authorNames.set(AUTHOR_OFFSET + 10, 'Inkwell');
+    state.authorNames.set(AUTHOR_OFFSET + 30, 'Bookmark');
+
+    const page = await builds.getBuildsPage('en');
+
+    expect(page?.builds.map((view) => view.build.authorName)).toEqual([
+      'Inkwell',
+      null,
+      'Bookmark',
+    ]);
+    expect(state.calls.filter((call) => call.startsWith('authors:'))).toEqual([
+      'authors:1010,1020,1030',
+    ]);
+  });
+
+  it('asks once for an author of several builds, and not at all when no build names one', async () => {
+    const { builds, state, clock } = setUp();
+    rank(state, [10, 20]);
+    state.builds.set(10, { ...build(10), authorAccountId: 7 });
+    state.builds.set(20, { ...build(20), authorAccountId: 7 });
+    await builds.getBuildsPage('en');
+    expect(state.calls.filter((call) => call.startsWith('authors:'))).toEqual(['authors:7']);
+
+    clock.now += DAY;
+    state.builds.set(10, { ...build(10), authorAccountId: null });
+    state.builds.set(20, { ...build(20), authorAccountId: null });
+    await builds.getBuildsPage('en');
+    expect(state.calls.filter((call) => call.startsWith('authors:'))).toHaveLength(1);
+  });
+
+  it('keeps the page without the names when they cannot be read, and logs it', async () => {
+    const { builds, state, logger } = setUp();
+    rank(state, [10]);
+    state.authorNames.set(AUTHOR_OFFSET + 10, 'Inkwell');
+    state.authorsFail = true;
+
+    const page = await builds.getBuildsPage('en');
+
+    expect(page?.builds.map((view) => [view.build.buildId, view.build.authorName])).toEqual([
+      [10, null],
+    ]);
+    expect(logger.entries.some((entry) => entry.level === 'warn' && entry.scope === 'builds')).toBe(
+      true,
+    );
+  });
+
+  it('serves a page kept without authors while it cannot be refreshed, then names them', async () => {
+    const { builds, state, clock, cache } = setUp();
+    rank(state, [10]);
+    state.authorNames.set(AUTHOR_OFFSET + 10, 'Inkwell');
+    await builds.getBuildsPage('en');
+    // The page as a version of the app that did not know the authors kept it.
+    const kept = await cache.get('builds.paige.v1');
+    const page = JSON.parse(kept?.payloadJson ?? '[]') as { builds: Record<string, unknown>[] }[];
+    const legacy = page.map((entry) => ({
+      ...entry,
+      builds: entry.builds.map((build) =>
+        Object.fromEntries(
+          Object.entries(build).filter(
+            ([key]) => key !== 'authorAccountId' && key !== 'authorName',
+          ),
+        ),
+      ),
+    }));
+    await cache.put('builds.paige.v1', {
+      payloadJson: JSON.stringify(legacy),
+      fetchedAt: clock.now,
+      expiresAt: kept?.expiresAt ?? clock.now,
+    });
+
+    // The kept page is never fresh: it is downloaded again at once; refused, it is served as is.
+    state.popularAnswer = { kind: 'paused', until: clock.now + 60_000 };
+    const served = await builds.getBuildsPage('en');
+    expect(served?.builds.map((view) => [view.build.buildId, view.build.authorName])).toEqual([
+      [10, null],
+    ]);
+
+    state.popularAnswer = null;
+    const refreshed = await builds.getBuildsPage('en');
+    expect(refreshed?.builds[0]?.build.authorName).toBe('Inkwell');
   });
 
   it('downloads the page once a day', async () => {

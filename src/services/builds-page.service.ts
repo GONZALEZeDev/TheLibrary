@@ -12,7 +12,9 @@
  * 1. the community statistics: the build statistics of Paige (to rank her builds by matches
  *    played), her matches and the matches each item was bought in (which give the popular items);
  * 2. the builds themselves, one by one from the most played, skipping those deadlock-api no longer
- *    holds, until five are found or ten were tried.
+ *    holds, until five are found or ten were tried;
+ * 3. the persona names of their authors, in one request. A name is a detail: when that request
+ *    fails, the page is kept without the names rather than failed (a warning is logged).
  *
  * The statistics come first because they are the requests that may be refused (their budget is
  * shared with the review): a refused one then fails the refresh before any build is looked up, and
@@ -71,6 +73,8 @@ export interface RankedBuild extends HeroBuild {
   readonly matches: number;
   /** How many of those matches were won. */
   readonly wins: number;
+  /** The Steam persona name of the author, or `null` when it is not known. */
+  readonly authorName: string | null;
 }
 
 /** What a refresh downloads and the cache keeps: ids and numbers only. */
@@ -119,7 +123,11 @@ export interface ItemDataView {
 /** The requests of deadlock-api the page needs. */
 export type BuildsApi = Pick<
   DeadlockApiService,
-  'fetchHeroBuildStats' | 'fetchHeroBuild' | 'fetchHeroSample' | 'fetchPopularItems'
+  | 'fetchHeroBuildStats'
+  | 'fetchHeroBuild'
+  | 'fetchHeroSample'
+  | 'fetchPopularItems'
+  | 'fetchBuildAuthorNames'
 >;
 
 /** What {@link BuildsPageService} needs. */
@@ -151,15 +159,59 @@ const cachedPageSchema: z.ZodType<BuildsPageData[]> = z
       periodStartUnixS: z.int(),
       heroMatches: z.int().nonnegative(),
       popular: z.array(z.object({ itemId: z.int().positive(), pickRate: z.number().min(0) })),
-      // A build as the parser makes it, plus how much it was played.
+      // A build as the parser makes it, plus how much it was played and the name of its author.
       builds: z.array(
         heroBuildSchema.and(
-          z.object({ matches: z.int().nonnegative(), wins: z.int().nonnegative() }),
+          z.object({
+            matches: z.int().nonnegative(),
+            wins: z.int().nonnegative(),
+            authorName: z.string().nullable(),
+          }),
         ),
       ),
     }),
   )
   .length(1);
+
+/**
+ * Give every build of a kept page no author, where it has none: what a page kept by a version of the
+ * app that did not know the authors lacks. Anything that is not such a page is returned as it is,
+ * for the schema to refuse.
+ *
+ * @param payload - The kept payload.
+ * @returns The payload, its builds completed.
+ */
+function withoutAuthors(payload: unknown): unknown {
+  if (!Array.isArray(payload)) {
+    return payload;
+  }
+  return payload.map((page: unknown) => {
+    if (typeof page !== 'object' || page === null || !('builds' in page)) {
+      return page;
+    }
+    const { builds } = page;
+    return {
+      ...page,
+      builds: Array.isArray(builds)
+        ? builds.map((build: unknown) =>
+            typeof build === 'object' && build !== null
+              ? { authorAccountId: null, authorName: null, ...build }
+              : build,
+          )
+        : builds,
+    };
+  });
+}
+
+/**
+ * Schema of a page kept by a version of the app that did not know the authors of the builds: its
+ * builds read as builds without an author. The cache rules serve such a page only while a new one
+ * cannot be downloaded, so the names show as soon as the page is downloaded again.
+ */
+const legacyCachedPageSchema: z.ZodType<BuildsPageData[]> = z.preprocess(
+  withoutAuthors,
+  cachedPageSchema,
+);
 
 /**
  * The value of a community request, or the error that fails the refresh when it was not sent.
@@ -198,6 +250,7 @@ export class BuildsPageService {
         label: 'Builds page',
         logScope: 'builds',
         schema: cachedPageSchema,
+        legacySchema: legacyCachedPageSchema,
         download: async () => [await this.#download()],
         // The page shows the game, not a player: it does not wait for a linked account.
         requiresAccount: false,
@@ -310,22 +363,53 @@ export class BuildsPageService {
       await api.fetchPopularItems(PAIGE_HERO_ID, periodStartUnixS),
       'the item purchases',
     );
-    const builds: RankedBuild[] = [];
+    const found: (HeroBuild & { readonly matches: number; readonly wins: number })[] = [];
     // The most played builds first; a build deadlock-api no longer holds is skipped.
     for (const row of stats.slice(0, MAX_BUILD_LOOKUPS)) {
-      if (builds.length === MAX_BUILDS) {
+      if (found.length === MAX_BUILDS) {
         break;
       }
       const build = await api.fetchHeroBuild(PAIGE_HERO_ID, row.buildId);
       if (build !== null) {
-        builds.push({ ...build, matches: row.matches, wins: row.wins });
+        found.push({ ...build, matches: row.matches, wins: row.wins });
       }
     }
+    const authorNames = await this.#authorNames(found);
     return {
       periodStartUnixS,
       heroMatches,
       popular: popularPickRates(purchases, heroMatches),
-      builds,
+      builds: found.map((build) => ({
+        ...build,
+        authorName:
+          build.authorAccountId === null ? null : (authorNames.get(build.authorAccountId) ?? null),
+      })),
     };
+  }
+
+  /**
+   * The persona names of the authors of the builds, in one request.
+   *
+   * @param builds - The builds of the page.
+   * @returns The name of each author deadlock-api knows by name; none when no build names an author
+   *   or when the request fails (the names are a detail: the page is kept without them, and a
+   *   warning is logged).
+   */
+  async #authorNames(builds: readonly HeroBuild[]): Promise<ReadonlyMap<number, string>> {
+    const authors = [...new Set(builds.flatMap((build) => build.authorAccountId ?? []))];
+    if (authors.length === 0) {
+      return new Map();
+    }
+    try {
+      return await this.#dependencies.api.fetchBuildAuthorNames(authors);
+    } catch (error: unknown) {
+      this.#dependencies.logger.log(
+        'warn',
+        'builds',
+        'Could not read the names of the authors of the builds, keeping the page without them',
+        errorLogContext(toAppError(error)),
+      );
+      return new Map();
+    }
   }
 }

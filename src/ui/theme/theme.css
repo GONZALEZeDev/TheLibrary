@@ -17,6 +17,9 @@
    installer. */
 @import '@fontsource/alegreya-sans/latin-500.css';
 @import '@fontsource/alegreya-sans/latin-ext-500.css';
+/* The italic of the text weight, for the notes the authors of the builds write on their items. */
+@import '@fontsource/alegreya-sans/latin-500-italic.css';
+@import '@fontsource/alegreya-sans/latin-ext-500-italic.css';
 @import '@fontsource/alegreya-sans/latin-700.css';
 @import '@fontsource/alegreya-sans/latin-ext-700.css';
 @import '@fontsource/alegreya-sc/latin-800.css';

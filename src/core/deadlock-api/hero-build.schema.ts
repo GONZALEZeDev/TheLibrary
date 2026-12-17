@@ -47,6 +47,11 @@ export interface HeroBuild {
   readonly buildId: number;
   /** The name, as written. */
   readonly name: string;
+  /**
+   * The Steam account of the author (the build calls it `author_account_id`), or `null` when the
+   * answer gives none. Its persona name is asked for separately, for the few builds the page shows.
+   */
+  readonly authorAccountId: number | null;
   /** The author's description, or `null` when there is none. */
   readonly description: string | null;
   /** The version of the build: it grows each time the author saves it. */
@@ -64,6 +69,7 @@ export interface HeroBuild {
 export const heroBuildSchema: z.ZodType<HeroBuild> = z.object({
   buildId: z.int().nonnegative(),
   name: z.string(),
+  authorAccountId: z.int().positive().nullable(),
   description: z.string().nullable(),
   version: z.int().nonnegative(),
   lastUpdatedUnixS: z.int().nullable(),
@@ -122,6 +128,8 @@ const rawBuildSchema = z.looseObject({
   hero_id: z.int().nonnegative(),
   hero_build_id: z.int().nonnegative(),
   name: z.string(),
+  // Absent, 0 or odd: no author to name, never an unreadable build.
+  author_account_id: z.int().positive().nullable().catch(null),
   description: optionalTextSchema,
   version: z.int().nonnegative(),
   last_updated_timestamp: z.int().nullable().catch(null),
@@ -208,6 +216,7 @@ export function parseHeroBuild(body: unknown, heroId: HeroId): HeroBuild | null 
   return {
     buildId: build.hero_build_id,
     name: build.name,
+    authorAccountId: build.author_account_id,
     description: build.description,
     version: build.version,
     lastUpdatedUnixS: build.last_updated_timestamp,

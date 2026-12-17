@@ -29,7 +29,9 @@ import { DEFAULT_PAUSE_MS } from '../core/deadlock-api/api-response';
 import { ASSET_IMAGE_ORIGIN } from '../core/deadlock-api/assets.schema';
 import { ANALYTICS_RATE_LIMIT } from '../core/deadlock-api/budgets';
 import {
+  buildAuthorsRequest,
   clientVersionsRequest,
+  DEADLOCK_API_BASE_URL,
   heroBuildRequest,
   heroBuildStatsRequest,
   itemsRequest,
@@ -2143,6 +2145,9 @@ describe('DeadlockApiService builds requests', () => {
     if (request.url === heroBuildRequest(PAIGE_HERO_ID, 42).url) {
       return jsonResponse(BUILD_BODY);
     }
+    if (request.url === buildAuthorsRequest([11, 12]).url) {
+      return jsonResponse([{ account_id: 11, personaname: 'Inkwell' }]);
+    }
     return jsonResponse([]);
   };
 
@@ -2176,6 +2181,17 @@ describe('DeadlockApiService builds requests', () => {
       categories: [{ name: 'Lane', mods: [{ itemId: 7 }] }],
     });
     await expect(api.fetchHeroBuild(PAIGE_HERO_ID, 43)).resolves.toBeNull();
+  });
+
+  it('fetches the names of the authors of several builds in one request', async () => {
+    const { api, http } = setUp(handler);
+
+    const names = await api.fetchBuildAuthorNames([11, 12]);
+
+    expect([...names]).toEqual([[11, 'Inkwell']]);
+    expect(http.requests.map((request) => request.url)).toEqual([
+      `${DEADLOCK_API_BASE_URL}/v1/players/steam?account_ids=11,12`,
+    ]);
   });
 });
 

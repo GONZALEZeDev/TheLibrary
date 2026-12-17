@@ -69,6 +69,7 @@ describe('parseHeroBuild', () => {
     expect(parseHeroBuild([rawBuild()], PAIGE_HERO_ID)).toEqual({
       buildId: 923614,
       name: '#Citadel_HeroBuilds_Name Dragon Support',
+      authorAccountId: 1,
       description: 'Root them with Read.',
       version: 340,
       lastUpdatedUnixS: 1796728151,
@@ -150,6 +151,21 @@ describe('parseHeroBuild', () => {
       },
     ]);
   });
+
+  it.each([
+    ['absent', undefined],
+    ['null', null],
+    ['0', 0],
+    ['not a number', 'someone'],
+  ])(
+    'reads an author account that is %s as no author, never as an unreadable build',
+    (_case, value) => {
+      const build = parseHeroBuild([rawBuild({ author_account_id: value })], PAIGE_HERO_ID);
+
+      expect(build?.authorAccountId).toBeNull();
+      expect(build?.buildId).toBe(923614);
+    },
+  );
 
   it('answers no build for an empty list', () => {
     expect(parseHeroBuild([], PAIGE_HERO_ID)).toBeNull();

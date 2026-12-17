@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Language } from '../../../core/settings/language';
 import type { BuildsPageView } from '../../../services/builds-page.service';
@@ -28,6 +28,9 @@ const HEAL_AND_STUN = 900_001;
 
 /** The build with the game's own category titles, in the fixtures. */
 const DRAGON_SUPPORT = 900_003;
+
+/** The build whose author has no name deadlock-api knows, in the fixtures. */
+const GUN_PAIGE = 900_006;
 
 /**
  * Render the whole app at an address.
@@ -128,7 +131,11 @@ describe('BuildDetailPage', () => {
     expect(card).toHaveTextContent('Passive');
     expect(card).toHaveTextContent('Imbues an ability to improve it.');
     expect(card).toHaveTextContent('Ability to imbueCaptivating Read');
-    expect(card).toHaveTextContent("Author's noteBigger circle, harder to walk out of");
+    expect(card).toHaveTextContent("Author's note: Bigger circle, harder to walk out of");
+    // The note is in italics, after the words that say it is the author's.
+    const note = within(card).getByText(/Bigger circle/);
+    expect(note).toHaveClass('italic');
+    expect(within(note).getByText("Author's note:")).toHaveClass('text-accent-bright');
   });
 
   it('names on the card the items an item is built from', async () => {
@@ -155,11 +162,50 @@ describe('BuildDetailPage', () => {
     expect(card).toHaveTextContent('Note de l’auteur');
   });
 
+  it("writes the description of a category in italics, as the author's note", async () => {
+    await renderAt(
+      `/builds/${String(HEAL_AND_STUN)}`,
+      createTestServices({ now: () => NOW }),
+      'fr',
+    );
+
+    const description = await screen.findByText(/Left to right, adapt the order to the fight/, {
+      ignore: '[role=tooltip] *',
+    });
+    expect(description).toHaveClass('italic');
+    expect(description.textContent).toBe(
+      'Note de l’auteur : Left to right, adapt the order to the fight',
+    );
+    expect(within(description).getByText('Note de l’auteur :')).toHaveClass('text-accent-bright');
+  });
+
+  it('names the author under the name of the build, in the language of the UI', async () => {
+    await renderAt(`/builds/${String(HEAL_AND_STUN)}`, createTestServices({ now: () => NOW }));
+    expect(await screen.findByText('by Inkwell')).toHaveClass('text-accent-bright');
+    cleanup();
+
+    await renderAt(
+      `/builds/${String(DRAGON_SUPPORT)}`,
+      createTestServices({ now: () => NOW }),
+      'fr',
+    );
+    expect(await screen.findByText('par Margin Notes')).toBeInTheDocument();
+  });
+
+  it('writes no author line when deadlock-api knows no name for the author', async () => {
+    await renderAt(`/builds/${String(GUN_PAIGE)}`, createTestServices({ now: () => NOW }));
+
+    await screen.findByRole('heading', { level: 1, name: 'Gun Paige' });
+    expect(screen.queryByText(/^by /)).toBeNull();
+  });
+
   it('shows the description as written: markup as text, line breaks kept', async () => {
     await renderAt(`/builds/${String(DRAGON_SUPPORT)}`, createTestServices({ now: () => NOW }));
 
     const description = await screen.findByText(/The <b>not bold<\/b> part stays as typed\./);
     expect(description).toHaveClass('whitespace-pre-line');
+    // On a raised panel, so that it stands out from the background.
+    expect(description).toHaveClass('bg-surface-raised', 'text-fg');
     expect(description.textContent).toContain('\n');
     expect(description.querySelector('b')).toBeNull();
   });

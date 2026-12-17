@@ -124,6 +124,7 @@
     "reminder": "Deadlock is a MOBA: adapt to every match. Some popular builds give a strict purchase order with no alternatives; stay alert to that and buy what the match calls for.",
     "detail": {
       "back": "Back to the builds",
+      "author": "by {{name}}",
       "updated": "Updated on {{date}}",
       "notFound": "This build is no longer among the most played builds.",
       "notFoundHint": "The list is refreshed every day with the builds played most."
@@ -146,7 +147,7 @@
       "tier": "Tier {{tier}}",
       "upgradesFrom": "Upgrades from",
       "imbue": "Ability to imbue",
-      "note": "Author's note",
+      "note": "Author's note:",
       "noDetails": "No details for this item yet."
     },
     "endgame": "End-game items"

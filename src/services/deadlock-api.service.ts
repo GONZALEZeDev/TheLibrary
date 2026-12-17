@@ -67,6 +67,7 @@ import {
   redactAccountIds,
   REQUEST_TIMEOUT_MS,
   steamProfileRequest,
+  buildAuthorsRequest,
   userAgent,
   type ApiLanguage,
   type ApiRequest,
@@ -105,7 +106,11 @@ import {
   type CurvePoint,
 } from '../core/deadlock-api/performance-curve.schema';
 import { parsePlayerRank } from '../core/deadlock-api/player-rank.schema';
-import { parseSteamProfiles, type SteamProfile } from '../core/deadlock-api/steam-profile.schema';
+import {
+  parsePersonaNames,
+  parseSteamProfiles,
+  type SteamProfile,
+} from '../core/deadlock-api/steam-profile.schema';
 import type { AccountId } from '../core/domain/account';
 import type { HeroAsset, HeroId } from '../core/domain/hero';
 import type { MatchId, MatchSummary } from '../core/domain/match';
@@ -793,6 +798,20 @@ export class DeadlockApiService {
     return this.#fetchAsset(heroBuildRequest(heroId, buildId), (json) =>
       parseHeroBuild(json, heroId),
     );
+  }
+
+  /**
+   * Download the persona names of the authors of some builds, in one request.
+   *
+   * The request follows the rules of every asset request (see `#fetchAsset`), like the builds it
+   * names: it reads what deadlock-api keeps and never asks Steam again.
+   *
+   * @param accountIds - The authors, at least one.
+   * @returns The persona name of each author deadlock-api knows by name.
+   * @throws AppError, as `#fetchAsset`.
+   */
+  fetchBuildAuthorNames(accountIds: readonly number[]): Promise<ReadonlyMap<number, string>> {
+    return this.#fetchAsset(buildAuthorsRequest(accountIds), parsePersonaNames);
   }
 
   /**

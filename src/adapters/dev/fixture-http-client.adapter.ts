@@ -48,9 +48,11 @@ import {
   FIXTURE_RANK_CATALOGUE,
 } from './fixtures/assets.fixture';
 import {
+  createBuildAuthorProfilesFixture,
   createHeroBuildFixture,
   createHeroBuildStatsFixture,
   createPopularItemsFixture,
+  isBuildAuthorFixture,
 } from './fixtures/builds.fixture';
 import {
   createCounterRatesFixture,
@@ -305,6 +307,12 @@ function answerMatchMetadata(
  * not depend on `refresh`: the real API only reads from Steam instead of its cache.
  */
 const STEAM_PROFILE_PATH = /^\/v1\/players\/steam\?account_ids=(\d+)(?:&refresh=true)?$/;
+
+/**
+ * The path of the Steam profile endpoint asked for the authors of builds (`buildAuthorsRequest`):
+ * one or more account ids, comma-separated.
+ */
+const BUILD_AUTHORS_PATH = /^\/v1\/players\/steam\?account_ids=(\d+(?:,\d+)*)$/;
 
 /**
  * The start of the URL of the item catalogue (`itemsRequest`), in any language and for any game
@@ -568,6 +576,14 @@ export function createFixtureApi(options: FixtureApiOptions): FixtureHandler {
     if (metadataRoute !== null) {
       const [, matchText = '', query = ''] = metadataRoute;
       return answerMatchMetadata(matchText, query, rowsByMatchId, accountId);
+    }
+    // The authors of the fixture builds first: their ids never belong to a player.
+    const authorIds =
+      request.method === 'GET'
+        ? (BUILD_AUTHORS_PATH.exec(path)?.[1]?.split(',').map(Number) ?? [])
+        : [];
+    if (authorIds.length > 0 && authorIds.every(isBuildAuthorFixture)) {
+      return jsonResponse(createBuildAuthorProfilesFixture(authorIds));
     }
     const profileRoute = STEAM_PROFILE_PATH.exec(path);
     const profileAccountId =

@@ -221,10 +221,10 @@ export function ItemHoverCard({
       )}
       {note !== null && (
         <div className={BUILD_NOTE_CLASSES}>
-          <p className="text-xs font-semibold text-accent-bright uppercase">
-            {t('builds.card.note')}
+          {/* The note is the author's words: in italics, after the words that say whose they are. */}
+          <p className="leading-snug whitespace-pre-line break-words italic">
+            <span className="font-semibold text-accent-bright">{t('builds.card.note')}</span> {note}
           </p>
-          <p className="mt-0.5 leading-snug whitespace-pre-line break-words">{note}</p>
         </div>
       )}
     </div>

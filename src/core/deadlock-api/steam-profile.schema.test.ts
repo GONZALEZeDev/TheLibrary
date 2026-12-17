@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { testAccountId } from '../../test/test-data';
 import { type AppError, isAppError } from '../errors/app-error';
-import { parseSteamProfiles } from './steam-profile.schema';
+import { parsePersonaNames, parseSteamProfiles } from './steam-profile.schema';
 
 /** The account of the tests. */
 const ACCOUNT_ID = testAccountId(1000001);
@@ -214,5 +214,29 @@ describe('parseSteamProfiles', () => {
       expect(described).not.toContain('Planted');
       expect(described).not.toContain('987654321');
     }
+  });
+});
+
+describe('parsePersonaNames', () => {
+  it('reads the trimmed persona name of each account, and leaves out those without a readable one', () => {
+    const names = parsePersonaNames([
+      { account_id: 11, personaname: '  Inkwell ' },
+      { account_id: 12, personaname: '   ' },
+      { account_id: 13 },
+      { account_id: 14, personaname: 'x'.repeat(500) },
+      { personaname: 'No account' },
+      { account_id: 15, personaname: 'Bookmark' },
+    ]);
+
+    expect([...names]).toEqual([
+      [11, 'Inkwell'],
+      [15, 'Bookmark'],
+    ]);
+  });
+
+  it('throws invalid_payload when the body is not a list', () => {
+    expect(() => parsePersonaNames({ account_id: 11 })).toThrow(
+      expect.objectContaining({ kind: 'invalid_payload' }),
+    );
   });
 });

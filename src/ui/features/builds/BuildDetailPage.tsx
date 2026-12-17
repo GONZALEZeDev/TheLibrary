@@ -1,6 +1,7 @@
 /**
  * The detail of one of Paige's most played builds, as the game's build view shows it: the build's
- * name, its matches, the author's description, then each category with its title, its optional tag,
+ * name, its author (by the Steam name deadlock-api knows, when it knows one), its matches, the
+ * author's description, then each category with its title, its optional tag,
  * its short description and its item cards. An imbue item names the ability the author chose, and an
  * item the author commented carries the note.
  *
@@ -84,8 +85,11 @@ function CategorySection({
           </span>
         )}
       </div>
+      {/* The author's words on the category: in italics, after the words that say whose they are,
+          as the notes on the items are. */}
       {category.description !== null && (
-        <p className="mt-1 text-sm whitespace-pre-line break-words text-fg-muted">
+        <p className="mt-1 text-sm whitespace-pre-line break-words text-fg-muted italic">
+          <span className="font-semibold text-accent-bright">{t('builds.card.note')}</span>{' '}
           {category.description}
         </p>
       )}
@@ -123,6 +127,12 @@ function BuildDetail({
       <BackLink />
       <header className="mt-3 mb-2">
         <h1 className="font-title text-3xl font-bold break-words">{build.name}</h1>
+        {/* The author, under the name of the build and smaller, when deadlock-api knows the name. */}
+        {build.authorName !== null && (
+          <p className="mt-0.5 text-lg font-semibold break-words text-accent-bright">
+            {t('builds.detail.author', { name: build.authorName })}
+          </p>
+        )}
         <p className="mt-1 text-sm text-fg-muted">
           {t('builds.list.rank', { rank: view.rank })} · {buildStatsLine(build, i18n.language, t)}
           {build.lastUpdatedUnixS !== null &&
@@ -131,8 +141,10 @@ function BuildDetail({
             })}`}
         </p>
       </header>
+      {/* The author's description, a little larger than the small print around it and on a raised
+          panel, so that it stands out from the background. */}
       {build.description !== null && (
-        <p className="max-w-3xl text-sm leading-relaxed whitespace-pre-line break-words">
+        <p className="max-w-3xl rounded-lg border border-border bg-surface-raised px-4 py-3 text-[0.9375rem] leading-relaxed whitespace-pre-line break-words text-fg">
           {build.description}
         </p>
       )}

@@ -476,6 +476,25 @@ export function heroBuildStatsRequest(heroId: HeroId, sinceUnixS: number): ApiRe
 }
 
 /**
+ * The Steam profiles of the authors of some builds, read for their persona names: one request for
+ * all of them (`account_ids` takes a comma-separated list).
+ *
+ * These are other players' accounts, shown in the game beside their builds. Like the build itself,
+ * the request counts against the asset budget (it reads what deadlock-api keeps, never Steam: no
+ * `refresh`), not against the budget of the player's own profile.
+ *
+ * @param accountIds - The authors, at least one.
+ * @returns The request.
+ */
+export function buildAuthorsRequest(accountIds: readonly number[]): ApiRequest {
+  return {
+    url: `${DEADLOCK_API_BASE_URL}/v1/players/steam?account_ids=${accountIds.map(String).join(',')}`,
+    endpoint: '/v1/players/steam',
+    family: 'assets',
+  };
+}
+
+/**
  * The latest version of one build of a hero: its name, description and item categories.
  *
  * The hero is mandatory: build ids are only unique for a hero, and the same id asked without it can

@@ -124,6 +124,7 @@
     "reminder": "Deadlock est un MOBA : adapte-toi à chaque partie. Certains builds populaires imposent un ordre d'achat strict, sans alternative ; reste attentif et achète ce que la partie demande.",
     "detail": {
       "back": "Retour aux builds",
+      "author": "par {{name}}",
       "updated": "Mis à jour le {{date}}",
       "notFound": "Ce build ne fait plus partie des builds les plus joués.",
       "notFoundHint": "La liste est mise à jour chaque jour avec les builds les plus joués."
@@ -146,7 +147,7 @@
       "tier": "Tier {{tier}}",
       "upgradesFrom": "Amélioration de",
       "imbue": "Capacité à imprégner",
-      "note": "Note de l’auteur",
+      "note": "Note de l’auteur :",
       "noDetails": "Pas encore de détails pour cet objet."
     },
     "endgame": "Objets de fin de partie"

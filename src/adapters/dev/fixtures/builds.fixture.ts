@@ -156,6 +156,9 @@ function category(
   };
 }
 
+/** The account of the author of a fixture build: its id plus 7 000 000, far from any player of the fixtures. */
+const AUTHOR_ACCOUNT_OFFSET = 7_000_000;
+
 /**
  * One build, wrapped as deadlock-api wraps it.
  *
@@ -175,7 +178,7 @@ function build(
     hero_build: {
       hero_id: PAIGE_HERO_ID,
       hero_build_id: buildId,
-      author_account_id: 100_000 + buildId,
+      author_account_id: AUTHOR_ACCOUNT_OFFSET + buildId,
       last_updated_timestamp: 1_796_700_000,
       publish_timestamp: 1_790_000_000,
       name,
@@ -350,6 +353,55 @@ export function createHeroBuildStatsFixture(): RawHeroBuildStatsRow[] {
     statsRow(900_006, 5_961, 4_862),
     statsRow(900_004, 8_231, 6_804),
   ];
+}
+
+/**
+ * The persona names of the authors of the fixture builds, invented for the demo. The author of Gun
+ * Paige has none, to show a build whose author is not named.
+ */
+const AUTHOR_NAMES: ReadonlyMap<number, string> = new Map([
+  [900_001 + AUTHOR_ACCOUNT_OFFSET, 'Inkwell'],
+  [900_003 + AUTHOR_ACCOUNT_OFFSET, 'Margin Notes'],
+  [900_004 + AUTHOR_ACCOUNT_OFFSET, 'Hardcover'],
+  [900_005 + AUTHOR_ACCOUNT_OFFSET, 'Bookmark'],
+]);
+
+/**
+ * Whether an account is the author of a fixture build: the Steam profile endpoint then answers with
+ * the authors' profiles rather than with the player's own.
+ *
+ * @param accountId - The account.
+ * @returns `true` for the author of any fixture build.
+ */
+export function isBuildAuthorFixture(accountId: number): boolean {
+  return (
+    BUILDS_BY_ID.has(accountId - AUTHOR_ACCOUNT_OFFSET) ||
+    accountId === DELETED_BUILD_ID + AUTHOR_ACCOUNT_OFFSET
+  );
+}
+
+/**
+ * Imitate what deadlock-api answers to `GET /v1/players/steam?account_ids=…` for the authors of the
+ * fixture builds: the profile of each author with a name, in the order asked.
+ *
+ * @param accountIds - The authors asked for.
+ * @returns The profiles (only the fields the app reads, and the URL every profile has).
+ */
+export function createBuildAuthorProfilesFixture(accountIds: readonly number[]): unknown[] {
+  return accountIds.flatMap((accountId) => {
+    const name = AUTHOR_NAMES.get(accountId);
+    return name === undefined
+      ? []
+      : [
+          {
+            account_id: accountId,
+            personaname: name,
+            avatar: null,
+            avatarmedium: null,
+            avatarfull: null,
+          },
+        ];
+  });
 }
 
 /**

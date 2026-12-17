@@ -15,15 +15,9 @@
    accented letters of the other European languages): the Cyrillic, Greek and Vietnamese letters of
    a Steam name are drawn in the system font instead, which keeps about 300 KB out of the
    installer. */
-@import '@fontsource/alegreya-sans/latin-500.css';
-@import '@fontsource/alegreya-sans/latin-ext-500.css';
-/* The italic of the text weight, for the notes the authors of the builds write on their items. */
-@import '@fontsource/alegreya-sans/latin-500-italic.css';
-@import '@fontsource/alegreya-sans/latin-ext-500-italic.css';
-@import '@fontsource/alegreya-sans/latin-700.css';
-@import '@fontsource/alegreya-sans/latin-ext-700.css';
-@import '@fontsource/alegreya-sc/latin-800.css';
-@import '@fontsource/alegreya-sc/latin-ext-800.css';
+/* Their faces (the text weight and its italic, the bold, and the titles' weight), WOFF2 only and
+   each with the range of letters of its subset: see `fonts.css`. */
+@import './fonts.css';
 
 @theme {
   --font-sans: 'Alegreya Sans', ui-sans-serif, system-ui, sans-serif;
@@ -72,6 +66,13 @@
      the teams are always written out beside the colour (legend, tooltips, feed). */
   --color-team-hidden-king: #f2c14e;
   --color-team-archmother: #5b9cf2;
+
+  /* The zip-line colours of the lanes in the map asset, used only inside the match replay to tie a
+     line of the feed or of the objectives to its lane: yellow for lane 1, blue for lane 3, green
+     for lane 4. They follow the map, not the theme; the name of the lane is written beside them. */
+  --color-lane-1: #f1cc30;
+  --color-lane-3: #29b1cc;
+  --color-lane-4: #59b247;
 }
 
 @layer base {

@@ -82,11 +82,11 @@ describe('ObjectivesHistory', () => {
     expect(lines[1]?.hasAttribute('aria-disabled')).toBe(false);
     // The owner team is in its colour, and the walker names the colour of its lane in that colour.
     expect(screen.getAllByText('Archmother')[0]?.className).toContain('text-team-archmother');
-    expect(screen.getByText('Yellow').style.color).toBe('rgb(241, 204, 48)');
+    expect(screen.getByText('Yellow').className).toContain('text-lane-1');
     // The shrine has no lane: its colour column stays, empty, so the names line up.
     const shrineColour = lines[1]?.querySelector<HTMLElement>('span.w-12');
     expect(shrineColour?.textContent).toBe('');
-    expect(shrineColour?.style.color).toBe('');
+    expect(shrineColour?.className).not.toContain('text-lane-');
   });
 
   it('writes the colour of each lane in the language of the app, in that colour', async () => {
@@ -105,9 +105,10 @@ describe('ObjectivesHistory', () => {
     ]);
     await renderHistory(view, 40, vi.fn(), 'fr');
 
-    expect(screen.getByText('Vert').style.color).toBe('rgb(89, 178, 71)');
-    expect(screen.getByText('Bleu').style.color).toBe('rgb(41, 177, 204)');
-    expect(screen.getByText('Jaune').style.color).toBe('rgb(241, 204, 48)');
+    // The colour of each lane is a token of the theme (`--color-lane-<id>`), named by its class.
+    expect(screen.getByText('Vert').className).toContain('text-lane-4');
+    expect(screen.getByText('Bleu').className).toContain('text-lane-3');
+    expect(screen.getByText('Jaune').className).toContain('text-lane-1');
   });
 
   it('a match without destroyed objective shows the empty sentence', async () => {

@@ -141,7 +141,7 @@ describe('LiveFeed', () => {
     expect(walkerLine?.textContent).toBe('0:30Archmother lost Walker');
     // The walker has a lane, so a dot in the colour of lane 1; the shrine has none.
     const dot = walkerLine?.querySelector<HTMLElement>('[data-lane-dot]');
-    expect(dot?.style.backgroundColor).toBe('rgb(241, 204, 48)');
+    expect(dot?.className).toContain('bg-lane-1');
     const shrineLine = screen.getByText('Hidden King').closest('li');
     expect(shrineLine?.querySelector('[data-lane-dot]')).toBeNull();
   });

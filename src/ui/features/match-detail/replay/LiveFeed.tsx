@@ -21,7 +21,7 @@ import {
   type FeedEvent,
   type ReplayData,
 } from './replay-model';
-import { LANE_COLOR, TEAM_TEXT } from './team-style';
+import { LANE_FILL, TEAM_TEXT } from './team-style';
 
 /** The props of {@link LiveFeed}. */
 export interface LiveFeedProps {
@@ -128,8 +128,7 @@ const FeedList = memo(function FeedList({ lines }: { readonly lines: readonly Fe
               <span
                 aria-hidden="true"
                 data-lane-dot
-                className="size-2 shrink-0 rounded-full"
-                style={{ backgroundColor: LANE_COLOR[laneId] }}
+                className={`size-2 shrink-0 rounded-full ${LANE_FILL[laneId]}`}
               />
             )}
             <span className="truncate">

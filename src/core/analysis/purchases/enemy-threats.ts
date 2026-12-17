@@ -25,6 +25,7 @@
 import type { MatchContext, PlayerContext } from '../match-context';
 import { statAt } from '../match-context';
 import { finalStat } from '../metric';
+import { median } from '../statistics';
 import type { DamageByKind, MatrixFacts } from './matrix-facts';
 import type { HeroAverage } from './purchase-reference';
 import {
@@ -101,23 +102,6 @@ function sustainOf(player: PlayerContext): number | null {
   const healing = finalStat(player, 'player_healing');
   const barrier = finalStat(player, 'player_barriering');
   return healing === null || barrier === null ? null : healing + barrier;
-}
-
-/**
- * The median of a list of numbers.
- *
- * @param values - The numbers; not modified.
- * @returns Their median, or `null` for an empty list.
- */
-function median(values: readonly number[]): number | null {
-  if (values.length === 0) {
-    return null;
-  }
-  const sorted = values.toSorted((first, second) => first - second);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1
-    ? (sorted[middle] ?? null)
-    : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
 }
 
 /**
@@ -235,7 +219,8 @@ export function findThreats(
 ): readonly EnemyThreat[] {
   const everyone = [context.tracked, ...context.teammates, ...context.enemies];
   const sustains = everyone.map(sustainOf).filter((value): value is number => value !== null);
-  const sustainMedian = median(sustains);
+  // No player with a known sustain (an archive without the figures): no median to compare with.
+  const sustainMedian = sustains.length === 0 ? null : median(sustains);
   const topEnemySustain = Math.max(
     0,
     ...context.enemies.map(sustainOf).filter((value): value is number => value !== null),

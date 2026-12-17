@@ -16,7 +16,7 @@ import type { MapLaneId, ObjectiveKind } from '../../../../core/match-map/map-ob
 import type { TeamIdentity } from '../../../../core/match-map/team-identity';
 import { formatGameTime } from '../analysis-format';
 import { objectiveHistory, type ReplayData } from './replay-model';
-import { LANE_COLOR, TEAM_TEXT } from './team-style';
+import { LANE_TEXT, TEAM_TEXT } from './team-style';
 
 /** The translation key of the name of the colour of each lane (yellow, blue, green). */
 const LANE_COLOUR_KEY = {
@@ -84,8 +84,7 @@ const HistoryLine = memo(function HistoryLine({
             The column keeps its width on a line without a lane, so the names stay aligned. */}
         <span
           data-lane-colour={lane ?? undefined}
-          className="w-12 shrink-0"
-          style={lane === null ? undefined : { color: LANE_COLOR[lane] }}
+          className={`w-12 shrink-0 ${lane === null ? '' : LANE_TEXT[lane]}`}
         >
           {lane === null ? null : t(LANE_COLOUR_KEY[lane])}
         </span>

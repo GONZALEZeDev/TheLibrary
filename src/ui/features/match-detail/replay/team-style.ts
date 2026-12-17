@@ -37,12 +37,20 @@ export const TEAM_LOGO: Readonly<Record<TeamIdentity, GameIconId>> = {
 };
 
 /**
- * The zip-line colour of each lane in the map asset: yellow for lane 1, blue for lane 3, green for
- * lane 4. Keyed by lane id because the order of the map's lanes follows their first point, not
- * their number, so a colour must never be derived from that order.
+ * The fill class of each lane: the zip-line colour of the lane in the map asset (yellow for lane 1,
+ * blue for lane 3, green for lane 4), a token of the theme (`--color-lane-<id>`). Keyed by lane id
+ * because the order of the map's lanes follows their first point, not their number, so a colour must
+ * never be derived from that order.
  */
-export const LANE_COLOR: Readonly<Record<MapLaneId, string>> = {
-  1: '#F1CC30',
-  3: '#29b1cc',
-  4: '#59b247',
+export const LANE_FILL: Readonly<Record<MapLaneId, string>> = {
+  1: 'bg-lane-1',
+  3: 'bg-lane-3',
+  4: 'bg-lane-4',
+};
+
+/** The text colour class of each lane (see {@link LANE_FILL}). */
+export const LANE_TEXT: Readonly<Record<MapLaneId, string>> = {
+  1: 'text-lane-1',
+  3: 'text-lane-3',
+  4: 'text-lane-4',
 };

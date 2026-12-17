@@ -922,8 +922,25 @@ describe('GameAssetService', () => {
 });
 
 describe('GameAssetService hand-kept game data', () => {
+  /**
+   * Keep a latest game version in the cache, in place of the fixture's, for the start of a test.
+   *
+   * @param cache - The cache of the service under test.
+   * @param build - The latest game version to keep.
+   */
+  async function keepLatestBuild(cache: ApiCacheRepository, build: number) {
+    await cache.put('game-version', {
+      payloadJson: JSON.stringify([build]),
+      fetchedAt: START,
+      expiresAt: START + 7 * DAY,
+    });
+  }
+
   it('tells the log once per session that the game is at a later build than the hand-kept data', async () => {
-    const { assets, logger } = await setUp();
+    const { assets, cache, logger } = await setUp();
+    // One build past the checked one, whatever the checked build is raised to.
+    const laterBuild = GAME_DATA_BUILD + 1;
+    await keepLatestBuild(cache, laterBuild);
 
     await assets.latestGameVersion();
     await assets.latestGameVersion();
@@ -934,9 +951,18 @@ describe('GameAssetService hand-kept game data', () => {
         level: 'warn',
         scope: 'game-data',
         message: 'The hand-kept game data was checked against an earlier game build',
-        context: { checkedBuild: GAME_DATA_BUILD, latestBuild: LATEST_VERSION },
+        context: { checkedBuild: GAME_DATA_BUILD, latestBuild: laterBuild },
       },
     ]);
+  });
+
+  it('writes nothing in the log when the hand-kept data was checked against the latest build', async () => {
+    const { assets, cache, logger } = await setUp();
+    await keepLatestBuild(cache, GAME_DATA_BUILD);
+
+    await assets.latestGameVersion();
+
+    expect(logger.entries.filter((entry) => entry.scope === 'game-data')).toEqual([]);
   });
 });
 

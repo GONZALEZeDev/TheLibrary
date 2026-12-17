@@ -21,9 +21,9 @@
 
 /**
  * The client version (the game build, as deadlock-api numbers it) the hand-kept tables were last
- * checked against: October 2026.
+ * checked against: December 2026.
  */
-export const GAME_DATA_BUILD = 6722;
+export const GAME_DATA_BUILD = 6899;
 
 /** Whether the hand-kept tables were checked against the build the game is at. */
 export type HandKeptDataStatus =

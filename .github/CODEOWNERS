@@ -1,0 +1,38 @@
+# Code owners: GitHub asks them to review every pull request that touches their files.
+# The review is mandatory only while the ruleset of `main` requires a review from the code owners.
+# The last matching pattern wins, so the sensitive paths below stay listed on their own: when the
+# project gains maintainers, `*` can name them while these paths keep the owner as reviewer.
+
+# Everything, by default.
+*                                   @GONZALEZeDev
+
+# CI, release and Renovate workflows, issue forms, and this file.
+/.github/                           @GONZALEZeDev
+
+# Release tooling: version files, latest.json, third-party notices.
+/scripts/                           @GONZALEZeDev
+
+# Desktop shell: the updater's public key, the Content Security Policy, the window capabilities,
+# the navigation guard and the native plugins.
+/src-tauri/tauri.conf.json          @GONZALEZeDev
+/src-tauri/tauri.dev.conf.json      @GONZALEZeDev
+/src-tauri/capabilities/            @GONZALEZeDev
+/src-tauri/src/                     @GONZALEZeDev
+/src-tauri/Cargo.toml               @GONZALEZeDev
+/src-tauri/Cargo.lock               @GONZALEZeDev
+
+# Adapters that reach the system: Steam sign-in, updates, files, HTTP.
+/src/adapters/tauri/                @GONZALEZeDev
+
+# Dependencies and the supply-chain policies of pnpm.
+/package.json                       @GONZALEZeDev
+/pnpm-lock.yaml                     @GONZALEZeDev
+/pnpm-workspace.yaml                @GONZALEZeDev
+
+# Database schema: a released migration is never edited.
+/migrations/                        @GONZALEZeDev
+
+# Security, privacy and code signing commitments.
+/SECURITY.md                        @GONZALEZeDev
+/PRIVACY.md                         @GONZALEZeDev
+/CODE_SIGNING_POLICY.md             @GONZALEZeDev

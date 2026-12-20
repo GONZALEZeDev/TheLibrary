@@ -1,0 +1,88 @@
+# Issue form for a problem in the app: the version and the log are what the maintainers need first.
+# GitHub renders this file as a form at "New issue" (https://docs.github.com/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms).
+name: Bug report
+description: Something in TheLibrary does not work, crashes or shows wrong figures.
+title: '[Bug] '
+labels: ['bug', 'needs triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem! Everything you write here is **public**.
+
+        **Do not paste personal data**: no Steam id or profile link, no account id, no Windows path that shows your user name (replace `C:\Users\YourName\…` with `%USERPROFILE%\…`), no screenshot showing your Steam name if you would rather keep it private.
+
+        A security problem? Do not open an issue: follow [SECURITY.md](https://github.com/GONZALEZeDev/TheLibrary/blob/main/SECURITY.md) instead.
+
+  - type: input
+    id: version
+    attributes:
+      label: Version of TheLibrary
+      description: Shown in Settings → About.
+      placeholder: 'e.g. 0.2.2'
+    validations:
+      required: true
+
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: 'e.g. Windows 11 24H2'
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options:
+        - Installation or update
+        - Steam sign-in
+        - Synchronisation of the matches
+        - Dashboard
+        - Matches or match detail
+        - Review
+        - Paige or Builds
+        - Settings
+        - Somewhere else
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead. For a wrong figure, name the match (its date and result are enough, no match link needed) and the value you expected.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. See …
+    validations:
+      required: false
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        Settings → Diagnostics → **Open the log folder**, then drag `TheLibrary.log` here, or paste its last lines between two lines of three backticks (```). For a problem you can repeat, turn on **Detailed log** first, repeat it, then attach the log (and turn it off again).
+        **Read it before you send it**: replace your Windows user name in any path, and remove any Steam or account id you find.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I searched the existing issues and found none about this problem.
+          required: true
+        - label: I removed every personal data (Steam id, account id, Windows user name) from this report and its attachments.
+          required: true

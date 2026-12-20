@@ -1,0 +1,10 @@
+# Settings of the "New issue" page: only the forms of this folder, plus links for what does not
+# belong in a public issue.
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/GONZALEZeDev/TheLibrary/security/advisories/new
+    about: Please report security problems privately, never in a public issue (see SECURITY.md).
+  - name: Problem with the match data itself
+    url: https://deadlock-api.com
+    about: TheLibrary only shows what deadlock-api.com collected. A missing match is usually not a bug of the app.

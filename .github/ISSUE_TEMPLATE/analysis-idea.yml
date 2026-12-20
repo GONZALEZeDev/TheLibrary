@@ -1,0 +1,68 @@
+# Issue form for an idea that would improve the analysis of a Paige player's matches.
+# It asks for the reasoning of a player (what to look at, why, how to tell good from bad) rather
+# than for code, so that any Paige player can contribute.
+name: Analysis idea
+description: Suggest something TheLibrary should measure, compare or advise about Paige's play.
+title: '[Idea] '
+labels: ['enhancement', 'needs triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve the analysis! Everything you write here is **public**.
+
+        **Do not paste personal data**: no Steam id or profile link, no account id, no screenshot showing a Steam name you would rather keep private. To point at a match, describe it (date, rank, result) instead of linking it.
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should TheLibrary look at?
+      description: The habit, moment of the match or decision you would like the analysis to check.
+      placeholder: 'e.g. whether Paige uses her ultimate while the enemy team is grouped in a teamfight'
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why does it matter for a Paige player?
+      description: What a player gains by improving it, and what it costs to get it wrong.
+    validations:
+      required: true
+
+  - type: textarea
+    id: measure
+    attributes:
+      label: How would you tell good play from bad play?
+      description: A threshold, a comparison (with your rank, the tier above, your own habits) or a rule of thumb you use. Approximate is fine.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: playstyle
+    attributes:
+      label: Which Paige builds does it apply to?
+      options:
+        - Every build
+        - Support builds
+        - Damage builds
+        - Not sure
+    validations:
+      required: false
+
+  - type: input
+    id: rank
+    attributes:
+      label: Your rank (optional)
+      description: Helps weigh the advice; leave it empty if you prefer.
+      placeholder: 'e.g. Archon'
+    validations:
+      required: false
+
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources or examples (optional)
+      description: A guide, a video or statistics that support the idea. Links to public content only.
+    validations:
+      required: false

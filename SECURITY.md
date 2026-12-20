@@ -6,7 +6,7 @@ Only the latest release of TheLibrary receives security fixes.
 
 ## Reporting a vulnerability
 
-Please **do not open a public issue**. Use GitHub's private vulnerability reporting instead: open the repository's **Security** tab and click **Report a vulnerability**, or go straight to the [private report form](https://github.com/GONZALEZeDev/TheLibrary/security/advisories/new). Only the maintainer and you can read the report. Include the affected version, the steps to reproduce and the impact you observed. Logs or screenshots may hold your Steam account id or your Windows user name: remove them unless they are needed to understand the problem.
+Please **do not open a public issue**. Use GitHub's private vulnerability reporting instead: open the repository's **Security** tab and click **Report a vulnerability**, or go straight to the [private report form](https://github.com/GONZALEZeDev/TheLibrary/security/advisories/new). Only the maintainer and you can read the report. Include the affected version, the steps to reproduce and the impact you observed. The app keeps your account id, your Steam id and your Windows user name out of its log, but a screenshot may show your Steam profile or a Windows path: hide them unless they are needed to understand the problem.
 
 You should receive an acknowledgement within 7 days. Once the issue is confirmed, a fix is prepared privately and released as soon as possible, and you are credited in the release notes unless you prefer otherwise.
 

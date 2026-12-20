@@ -6,7 +6,7 @@ TheLibrary is a desktop app that runs on your PC. It has no server of its own, n
 
 - **Your Steam account id and public profile** (name and avatar), once you link your account. The app never sees your Steam password: you sign in on Steam's own page, in your browser.
 - **Your match history and the detail of your Paige matches**, downloaded from deadlock-api.com, with the analysis the app computes from them.
-- **Your settings** (language, storage limit, detailed log switch) and **log files**, which help understand a problem. The logs never contain a password or a secret; they may contain your account id and match ids.
+- **Your settings** (language, storage limit, detailed log switch) and **log files**, which help understand a problem. The logs never contain a password, a secret, your account id, your Steam id or your Windows user name; they may contain match ids, which are public.
 
 These files live in your Windows user folders only:
 
@@ -29,7 +29,7 @@ Like any web request, these send your IP address to the host, and the requests t
 
 ## Sharing logs
 
-The log files stay on your PC. If you send them with a bug report (Settings → Diagnostics → open the log folder), know that they may contain your account id and match ids.
+The log files stay on your PC. If you send them with a bug report (Settings → Diagnostics → open the log folder), know that they contain the ids of the matches they mention. The app replaces your account id, your Steam id and your Windows user name before it writes a line, even in the text of an error.
 
 ## Contact
 

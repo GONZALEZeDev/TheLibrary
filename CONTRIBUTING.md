@@ -10,7 +10,7 @@ You do not need to write code to help: most of the analysis comes from what Paig
 - **An idea for the analysis** (something to measure, compare or advise): open an [analysis idea](https://github.com/GONZALEZeDev/TheLibrary/issues/new?template=analysis-idea.yml).
 - **A security problem**: never in a public issue; follow [SECURITY.md](SECURITY.md).
 
-Issues are public. Never paste personal data in them: no Steam id or profile link, no account id, and no Windows path that shows your user name (`C:\Users\YourName\…`). The log may contain such paths: read it before you attach it.
+Issues are public. Never paste personal data in them: no Steam id or profile link, no account id, and no Windows path that shows your user name (`C:\Users\YourName\…`). The app replaces them in its log, but a screenshot or a text you copied yourself may still show them: read what you attach.
 
 ## Getting started
 

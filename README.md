@@ -2,7 +2,7 @@
 
 A desktop companion for [Deadlock](https://store.steampowered.com/app/1422450/Deadlock/) players who main **Paige**: after every match, see what went well, what to work on, and how you progress over time.
 
-> **Status: beta.** TheLibrary is usable and updates itself; expect rough edges, and please report them in the [issues](https://github.com/GONZALEZeDev/TheLibrary/issues).
+> **Status: beta.** TheLibrary is usable and updates itself; expect rough edges, and please report them with a [bug report](https://github.com/GONZALEZeDev/TheLibrary/issues/new?template=bug-report.yml). Ideas to improve the analysis are welcome too: see [Contributing](#contributing).
 
 TheLibrary is a free, open-source fan project (MIT). It is **not affiliated with or endorsed by Valve**. Deadlock is a trademark of Valve Corporation; all game content belongs to Valve.
 
@@ -53,13 +53,20 @@ Match data comes from the community-run [deadlock-api.com](https://deadlock-api.
 
 The licences of the software TheLibrary includes are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## Contributing
+
+You do not need to write code to help: Paige players who report problems and suggest what the analysis should look at make the app better.
+
+- **Report a bug** with the [bug report form](https://github.com/GONZALEZeDev/TheLibrary/issues/new?template=bug-report.yml): the version of the app (Settings → About) and the log (Settings → Diagnostics) help most.
+- **Suggest an analysis idea** with the [analysis idea form](https://github.com/GONZALEZeDev/TheLibrary/issues/new?template=analysis-idea.yml).
+- **Report a security problem** privately, as described in [SECURITY.md](SECURITY.md), never in a public issue.
+- **Contribute code**: read [CONTRIBUTING.md](CONTRIBUTING.md), then open a pull request.
+
+Issues are public: never paste your Steam id, your account id or a Windows path that shows your user name. Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Development
 
-Prerequisites (Windows 10/11):
-
-- [Node.js](https://nodejs.org/) 26 and [pnpm](https://pnpm.io/) 12.11.2 (`npm install --global pnpm@12.11.2`)
-- [Rust](https://rustup.rs/) stable (1.90 or later) with the MSVC toolchain and the "Desktop development with C++" workload of Visual Studio Build Tools
-- The Microsoft Edge WebView2 runtime (preinstalled on Windows 11)
+The prerequisites (Node.js, pnpm, and Rust for the desktop app) are listed in [CONTRIBUTING.md](CONTRIBUTING.md#getting-started).
 
 ```bash
 pnpm install        # install dependencies (dependency install scripts are blocked by default)
@@ -100,13 +107,13 @@ TheLibrary/
 │   └── icons/              App icons in every size Windows and the installer use
 ├── migrations/             The SQLite database schema, one numbered file per change
 ├── scripts/                check-dev-code.ts (no development code in a release) and release/ (release tooling)
-├── .github/                CI, release and API canary workflows, Renovate settings
+├── .github/                CI, release and API canary workflows, Renovate settings, issue forms, code owners
 ├── docs/adr/               Architecture decision records: why each main choice was made
 ├── assets/                 The source drawing of the app icon
 └── types/                  Type declarations for a tool that ships none
 ```
 
-At the root you also find the build and tooling configuration (`package.json`, `vite.config.ts`, `tsconfig*.json`, `eslint.config.js`…) and the documents for players and contributors: the changelogs in English and French, [CONTRIBUTING.md](CONTRIBUTING.md), [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md), the [code signing policy](CODE_SIGNING_POLICY.md) and the [third-party notices](THIRD_PARTY_NOTICES.md).
+At the root you also find the build and tooling configuration (`package.json`, `vite.config.ts`, `tsconfig*.json`, `eslint.config.js`…) and the documents for players and contributors: the changelogs in English and French, [CONTRIBUTING.md](CONTRIBUTING.md), the [code of conduct](CODE_OF_CONDUCT.md), [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md), the [code signing policy](CODE_SIGNING_POLICY.md) and the [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ### How the pieces fit together
 

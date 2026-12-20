@@ -38,6 +38,10 @@ jobs:
     name: Build the installer
     runs-on: windows-latest
     timeout-minutes: 90
+    # The updater's signing secrets are secrets of this environment, not of the repository: its
+    # deployment rule admits only the release tags, so a workflow run from any branch, a pull
+    # request included, cannot read them, even when written by someone who may push a branch.
+    environment: release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

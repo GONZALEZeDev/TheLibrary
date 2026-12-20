@@ -1,6 +1,32 @@
 # Contributing to TheLibrary
 
-Thanks for your interest! This guide explains how the code is organised and the rules every change follows. The reasons behind the key technical choices are recorded in [docs/adr](docs/adr).
+Thanks for your interest! This guide explains how to report a problem, how the code is organised and the rules every change follows. The reasons behind the key technical choices are recorded in [docs/adr](docs/adr). Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Reporting a problem or suggesting an idea
+
+You do not need to write code to help: most of the analysis comes from what Paige players know about the hero.
+
+- **A bug** (a crash, a wrong figure, a failed synchronisation): open a [bug report](https://github.com/GONZALEZeDev/TheLibrary/issues/new?template=bug-report.yml) with the version of the app (Settings → About) and, if you can, the log (Settings → Diagnostics → Open the log folder).
+- **An idea for the analysis** (something to measure, compare or advise): open an [analysis idea](https://github.com/GONZALEZeDev/TheLibrary/issues/new?template=analysis-idea.yml).
+- **A security problem**: never in a public issue; follow [SECURITY.md](SECURITY.md).
+
+Issues are public. Never paste personal data in them: no Steam id or profile link, no account id, and no Windows path that shows your user name (`C:\Users\YourName\…`). The log may contain such paths: read it before you attach it.
+
+## Getting started
+
+Prerequisites (Windows 10/11):
+
+- [Node.js](https://nodejs.org/) 26 and [pnpm](https://pnpm.io/) 12 (`npm install --global pnpm@12`). pnpm then switches by itself to the exact version pinned in the `packageManager` field of `package.json`.
+- [Rust](https://rustup.rs/) stable (1.90 or later) with the MSVC toolchain and the "Desktop development with C++" workload of Visual Studio Build Tools, for the desktop app only: `pnpm dev` runs without it.
+- The Microsoft Edge WebView2 runtime (preinstalled on Windows 11).
+
+Then fork the repository, clone your fork, and run:
+
+```bash
+pnpm install        # dependency install scripts are blocked unless allowed in pnpm-workspace.yaml
+pnpm dev            # UI only, in the browser, on synthetic data (http://localhost:1420)
+pnpm check          # type-check + lint + format check + tests
+```
 
 ## Architecture in one picture
 
@@ -47,10 +73,13 @@ These rules are enforced by ESLint: a forbidden import fails `pnpm lint` and CI.
 
 ## Workflow
 
-1. Create a branch from `main`.
-2. Write the test first, then the code.
-3. Run `pnpm check`, `pnpm build` and `pnpm check:dev-code` (and, if you touched `src-tauri/`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` from `src-tauri/`; the Rust code embeds the `dist/` folder that `pnpm build` produces, so build the frontend first). CI runs the same checks, plus the dependency audits (`pnpm audit`, `cargo audit`).
-4. Open a pull request describing the change and how you tested it. CI must be green.
+1. For anything bigger than a small fix, open or comment on an issue first, so that we agree on the approach before you spend time on it.
+2. Create a branch from `main` in your fork.
+3. Write the test first, then the code.
+4. Run `pnpm check`, `pnpm build` and `pnpm check:dev-code` (and, if you touched `src-tauri/`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` from `src-tauri/`; the Rust code embeds the `dist/` folder that `pnpm build` produces, so build the frontend first). CI runs the same checks, plus the dependency audits (`pnpm audit`, `cargo audit`).
+5. Open a pull request against `main` and fill in its template: what changes, why, and how you tested it.
+
+Every pull request needs a green CI and the approval of a code owner ([.github/CODEOWNERS](.github/CODEOWNERS)) before it is merged: contributions reach `main` only through a pull request. The workflows of a pull request from a fork wait for the maintainer's approval before they run, and they never receive the secrets of the repository. Releases are tagged by the maintainer only.
 
 ## Adding a metric
 

@@ -30,13 +30,13 @@ TheLibrary/
 │   └── icons/              Icônes de l'application, dans toutes les tailles utilisées par Windows et l'installateur
 ├── migrations/             Schéma de la base SQLite, un fichier numéroté par changement
 ├── scripts/                check-dev-code.ts (aucun code de développement dans une version publiée) et release/ (outils de publication)
-├── .github/                Workflows de CI, de publication et du canari de l'API, réglages de Renovate
+├── .github/                Workflows de CI, de publication et du canari de l'API, réglages de Renovate, formulaires d'issue, responsables du code
 ├── docs/adr/               Décisions d'architecture : pourquoi chaque choix principal a été fait
 ├── assets/                 Le dessin source de l'icône de l'application
 └── types/                  Déclarations de types pour un outil qui n'en fournit pas
 ```
 
-À la racine se trouvent aussi la configuration de la compilation et des outils (`package.json`, `vite.config.ts`, `tsconfig*.json`, `eslint.config.js`…) et les documents destinés aux joueurs et aux contributeurs : les journaux des modifications en anglais et en français, [CONTRIBUTING.md](../CONTRIBUTING.md), [PRIVACY.md](../PRIVACY.md), [SECURITY.md](../SECURITY.md), la [politique de signature du code](../CODE_SIGNING_POLICY.md) et les [mentions des logiciels tiers](../THIRD_PARTY_NOTICES.md).
+À la racine se trouvent aussi la configuration de la compilation et des outils (`package.json`, `vite.config.ts`, `tsconfig*.json`, `eslint.config.js`…) et les documents destinés aux joueurs et aux contributeurs : les journaux des modifications en anglais et en français, [CONTRIBUTING.md](../CONTRIBUTING.md), le [code de conduite](../CODE_OF_CONDUCT.md), [PRIVACY.md](../PRIVACY.md), [SECURITY.md](../SECURITY.md), la [politique de signature du code](../CODE_SIGNING_POLICY.md) et les [mentions des logiciels tiers](../THIRD_PARTY_NOTICES.md).
 
 ## Comment les pièces s'assemblent
 

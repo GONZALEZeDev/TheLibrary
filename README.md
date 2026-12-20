@@ -1,3 +1,5 @@
+<img width="2600" height="900" alt="logo_thelibrary" src="https://github.com/user-attachments/assets/a2695e4c-9a6d-4ee3-ad43-cf8c912dde2c" />
+
 # TheLibrary
 
 A desktop companion for [Deadlock](https://store.steampowered.com/app/1422450/Deadlock/) players who main **Paige**: after every match, see what went well, what to work on, and how you progress over time.

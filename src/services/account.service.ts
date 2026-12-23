@@ -344,7 +344,7 @@ export class AccountService {
     if (outcome.kind !== 'signed_in') {
       return outcome;
     }
-    if (previous !== null && previous.accountId === outcome.accountId) {
+    if (previous?.accountId === outcome.accountId) {
       return this.#linkAgain(previous);
     }
     return this.#linkNew(outcome.accountId, previous);

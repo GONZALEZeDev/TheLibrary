@@ -17,7 +17,7 @@ Issues are public. Never paste personal data in them: no Steam id or profile lin
 Prerequisites (Windows 10/11):
 
 - [Node.js](https://nodejs.org/) 26 and [pnpm](https://pnpm.io/) 12 (`npm install --global pnpm@12`). pnpm then switches by itself to the exact version pinned in the `packageManager` field of `package.json`.
-- [Rust](https://rustup.rs/) stable (1.90 or later) with the MSVC toolchain and the "Desktop development with C++" workload of Visual Studio Build Tools, for the desktop app only: `pnpm dev` runs without it.
+- [Rust](https://rustup.rs/) stable (1.94 or later) with the MSVC toolchain and the "Desktop development with C++" workload of Visual Studio Build Tools, for the desktop app only: `pnpm dev` runs without it.
 - The Microsoft Edge WebView2 runtime (preinstalled on Windows 11).
 
 Then fork the repository, clone your fork, and run:

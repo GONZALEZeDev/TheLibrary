@@ -10,6 +10,25 @@ Ajouts, Modifications, Corrections et Suppressions.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+### Ajouts
+
+- Le bloc Support d'une partie s'ouvre sur tes totaux de toute la partie : les soins et la protection apportés à tes alliés, bien séparés, et les soins empêchés.
+- Le bloc Support montre aussi les dégâts de Captivating Read (plus tu en fais, plus tu as piégé d'ennemis dedans), et les dégâts et soins de Rallying Charge (plus d'ennemis étourdis, plus d'alliés soutenus), à côté de ce que tu fais d'habitude.
+- Le bloc Support dit ta part dans les combats : combien de tes kills et assists ont été faits avec un allié à moins de 25 m, en escarmouche et en combat d'équipe. Ces nombres sont marqués « ≈ » car ce sont des estimations : le jeu ne dit pas à quels kills correspondent tes assists.
+- Le détail d'un build montre l'ordre des compétences écrit par son auteur.
+- L'onglet Dégâts et build d'une partie montre l'ordre dans lequel tu as débloqué et amélioré tes compétences, avec les temps.
+- Les objets populaires de l'onglet Builds nomment la capacité dans laquelle ils sont le plus souvent imprégnés, avec sa part. Les autres choix s'affichent au survol de l'objet.
+
+### Modifications
+
+- Après la mise à jour, tes parties archivées sont analysées à nouveau une fois, en arrière-plan, pour ajouter ces chiffres.
+
+### Corrections
+
+- Le moteur de base de données passe à une version qui corrige une faille de sécurité de SQLite (CVE-2026-119375).
+
 ## [0.2.2] - 2026-12-17
 
 ### Ajouts

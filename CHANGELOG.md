@@ -10,6 +10,25 @@ Fixed and Removed.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+### Added
+
+- The Support block of a match opens with your totals over the whole match: the healing and the protection you gave to your allies, clearly apart, and the healing you prevented.
+- The Support block also shows the damage of Captivating Read (the more you deal, the more enemies you trapped in it), and the damage and healing of Rallying Charge (more enemies stunned, more allies supported), next to what you usually do.
+- The Support block tells your part in the fights: how many of your kills and assists were made with an ally within 25 m, in skirmishes and in team fights. These counts are marked "≈" because they are estimates: the game does not say which kills your assists were for.
+- The detail of a build shows the ability order its author wrote.
+- The Damage & build tab of a match shows the order you unlocked and upgraded your abilities in, with the times.
+- The popular items of the Builds tab name the ability they are most often imbued into, with its share. The other choices show when the item is hovered.
+
+### Changed
+
+- After the update, your archived matches are analysed again once, in the background, to add these figures.
+
+### Fixed
+
+- The database engine is updated to a version that fixes a security flaw in SQLite (CVE-2026-119375).
+
 ## [0.2.2] - 2026-12-17
 
 ### Added

@@ -13,14 +13,16 @@
  *    played), her matches and the matches each item was bought in (which give the popular items);
  * 2. the builds themselves, one by one from the most played, skipping those deadlock-api no longer
  *    holds, until five are found or ten were tried;
- * 3. the persona names of their authors, in one request. A name is a detail: when that request
- *    fails, the page is kept without the names rather than failed (a warning is logged).
+ * 3. the details, at the same time: the persona names of the authors (one request) and the abilities
+ *    the popular items are imbued into (one request). The page is useful without them: when one of
+ *    these requests fails or is refused, the page is kept without what it gives (a warning is
+ *    logged).
  *
  * The statistics come first because they are the requests that may be refused (their budget is
  * shared with the review): a refused one then fails the refresh before any build is looked up, and
  * the asset budget, shared with the match pages, is not spent for nothing.
  *
- * Any request that fails or is refused fails the whole refresh, and the page kept is served: a page
+ * Any other request that fails or is refused fails the whole refresh, and the page kept is served: a page
  * is never half-refreshed. The cache holds ids and numbers only; the names, costs, images and tags
  * of the items come from the item catalogue when the page is read, so a catalogue refreshed after a
  * patch renames them without downloading the builds again.
@@ -31,8 +33,10 @@ import { z } from 'zod';
 import {
   buildsPeriodStart,
   endgameInventory,
+  popularImbueShares,
   popularItemGrid,
   popularPickRates,
+  type ItemImbueShare,
   type ItemPickRate,
   type PopularItemRow,
 } from '../core/builds/build-rules';
@@ -85,6 +89,8 @@ export interface BuildsPageData {
   readonly heroMatches: number;
   /** The popular items with their pick rates, the most bought first. */
   readonly popular: readonly ItemPickRate[];
+  /** The abilities the popular items are imbued into; empty when they are not known. */
+  readonly imbues: readonly ItemImbueShare[];
   /** The most played builds, the most played first. */
   readonly builds: readonly RankedBuild[];
 }
@@ -128,6 +134,7 @@ export type BuildsApi = Pick<
   | 'fetchHeroSample'
   | 'fetchPopularItems'
   | 'fetchBuildAuthorNames'
+  | 'fetchItemImbues'
 >;
 
 /** What {@link BuildsPageService} needs. */
@@ -159,6 +166,13 @@ const cachedPageSchema: z.ZodType<BuildsPageData[]> = z
       periodStartUnixS: z.int(),
       heroMatches: z.int().nonnegative(),
       popular: z.array(z.object({ itemId: z.int().positive(), pickRate: z.number().min(0) })),
+      imbues: z.array(
+        z.object({
+          itemId: z.int().positive(),
+          abilityId: z.int().positive(),
+          share: z.number().min(0).max(1),
+        }),
+      ),
       // A build as the parser makes it, plus how much it was played and the name of its author.
       builds: z.array(
         heroBuildSchema.and(
@@ -174,14 +188,14 @@ const cachedPageSchema: z.ZodType<BuildsPageData[]> = z
   .length(1);
 
 /**
- * Give every build of a kept page no author, where it has none: what a page kept by a version of the
- * app that did not know the authors lacks. Anything that is not such a page is returned as it is,
- * for the schema to refuse.
+ * Complete a page kept by an earlier version of the app with what that version did not know: no
+ * author and no ability order for its builds, no imbue for its popular items. What the page holds is
+ * kept, and anything that is not such a page is returned as it is, for the schema to refuse.
  *
  * @param payload - The kept payload.
- * @returns The payload, its builds completed.
+ * @returns The payload, completed.
  */
-function withoutAuthors(payload: unknown): unknown {
+function completeLegacyPage(payload: unknown): unknown {
   if (!Array.isArray(payload)) {
     return payload;
   }
@@ -191,11 +205,12 @@ function withoutAuthors(payload: unknown): unknown {
     }
     const { builds } = page;
     return {
+      imbues: [],
       ...page,
       builds: Array.isArray(builds)
         ? builds.map((build: unknown) =>
             typeof build === 'object' && build !== null
-              ? { authorAccountId: null, authorName: null, ...build }
+              ? { authorAccountId: null, authorName: null, abilityOrder: [], ...build }
               : build,
           )
         : builds,
@@ -204,12 +219,12 @@ function withoutAuthors(payload: unknown): unknown {
 }
 
 /**
- * Schema of a page kept by a version of the app that did not know the authors of the builds: its
- * builds read as builds without an author. The cache rules serve such a page only while a new one
- * cannot be downloaded, so the names show as soon as the page is downloaded again.
+ * Schema of a page kept by an earlier version of the app (see {@link completeLegacyPage}). The cache
+ * rules serve such a page only while a new one cannot be downloaded, so what it lacks shows as soon
+ * as the page is downloaded again.
  */
 const legacyCachedPageSchema: z.ZodType<BuildsPageData[]> = z.preprocess(
-  withoutAuthors,
+  completeLegacyPage,
   cachedPageSchema,
 );
 
@@ -295,7 +310,7 @@ export class BuildsPageService {
     return {
       periodStartUnixS: data.periodStartUnixS,
       heroMatches: data.heroMatches,
-      popularRows: popularItemGrid(data.popular, byId),
+      popularRows: popularItemGrid(data.popular, byId, data.imbues),
       builds: data.builds.map((build, index) => ({
         rank: index + 1,
         build,
@@ -374,11 +389,25 @@ export class BuildsPageService {
         found.push({ ...build, matches: row.matches, wins: row.wins });
       }
     }
-    const authorNames = await this.#authorNames(found);
+    const popular = popularPickRates(purchases, heroMatches);
+    // The details, at once: each one gives nothing when its request fails, and never rejects.
+    const [authorNames, imbues] = await Promise.all([
+      this.#authorNames(found),
+      this.#detail('the imbued abilities', [], async () =>
+        popularImbueShares(
+          valueOf(
+            await api.fetchItemImbues(PAIGE_HERO_ID, periodStartUnixS),
+            'the imbued abilities',
+          ),
+          popular,
+        ),
+      ),
+    ]);
     return {
       periodStartUnixS,
       heroMatches,
-      popular: popularPickRates(purchases, heroMatches),
+      popular,
+      imbues,
       builds: found.map((build) => ({
         ...build,
         authorName:
@@ -388,28 +417,44 @@ export class BuildsPageService {
   }
 
   /**
+   * Read a detail of the page: something it is kept without, rather than failed, when it cannot be
+   * had (a warning is logged).
+   *
+   * @param what - What is read, for the log line.
+   * @param fallback - What stands for the detail when it cannot be read.
+   * @param read - Reads it.
+   * @returns The detail, or `fallback`. It never rejects.
+   */
+  async #detail<T>(what: string, fallback: T, read: () => Promise<T>): Promise<T> {
+    try {
+      return await read();
+    } catch (error: unknown) {
+      this.#dependencies.logger.log(
+        'warn',
+        'builds',
+        `Could not read ${what}, keeping the page without`,
+        errorLogContext(toAppError(error)),
+      );
+      return fallback;
+    }
+  }
+
+  /**
    * The persona names of the authors of the builds, in one request.
    *
    * @param builds - The builds of the page.
    * @returns The name of each author deadlock-api knows by name; none when no build names an author
-   *   or when the request fails (the names are a detail: the page is kept without them, and a
-   *   warning is logged).
+   *   or when the request fails (see {@link BuildsPageService.#detail}).
    */
   async #authorNames(builds: readonly HeroBuild[]): Promise<ReadonlyMap<number, string>> {
     const authors = [...new Set(builds.flatMap((build) => build.authorAccountId ?? []))];
     if (authors.length === 0) {
       return new Map();
     }
-    try {
-      return await this.#dependencies.api.fetchBuildAuthorNames(authors);
-    } catch (error: unknown) {
-      this.#dependencies.logger.log(
-        'warn',
-        'builds',
-        'Could not read the names of the authors of the builds, keeping the page without them',
-        errorLogContext(toAppError(error)),
-      );
-      return new Map();
-    }
+    return this.#detail<ReadonlyMap<number, string>>(
+      'the names of the authors of the builds',
+      new Map(),
+      () => this.#dependencies.api.fetchBuildAuthorNames(authors),
+    );
   }
 }

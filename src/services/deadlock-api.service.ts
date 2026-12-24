@@ -29,7 +29,11 @@ import type { HeroBuild } from '../core/deadlock-api/hero-build.schema';
 import type { HeroBuildStatsRow } from '../core/deadlock-api/hero-build-stats.schema';
 import type { HeroDetail } from '../core/deadlock-api/hero-detail.schema';
 import type { AbilityDetail, WeaponDetail } from '../core/deadlock-api/item-detail.schema';
-import type { ItemPurchases, ItemStatsRow } from '../core/deadlock-api/item-stats.schema';
+import type {
+  ItemImbues,
+  ItemPurchases,
+  ItemStatsRow,
+} from '../core/deadlock-api/item-stats.schema';
 import type { ItemTooltip } from '../core/deadlock-api/item-tooltip.schema';
 import type { MapLayout } from '../core/deadlock-api/map.schema';
 import type { MetricBenchmark } from '../core/deadlock-api/metric-benchmark.schema';
@@ -369,6 +373,21 @@ export class DeadlockApiService {
     sinceUnixS: number,
   ): Promise<AnalyticsFetch<readonly ItemPurchases[]>> {
     return this.#community.fetchPopularItems(heroId, sinceUnixS);
+  }
+
+  /**
+   * Download and validate the abilities the items of a hero are imbued into: see
+   * `CommunityRequests.fetchItemImbues`.
+   *
+   * @param heroId - The hero.
+   * @param sinceUnixS - Start of the period, in Unix seconds.
+   * @returns The matches of each item and ability, or why they were not downloaded.
+   */
+  fetchItemImbues(
+    heroId: HeroId,
+    sinceUnixS: number,
+  ): Promise<AnalyticsFetch<readonly ItemImbues[]>> {
+    return this.#community.fetchItemImbues(heroId, sinceUnixS);
   }
 
   /**

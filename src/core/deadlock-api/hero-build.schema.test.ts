@@ -94,7 +94,41 @@ describe('parseHeroBuild', () => {
           mods: [{ itemId: 1662311306, note: null, imbueTargetId: null }],
         },
       ],
+      // The build of the test has no order.
+      abilityOrder: [],
     });
+  });
+
+  /**
+   * The ability order read from a list of changes.
+   *
+   * @param changes - The raw changes.
+   * @returns The order.
+   */
+  function orderOf(changes: unknown) {
+    const details = { mod_categories: [], ability_order: { currency_changes: changes } };
+    return parseHeroBuild([rawBuild({ details })], PAIGE_HERO_ID)?.abilityOrder;
+  }
+
+  /** The changes that spend a point on each of the abilities given. */
+  const pointsOn = (abilityIds: readonly number[]) =>
+    abilityIds.map((id) => ({ ability_id: id, currency_type: 1, delta: -1, annotation: null }));
+
+  it("reads the author's ability order, leaving out what follows the first full one", () => {
+    const full = [2, 2, 3, 1, 2, 3, 4, 3, 3, 4, 2, 4, 4, 1, 1, 1];
+
+    // Another order, then an ability of another hero: leftovers real builds hold.
+    expect(orderOf(pointsOn([...full, 1, 1, 2, 3, 99]))).toEqual(full);
+  });
+
+  it('skips a point past the last upgrade of its ability and a change it cannot read', () => {
+    expect(orderOf([...pointsOn([1, 1, 1, 1, 1]), { ability_id: '2' }, ...pointsOn([2])])).toEqual([
+      1, 1, 1, 1, 2,
+    ]);
+  });
+
+  it('reads an odd ability order as none', () => {
+    expect(orderOf(null)).toEqual([]);
   });
 
   it('reads an absent imbue target, an absent description and absent mods as none', () => {

@@ -3,6 +3,7 @@
  * match, besides the tracked player's damage by source (see `../damage-matrix`):
  * - how much each enemy hurt the tracked player, split into weapon, ability and melee damage;
  * - how much healing the tracked player prevented on each enemy (Healbane and the like);
+ * - how much each source of the tracked player healed each player (an ability, an item);
  * - the tracked player's damage to one target up to a time of the match (the damage to the lane
  *   opponents during the laning phase).
  *
@@ -25,6 +26,9 @@ import type { ArchiveEnvelope } from '../../match-detail/archive-envelope';
 import { findTrackedPlayer } from '../../match-detail/pruning';
 import { AGGREGATE_SOURCE_NAMES, DAMAGE_STAT_TYPE } from '../damage-matrix';
 
+/** The stat type of the healing a dealer gave to a target, themselves included. */
+const HEALING_STAT_TYPE = 1;
+
 /** The stat type of the healing a dealer prevented on a target (Valve's `HealPrevented`). */
 const HEAL_PREVENTED_STAT_TYPE = 2;
 
@@ -44,6 +48,11 @@ export interface MatrixFacts {
   readonly damageTakenFrom: ReadonlyMap<number, DamageByKind>;
   /** The healing the tracked player prevented on each enemy over the match (stat type 2), by slot. */
   readonly healPreventedOn: ReadonlyMap<number, number>;
+  /**
+   * The healing each source of the tracked player gave over the match (stat type 1), by the class
+   * name of the source then by the slot of who was healed (the tracked player included).
+   */
+  readonly healingBySource: ReadonlyMap<string, ReadonlyMap<number, number>>;
   /**
    * The tracked player's final damage to the enemies, from their aggregate rows: what they mostly
    * deal (bullets for a "Gun Paige", abilities for most), which picks the resists to shred.
@@ -168,6 +177,7 @@ export function readMatrixFacts(envelope: ArchiveEnvelope): MatrixFacts | null {
 
   const damageTakenFrom = new Map<number, { bullet: number; ability: number; melee: number }>();
   const healPreventedOn = new Map<number, number>();
+  const healingBySource = new Map<string, Map<number, number>>();
   const dealtTo = new Map<number, number[]>();
   const trackedDamageByKind = { bullet: 0, ability: 0, melee: 0 };
 
@@ -196,6 +206,10 @@ export function readMatrixFacts(envelope: ArchiveEnvelope): MatrixFacts | null {
         if (isTracked) {
           if (statType === HEAL_PREVENTED_STAT_TYPE) {
             healPreventedOn.set(targetSlot, (healPreventedOn.get(targetSlot) ?? 0) + final);
+          } else if (statType === HEALING_STAT_TYPE && !isAggregate) {
+            const healed = healingBySource.get(name) ?? new Map<number, number>();
+            healed.set(targetSlot, (healed.get(targetSlot) ?? 0) + final);
+            healingBySource.set(name, healed);
           } else if (statType === DAMAGE_STAT_TYPE && !isAggregate) {
             const sum = dealtTo.get(targetSlot) ?? Array.from({ length: sampleCount }, () => 0);
             addRightAligned(sum, series);
@@ -225,6 +239,7 @@ export function readMatrixFacts(envelope: ArchiveEnvelope): MatrixFacts | null {
   return {
     damageTakenFrom,
     healPreventedOn,
+    healingBySource,
     trackedDamageByKind,
     damageDealtTo: (slot, timeS) => {
       const values = dealtTo.get(slot);

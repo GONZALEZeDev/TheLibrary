@@ -11,6 +11,7 @@ import {
   DEADLOCK_API_BASE_URL,
   heroBuildRequest,
   heroBuildStatsRequest,
+  itemImbuesRequest,
   heroDetailRequest,
   heroesRequest,
   itemDetailRequest,
@@ -31,7 +32,11 @@ import { parseHeroDetail } from '../../core/deadlock-api/hero-detail.schema';
 import { parseHeroAssets } from '../../core/deadlock-api/heroes.schema';
 import { parseMapLayout } from '../../core/deadlock-api/map.schema';
 import { parseAbilityDetail } from '../../core/deadlock-api/item-detail.schema';
-import { parseItemPurchases, parseItemStats } from '../../core/deadlock-api/item-stats.schema';
+import {
+  parseItemImbues,
+  parseItemPurchases,
+  parseItemStats,
+} from '../../core/deadlock-api/item-stats.schema';
 import { parseItemTooltips } from '../../core/deadlock-api/item-tooltip.schema';
 import { parseMatchHistory } from '../../core/deadlock-api/match-history.schema';
 import { parseMatchMetadata } from '../../core/deadlock-api/match-metadata.schema';
@@ -618,6 +623,13 @@ describe('createFixtureApi builds answers', () => {
 
     expect(builds.filter((build) => build === null)).toHaveLength(1);
     expect(builds[0]?.name).toBe('Heal & Stun Paige - Dead Unlocked');
+    // The leftovers after the full order are left out.
+    expect(builds[0]?.abilityOrder).toHaveLength(16);
+  });
+
+  it('serves the abilities the items are imbued into', async () => {
+    const imbues = await client.get(get(itemImbuesRequest(PAIGE_HERO_ID, SINCE).url));
+    expect(parseItemImbues(JSON.parse(imbues.body)).length).toBeGreaterThan(5);
   });
 
   it('serves the purchases of each item without minute buckets', async () => {

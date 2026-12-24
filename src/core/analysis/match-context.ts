@@ -51,6 +51,7 @@ export const SNAPSHOT_STATS = [
   'player_barriering',
   'heal_prevented',
   'damage_mitigated',
+  'assists',
 ] as const;
 
 /** One of the {@link SNAPSHOT_STATS}. */

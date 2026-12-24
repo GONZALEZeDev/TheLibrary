@@ -118,6 +118,7 @@
     "popular": {
       "title": "Objets populaires",
       "caption": "Achetés dans au moins {{percent}} des parties de Paige ces {{days}} derniers jours",
+      "imbueLegend": "En vert sous un objet : la capacité dans laquelle il est le plus souvent imprégné, et la part des joueurs qui font ce choix.",
       "empty": "Aucun objet n'atteint cette part des parties de Paige en ce moment.",
       "pickRate": "Acheté dans {{percent}} des parties"
     },
@@ -160,9 +161,18 @@
       "upgradesFrom": "Amélioration de",
       "imbue": "Capacité à imprégner",
       "note": "Note de l’auteur :",
-      "noDetails": "Pas encore de détails pour cet objet."
+      "noDetails": "Pas encore de détails pour cet objet.",
+      "usualImbues": "Le plus souvent imprégné dans"
     },
     "endgame": "Objets de fin de partie"
+  },
+  "abilityOrder": {
+    "title": "Ordre des compétences",
+    "buildCaption": "L'ordre que l'auteur a écrit dans son build.",
+    "matchCaption": "L'ordre dans lequel tu as dépensé tes points dans cette partie.",
+    "unlock": "Débloquée",
+    "upgrade": "Amélioration",
+    "legend": "Compétence débloquée, puis ses améliorations de 1 à 3."
   },
   "result": {
     "winShort": "V",
@@ -603,11 +613,47 @@
       },
       "versus": "Référence : {{value}}",
       "wholeMatch": {
-        "teammate_healing": "Soins aux alliés sur la partie",
-        "teammate_barriering": "Barrière aux alliés sur la partie"
+        "teammate_healing": "Soins aux alliés",
+        "teammate_barriering": "Protection des alliés (barrière)"
       },
       "percentile": "Percentile {{percentile}} de la référence",
-      "healPreventedLabel": "Soins empêchés (Healbane…)"
+      "healPreventedLabel": "Soins empêchés (Healbane…)",
+      "impact": {
+        "givenTitle": "Ce que tu as apporté sur toute la partie",
+        "abilitiesTitle": "L'impact de tes sorts",
+        "fightsTitle": "Ta part dans les combats",
+        "usual": "D'habitude : {{value}}",
+        "outOf": "{{takedowns}} / {{total}}",
+        "captivatingReadDamage": {
+          "label": "Dégâts de Captivating Read",
+          "meaning": "Plus tu fais de dégâts avec, plus tu as piégé d'ennemis dedans."
+        },
+        "chargeDamage": {
+          "label": "Dégâts de Rallying Charge",
+          "meaning": "Plus de dégâts = plus d'ennemis étourdis."
+        },
+        "chargeHealing": {
+          "label": "Soins de Rallying Charge aux alliés",
+          "meaning": "Plus de soins = plus d'alliés soutenus."
+        },
+        "participation": {
+          "label": "Kills + assists",
+          "meaning": "Tu as pris part à {{share}} des kills de ton équipe."
+        },
+        "grouped": {
+          "label": "Kills + assists en groupe",
+          "share": "{{share}} des tiens, avec un allié à moins de 25 m"
+        },
+        "skirmishes": {
+          "label": "dont en escarmouche",
+          "meaning": "1 ou 2 alliés près de toi"
+        },
+        "teamFights": {
+          "label": "dont en combat d'équipe",
+          "meaning": "3 alliés ou plus près de toi"
+        },
+        "estimate": "≈ : estimation. Le jeu ne dit pas à quels kills correspondent tes assists ; ils sont attribués aux kills les plus proches de toi."
+      }
     }
   },
   "review": {

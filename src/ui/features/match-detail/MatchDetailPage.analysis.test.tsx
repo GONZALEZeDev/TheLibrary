@@ -277,10 +277,15 @@ describe('MatchDetailPage analysis', () => {
     ]);
     expect(screen.getByRole('table', { name: 'Support' })).toBeInTheDocument();
     // The headings go down one level at a time: the page, then the analysis (one hidden title, the
-    // layouts show none), then the families. The header and the archive line add none.
+    // layouts show none), then the support block with its three rows of tiles, then the families. The
+    // header and the archive line add none.
     expect(screen.getAllByRole('heading').map((heading) => heading.tagName)).toEqual([
       'H1',
       'H2',
+      'H3',
+      'H4',
+      'H4',
+      'H4',
       ...analysis.families.map(() => 'H3'),
     ]);
     expect(screen.getByRole('heading', { level: 2, name: 'Analysis' })).toHaveClass('sr-only');
@@ -317,9 +322,10 @@ describe('MatchDetailPage analysis', () => {
     }
 
     // The families: their titles in order, each over the metrics of its family.
-    expect(screen.getAllByRole('heading', { level: 3 }).map((title) => title.textContent)).toEqual(
-      analysis.families.map(({ family }) => t(`analysis.family.${family}`)),
-    );
+    expect(screen.getAllByRole('heading', { level: 3 }).map((title) => title.textContent)).toEqual([
+      'Support',
+      ...analysis.families.map(({ family }) => t(`analysis.family.${family}`)),
+    ]);
     for (const { family, rows } of analysis.families) {
       const section = screen.getByRole('region', { name: t(`analysis.family.${family}`) });
       expect(
@@ -337,7 +343,8 @@ describe('MatchDetailPage analysis', () => {
     );
     expect(analysisSection).toContainElement(table);
     expect(within(analysisSection).getAllByRole('heading', { level: 3 })).toHaveLength(
-      analysis.families.length,
+      // The support block, then the families.
+      1 + analysis.families.length,
     );
     // The line that says whom the match is compared with, and no waiting for the data any more.
     expect(
@@ -658,9 +665,10 @@ describe('MatchDetailPage analysis', () => {
     const analysis = await readyAnalysis(testServices.services, ARCHIVED_ID);
     expect(screen.getByRole('heading', { level: 2, name: 'Analyse' })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Par phase' })).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { level: 3 }).map((title) => title.textContent)).toEqual(
-      analysis.families.map(({ family }) => t(`analysis.family.${family}`)),
-    );
+    expect(screen.getAllByRole('heading', { level: 3 }).map((title) => title.textContent)).toEqual([
+      'Support',
+      ...analysis.families.map(({ family }) => t(`analysis.family.${family}`)),
+    ]);
     expect(
       screen.getByText(/^Comparé aux joueurs de Paige(?!.*le palier au-dessus du tien)/),
     ).toBeInTheDocument();

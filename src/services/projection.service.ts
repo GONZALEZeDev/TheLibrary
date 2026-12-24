@@ -92,6 +92,7 @@ import { projectMetrics, PROJECTION_VERSION } from '../core/analysis/registry';
 import { projectReviewValues } from '../core/analysis/review/review-values';
 import { readMatrixFacts } from '../core/analysis/purchases/matrix-facts';
 import { projectSupportValues } from '../core/analysis/support';
+import { readFightParticipation } from '../core/analysis/team-fights';
 import type { AccountId } from '../core/domain/account';
 import type { MatchId } from '../core/domain/match';
 import { isAppError, issueOf, toAppError, type AppError } from '../core/errors/app-error';
@@ -698,11 +699,15 @@ export class ProjectionService {
       context.durationS,
     );
     // The support figures read the snapshots, already in the context, and the facts of the damage
-    // matrix, which are context only: a matrix that cannot be read leaves the lane-opponent damage
-    // unknown and nothing else (see `readMatrixFacts`).
+    // matrix, which are context only: a matrix that cannot be read leaves the lane-opponent damage and
+    // the healing of the ultimate unknown and nothing else (see `readMatrixFacts`). The part taken in
+    // the fights reads the movement paths, and is left out on its own when they cannot be read.
     const supportValues = projectSupportValues(
       context,
       this.#readReviewPart(run, tags, matchId, () => readMatrixFacts(read.envelope)),
+      this.#readReviewPart(run, tags, matchId, () =>
+        readFightParticipation(context, read.envelope),
+      ),
     );
     const values: MetricValues = new Map([
       ...metricValues,

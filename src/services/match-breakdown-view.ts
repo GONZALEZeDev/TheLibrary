@@ -28,10 +28,15 @@ import {
   type CatalogueRank,
   type ItemSlot,
 } from '../core/deadlock-api/assets.schema';
-import type { HeroAsset } from '../core/domain/hero';
+import type { AbilityOrderStep } from '../core/builds/ability-order';
+import type { HeroAsset, HeroLoadout } from '../core/domain/hero';
 import { badgeParts, rankName } from '../core/domain/rank';
 import type { ScoreboardPlayer, ScoreboardRead, StatPlace } from '../core/match-detail/scoreboard';
-import type { FinalBuildEntry } from '../core/match-detail/tracked-items';
+import {
+  playedAbilityOrder,
+  type FinalBuildEntry,
+  type ItemEntry,
+} from '../core/match-detail/tracked-items';
 import type { ItemCatalogue } from './game-asset.service';
 
 /**
@@ -63,9 +68,17 @@ export interface BuildItemView {
   readonly imbuedInto: string | null;
 }
 
+/** The order the player unlocked and upgraded their abilities in during a match. */
+export interface AbilityOrderView {
+  /** One step per ability point, in the order they were spent; empty when none is known. */
+  readonly steps: readonly AbilityOrderStep[];
+  /** The abilities of the steps, by id, as the item catalogue knows them. */
+  readonly abilities: ReadonlyMap<number, CatalogueItem>;
+}
+
 /**
  * What the damage and build tab of the match page shows: a state that says there is nothing to show,
- * or the damage breakdown and the final build.
+ * or the damage breakdown, the final build and the ability order.
  *
  * What the damage tab can be told about a match:
  * - `not_analysed`: there is nothing to show. No account is linked, or the detail of the match is
@@ -80,7 +93,8 @@ export interface BuildItemView {
  *   there is none cached (offline for good, a request refused). Without them the sources cannot be
  *   told apart nor named, and no half-named table is shown instead;
  * - `ready`: the breakdown, which is `null` when the match has no damage to show (no damage matrix
- *   in the archive, or no damage dealt to heroes), and the build.
+ *   in the archive, or no damage dealt to heroes), the build, and the ability order (empty when the
+ *   archive holds no ability point).
  */
 export type DamageTabView =
   | { readonly kind: 'not_analysed' }
@@ -94,6 +108,8 @@ export type DamageTabView =
       readonly breakdown: DamageBreakdown | null;
       /** The items the player ended the match with, in the order the page lists them. */
       readonly build: readonly BuildItemView[];
+      /** The order the player spent their ability points in. */
+      readonly abilityOrder: AbilityOrderView;
     };
 
 /**
@@ -231,6 +247,28 @@ export function describeBuild(
       };
     })
     .toSorted(byBuildOrder);
+}
+
+/**
+ * Describe the ability order of a match with the item catalogue.
+ *
+ * @param entries - The entries of the player.
+ * @param loadout - The loadout of the hero: its signature abilities are the ones points go into.
+ * @param catalogue - The item catalogue, which holds the abilities too.
+ * @returns The order, and the abilities it names.
+ */
+export function describeAbilityOrder(
+  entries: readonly ItemEntry[],
+  loadout: HeroLoadout,
+  catalogue: ItemCatalogue,
+): AbilityOrderView {
+  const abilities = new Map(
+    loadout.abilities.flatMap((className) => {
+      const ability = catalogue.byClassName.get(className);
+      return ability === undefined ? [] : [[ability.id, ability] as const];
+    }),
+  );
+  return { steps: playedAbilityOrder(entries, new Set(abilities.keys())), abilities };
 }
 
 /**

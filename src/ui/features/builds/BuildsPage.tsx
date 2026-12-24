@@ -181,6 +181,7 @@ function BuildsContent({ page }: { readonly page: BuildsPageView }) {
             percent: formatPercent(POPULAR_ITEM_MIN_PICK_RATE, i18n.language),
             days: BUILDS_PERIOD_DAYS,
           })}
+          <span className="block">{t('builds.popular.imbueLegend')}</span>
         </p>
         {page.popularRows.length === 0 ? (
           <p className="text-sm text-fg-muted">{t('builds.popular.empty')}</p>

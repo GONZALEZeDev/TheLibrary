@@ -35,6 +35,7 @@ import { PERSONAL_WINDOW } from '../core/analysis/insights/thresholds';
 import { buildMatchContext } from '../core/analysis/match-context';
 import { readMatrixFacts, type MatrixFacts } from '../core/analysis/purchases/matrix-facts';
 import { projectSupportValues, SUPPORT_KEY_PREFIX } from '../core/analysis/support';
+import { readFightParticipation, type FightParticipation } from '../core/analysis/team-fights';
 import { accuracyMetric } from '../core/analysis/metrics/accuracy.metric';
 import { kdaMetric } from '../core/analysis/metrics/kda.metric';
 import { projectMetrics, PROJECTION_VERSION } from '../core/analysis/registry';
@@ -346,7 +347,14 @@ async function supportValuesOf(
   } catch {
     matrix = null;
   }
-  return projectSupportValues(buildMatchContext(envelope), matrix);
+  const match = buildMatchContext(envelope);
+  let fights: FightParticipation | null;
+  try {
+    fights = readFightParticipation(match, envelope);
+  } catch {
+    fights = null;
+  }
+  return projectSupportValues(match, matrix, fights);
 }
 
 /**

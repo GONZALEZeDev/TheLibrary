@@ -3,7 +3,7 @@
  * header tinted by its slot; its innate bonuses; then each passive or active section with its
  * cooldown, description, values and highlighted boxes; the items it is built from. Under it, in a
  * light green that ties them to the build rather than to the game, the ability the author chose to
- * imbue and the author's note.
+ * imbue (or, for a popular item, the abilities players imbue most) and the author's note.
  *
  * The texts of the sections come in the language of the UI; the names of the item, of the items it
  * is built from and of the ability stay in English, as everywhere in the app.
@@ -12,6 +12,7 @@
  */
 import { Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { ImbueChoice } from '../../../core/builds/build-rules';
 import type { CatalogueItem, ItemSlot } from '../../../core/deadlock-api/assets.schema';
 import type {
   ItemTooltip,
@@ -20,6 +21,7 @@ import type {
 } from '../../../core/deadlock-api/item-tooltip.schema';
 import { DescriptionText } from '../../components/DescriptionText';
 import { GamePicture } from '../../components/GamePicture';
+import { formatPercent } from '../../format/number';
 import { itemName } from './item-name';
 import { SoulsAmount } from './SoulsAmount';
 
@@ -46,6 +48,8 @@ export interface ItemHoverCardProps {
   readonly components: readonly CatalogueItem[];
   /** The ability the author chose to imbue with it, if any. */
   readonly imbueTarget: CatalogueItem | null;
+  /** The abilities players imbue it into, the most common first; none when it is not known. */
+  readonly imbues: readonly ImbueChoice[];
   /** The author's note on it, if any. */
   readonly note: string | null;
 }
@@ -164,9 +168,10 @@ export function ItemHoverCard({
   tooltip,
   components,
   imbueTarget,
+  imbues,
   note,
 }: ItemHoverCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const header = item.slot === null ? 'bg-surface' : HEADER_CLASSES[item.slot];
   const numeral = item.tier === null ? undefined : TIER_NUMERALS[item.tier - 1];
   return (
@@ -217,6 +222,24 @@ export function ItemHoverCard({
             <GamePicture src={imbueTarget.imageUrl} size="small" fit="contain" fallback="none" />
             {itemName(imbueTarget)}
           </p>
+        </div>
+      )}
+      {imbues.length > 0 && (
+        <div className={BUILD_NOTE_CLASSES}>
+          <p className="text-xs font-semibold text-accent-bright uppercase">
+            {t('builds.card.usualImbues')}
+          </p>
+          <ul className="mt-0.5 space-y-0.5">
+            {imbues.map(({ ability, share }) => (
+              <li key={ability.id} className="flex items-center gap-1.5">
+                <GamePicture src={ability.imageUrl} size="small" fit="contain" fallback="none" />
+                <span className="font-semibold">{itemName(ability)}</span>
+                <span className="ml-auto text-fg-muted tabular-nums">
+                  {formatPercent(share, i18n.language)}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {note !== null && (

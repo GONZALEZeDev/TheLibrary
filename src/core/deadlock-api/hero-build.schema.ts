@@ -9,6 +9,12 @@
  * Build ids are only unique for a hero, so the request names the hero, and an answer whose build is
  * for another hero is treated as no build at all.
  *
+ * A build also holds the order its author spends the ability points in, as a list of changes, one
+ * per point. Many builds hold more changes than a hero has points (30 to 40 for 16): a first full
+ * order, then what is left of other ones. The first is the one that counts. Checked on 2026-12-24
+ * on the 30 most played builds of Paige, whose first 16 changes always make a full order, and on the
+ * matches of the builds whose two orders differ, where the players follow the first.
+ *
  * This module is lenient where it can be: an item or a category it cannot read is skipped, and an
  * odd optional field reads as "none". The build itself must be readable, or the answer is an error.
  *
@@ -60,7 +66,19 @@ export interface HeroBuild {
   readonly lastUpdatedUnixS: number | null;
   /** The categories, in the author's order. */
   readonly categories: readonly HeroBuildCategory[];
+  /**
+   * The order the author spends the ability points in: the ability of each point, by its id in the
+   * item catalogue. The first point of an ability unlocks it, the next three upgrade it. Empty when
+   * the author gave no order.
+   */
+  readonly abilityOrder: readonly number[];
 }
+
+/** The points an ability takes: its unlock, then its three upgrades. */
+const POINTS_PER_ABILITY = 4;
+
+/** The points of a full order: four abilities, {@link POINTS_PER_ABILITY} each. */
+const FULL_ORDER_POINTS = 4 * POINTS_PER_ABILITY;
 
 /**
  * Schema of a {@link HeroBuild} the app made itself: the cache of the Builds page checks what it
@@ -87,6 +105,7 @@ export const heroBuildSchema: z.ZodType<HeroBuild> = z.object({
       ),
     }),
   ),
+  abilityOrder: z.array(z.int().positive()),
 });
 
 /**
@@ -133,8 +152,18 @@ const rawBuildSchema = z.looseObject({
   description: optionalTextSchema,
   version: z.int().nonnegative(),
   last_updated_timestamp: z.int().nullable().catch(null),
-  details: z.looseObject({ mod_categories: z.array(z.unknown()) }),
+  details: z.looseObject({
+    mod_categories: z.array(z.unknown()),
+    // Absent, `null` or odd: a build without an order, never an unreadable build.
+    ability_order: z
+      .looseObject({ currency_changes: z.array(z.unknown()) })
+      .nullable()
+      .catch(null),
+  }),
 });
+
+/** One change of the ability order: a point spent on an ability (only the field the app uses). */
+const rawAbilityChangeSchema = z.looseObject({ ability_id: z.int().positive() });
 
 /** One entry of the answer: the build, plus counters (favourites, reports) the app does not read. */
 const rawEntrySchema = z.looseObject({ hero_build: rawBuildSchema });
@@ -187,6 +216,31 @@ function readCategory(element: unknown): HeroBuildCategory | null {
 }
 
 /**
+ * Read the ability order of the author: the first full order of the list, see the module comment.
+ *
+ * @param changes - The raw changes, in order.
+ * @returns The ability of each point. A change that cannot be read, and a point past the last
+ *   upgrade of its ability, are skipped.
+ */
+function readAbilityOrder(changes: readonly unknown[]): readonly number[] {
+  const order: number[] = [];
+  for (const rawChange of changes) {
+    if (order.length === FULL_ORDER_POINTS) {
+      break;
+    }
+    const change = rawAbilityChangeSchema.safeParse(rawChange);
+    if (!change.success) {
+      continue;
+    }
+    const { ability_id: abilityId } = change.data;
+    if (order.filter((spentOn) => spentOn === abilityId).length < POINTS_PER_ABILITY) {
+      order.push(abilityId);
+    }
+  }
+  return order;
+}
+
+/**
  * Read a build out of the answer of deadlock-api.
  *
  * @param body - The parsed JSON body of the response.
@@ -223,5 +277,6 @@ export function parseHeroBuild(body: unknown, heroId: HeroId): HeroBuild | null 
     categories: build.details.mod_categories
       .map(readCategory)
       .filter((category) => category !== null),
+    abilityOrder: readAbilityOrder(build.details.ability_order?.currency_changes ?? []),
   };
 }

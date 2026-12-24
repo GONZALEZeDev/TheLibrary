@@ -468,6 +468,7 @@ export function buildAnalysis(inputs: AnalysisInputs): MatchAnalysis {
     support: buildSupportBlock({
       values,
       durationS,
+      previous,
       ratesWindow: basis.ratesWindow,
       cohortRead: supportCohortRead,
       comparedWith: inputs.supportComparedWith,

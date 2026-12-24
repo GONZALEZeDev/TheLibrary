@@ -5,8 +5,8 @@
  *
  * What the tab shows depends on the state of the view (`useDamageTab`):
  * - `ready`: the damage table under the title of the damage and the total of the match, then the
- *   build ({@link FinalBuild}). A match with no damage to show says so where the table would be, and
- *   still shows its build;
+ *   build ({@link FinalBuild}), then the order of the ability points. A match with no damage to show
+ *   says so where the table would be, and still shows the rest;
  * - `failed`: a sentence saying the match could not be analysed;
  * - `unreadable`, `catalogue_unavailable`: a sentence saying why the sources cannot be shown;
  * - `pending`, `not_analysed`: nothing. The analysis above the tabs says why there is nothing yet
@@ -42,6 +42,7 @@ import { Panel } from '../../components/Panel';
 import { ShareBar } from '../../components/ShareBar';
 import { StatusLine } from '../../components/StatusLine';
 import {
+  formatGameTime,
   formatMetricValue,
   formatShare,
   formatShareGap,
@@ -50,6 +51,8 @@ import {
 } from './analysis-format';
 import { DamageSourceCell, SOURCE_CELL } from './DamageSourceCell';
 import { EvidencePanel } from './EvidencePanel';
+import type { AbilityOrderView } from '../../../services/match-breakdown-view';
+import { AbilityOrderGrid } from '../builds/AbilityOrderGrid';
 import { ItemDataProvider } from '../builds/ItemDataProvider';
 import { FinalBuild } from './FinalBuild';
 import { useDamageTab } from './use-match-breakdown';
@@ -288,6 +291,39 @@ function renderTable(breakdown: DamageBreakdown, titleId: string, t: TFunction, 
 }
 
 /**
+ * The order the player spent their ability points in during the match.
+ *
+ * @param props - The props.
+ * @param props.order - The order.
+ * @returns The section, or nothing when the archive holds no ability point.
+ */
+function PlayedAbilityOrder({ order }: { readonly order: AbilityOrderView }) {
+  const { t } = useTranslation();
+  const titleId = useId();
+  if (order.steps.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-labelledby={titleId} className="space-y-3">
+      <div className="space-y-1">
+        <h2 id={titleId} className="text-base font-semibold">
+          {t('abilityOrder.title')}
+        </h2>
+        <p className="text-sm text-fg-muted">{t('abilityOrder.matchCaption')}</p>
+      </div>
+      <Panel as="div" padding="normal">
+        <AbilityOrderGrid
+          order={order.steps.map((step) => step.abilityId)}
+          columns={order.steps.map((step) => formatGameTime(step.timeS))}
+          abilities={order.abilities}
+          labelledBy={titleId}
+        />
+      </Panel>
+    </section>
+  );
+}
+
+/**
  * The damage and build tab of one match.
  *
  * @returns The damage by source and the build, or the sentence of a tab that cannot show them, or
@@ -341,6 +377,7 @@ export function DamageTab({ matchId }: DamageTabProps) {
               )}
             </section>
             <FinalBuild build={view.build} />
+            <PlayedAbilityOrder order={view.abilityOrder} />
           </div>
         </ItemDataProvider>
       );

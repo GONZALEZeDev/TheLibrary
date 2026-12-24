@@ -86,6 +86,11 @@ describe('BuildsPage', () => {
     // The name is on the tile and again on its hover card.
     expect(within(table).getAllByText('Mystic Expansion')[0]).toBeInTheDocument();
     expect(within(table).getByText('84%')).toBeInTheDocument();
+    // The ability it is imbued into most often, with its share of the imbues, on the tile itself.
+    const mystic = [...table.querySelectorAll('[data-item-tile]')].find((candidate) =>
+      candidate.textContent.includes('Mystic Expansion'),
+    );
+    expect(mystic).toHaveTextContent('Captivating Read73%');
     // Bought in fewer than 30 % of the matches: left out.
     expect(within(table).queryByText('Vortex Web')).toBeNull();
   });

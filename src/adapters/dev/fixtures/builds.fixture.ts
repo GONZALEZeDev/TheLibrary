@@ -53,6 +53,16 @@ interface RawBuildCategory {
   readonly mods: readonly RawBuildMod[];
 }
 
+/** One point of the ability order of a build, as deadlock-api gives it. */
+export interface RawAbilityChange {
+  readonly ability_id: number;
+  /** What the point is paid with: 2 for the unlock of an ability, 1 for an upgrade. */
+  readonly currency_type: number;
+  /** The cost, negative: 1 for an unlock, then 1, 2 and 5 for the upgrades. */
+  readonly delta: number;
+  readonly annotation: string | null;
+}
+
 /** One entry of the answer of `GET /v1/builds`, as deadlock-api gives it. */
 export interface RawBuild {
   readonly hero_build: {
@@ -67,7 +77,10 @@ export interface RawBuild {
     readonly version: number;
     readonly origin_build_id: number;
     readonly tags: readonly number[];
-    readonly details: { readonly mod_categories: readonly RawBuildCategory[] };
+    readonly details: {
+      readonly mod_categories: readonly RawBuildCategory[];
+      readonly ability_order: { readonly currency_changes: readonly RawAbilityChange[] };
+    };
   };
   readonly num_favorites: number | null;
   readonly num_weekly_favorites: number | null;
@@ -159,6 +172,38 @@ function category(
 /** The account of the author of a fixture build: its id plus 7 000 000, far from any player of the fixtures. */
 const AUTHOR_ACCOUNT_OFFSET = 7_000_000;
 
+/** The order of a build that levels Bookwyrm first, as indexes of Paige's abilities. */
+const DRAGON_ORDER = [1, 1, 2, 0, 0, 0, 3, 0, 2, 2, 3, 1, 1, 2, 3, 3] as const;
+
+/** The order of a build that levels Plot Armor and Captivating Read first. */
+const SUPPORT_ORDER = [1, 1, 2, 0, 1, 2, 3, 2, 2, 3, 1, 3, 3, 0, 0, 0] as const;
+
+/** The cost of the unlock of an ability, then of its upgrades. */
+const POINT_COSTS = [1, 1, 2, 5] as const;
+
+/**
+ * The ability order of a build. Like about half of the real builds, it holds the beginning of
+ * another order after the full one, which the app must leave out.
+ *
+ * @param buildId - The build: the odd ones level Plot Armor first, the even ones Bookwyrm.
+ * @returns The changes, in order.
+ */
+function abilityChanges(buildId: number): RawAbilityChange[] {
+  const [order, leftover] =
+    buildId % 2 === 0 ? [DRAGON_ORDER, SUPPORT_ORDER] : [SUPPORT_ORDER, DRAGON_ORDER];
+  const changesOf = (points: readonly (0 | 1 | 2 | 3)[]) =>
+    points.map((ability, index): RawAbilityChange => {
+      const level = points.slice(0, index).filter((earlier) => earlier === ability).length;
+      return {
+        ability_id: FIXTURE_PAIGE_ABILITY_IDS[ability],
+        currency_type: level === 0 ? 2 : 1,
+        delta: -(POINT_COSTS[level] ?? 1),
+        annotation: null,
+      };
+    });
+  return [...changesOf(order), ...changesOf(leftover.slice(0, 10))];
+}
+
 /**
  * One build, wrapped as deadlock-api wraps it.
  *
@@ -187,7 +232,10 @@ function build(
       version: 12,
       origin_build_id: 0,
       tags: [],
-      details: { mod_categories: categories },
+      details: {
+        mod_categories: categories,
+        ability_order: { currency_changes: abilityChanges(buildId) },
+      },
     },
     num_favorites: null,
     num_weekly_favorites: null,
@@ -472,4 +520,55 @@ export function createPopularItemsFixture(): RawItemPurchasesRow[] {
       players: Math.round(matches * 0.4),
     };
   });
+}
+
+/** One row of the item statistics by imbued ability, as deadlock-api gives it. */
+export interface RawItemImbuesRow {
+  readonly item_id: number;
+  /** The ability the item was imbued into. */
+  readonly bucket: number;
+  readonly matches: number;
+}
+
+/** The share of the imbues of some items that went into each ability, close to the real ones. */
+const IMBUE_SHARES: readonly (readonly [string, readonly (readonly [number, number])[]])[] = [
+  [
+    'Mystic Expansion',
+    [
+      [CAPTIVATING_READ, 0.73],
+      [BOOKWYRM, 0.24],
+      [PLOT_ARMOR, 0.03],
+    ],
+  ],
+  [
+    'Compress Cooldown',
+    [
+      [PLOT_ARMOR, 0.41],
+      [BOOKWYRM, 0.35],
+      [CAPTIVATING_READ, 0.24],
+    ],
+  ],
+  [
+    'Duration Extender',
+    [
+      [CAPTIVATING_READ, 0.62],
+      [BOOKWYRM, 0.38],
+    ],
+  ],
+];
+
+/**
+ * Imitate what deadlock-api answers to `GET /v1/analytics/item-stats` with `bucket=imbued_ability`
+ * for Paige.
+ *
+ * @returns The raw rows of the answer (only the fields the app reads).
+ */
+export function createItemImbuesFixture(): RawItemImbuesRow[] {
+  return IMBUE_SHARES.flatMap(([name, shares]) =>
+    shares.map(([abilityId, share]) => ({
+      item_id: itemId(name),
+      bucket: abilityId,
+      matches: Math.round(share * 10_000),
+    })),
+  );
 }

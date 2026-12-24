@@ -118,6 +118,7 @@
     "popular": {
       "title": "Popular items",
       "caption": "Bought in at least {{percent}} of Paige matches over the last {{days}} days",
+      "imbueLegend": "In green under an item: the ability it is most often imbued into, and the share of players who make that choice.",
       "empty": "No item reaches that share of Paige matches right now.",
       "pickRate": "Bought in {{percent}} of matches"
     },
@@ -160,9 +161,18 @@
       "upgradesFrom": "Upgrades from",
       "imbue": "Ability to imbue",
       "note": "Author's note:",
-      "noDetails": "No details for this item yet."
+      "noDetails": "No details for this item yet.",
+      "usualImbues": "Most often imbued into"
     },
     "endgame": "End-game items"
+  },
+  "abilityOrder": {
+    "title": "Ability order",
+    "buildCaption": "The order the author wrote in the build.",
+    "matchCaption": "The order you spent your points in during this match.",
+    "unlock": "Unlocked",
+    "upgrade": "Upgrade",
+    "legend": "Ability unlocked, then its upgrades from 1 to 3."
   },
   "result": {
     "winShort": "W",
@@ -603,11 +613,47 @@
       },
       "versus": "Reference: {{value}}",
       "wholeMatch": {
-        "teammate_healing": "Healing to allies over the match",
-        "teammate_barriering": "Barrier to allies over the match"
+        "teammate_healing": "Healing to allies",
+        "teammate_barriering": "Protection of allies (barrier)"
       },
       "percentile": "Percentile {{percentile}} of the reference",
-      "healPreventedLabel": "Healing prevented (Healbane…)"
+      "healPreventedLabel": "Healing prevented (Healbane…)",
+      "impact": {
+        "givenTitle": "What you brought over the whole match",
+        "abilitiesTitle": "The impact of your abilities",
+        "fightsTitle": "Your part in the fights",
+        "usual": "Usually: {{value}}",
+        "outOf": "{{takedowns}} / {{total}}",
+        "captivatingReadDamage": {
+          "label": "Captivating Read damage",
+          "meaning": "The more damage you deal with it, the more enemies you trapped in it."
+        },
+        "chargeDamage": {
+          "label": "Rallying Charge damage",
+          "meaning": "More damage = more enemies stunned."
+        },
+        "chargeHealing": {
+          "label": "Rallying Charge healing to allies",
+          "meaning": "More healing = more allies supported."
+        },
+        "participation": {
+          "label": "Kills + assists",
+          "meaning": "You had a part in {{share}} of your team's kills."
+        },
+        "grouped": {
+          "label": "Kills + assists in a group",
+          "share": "{{share}} of yours, with an ally within 25 m"
+        },
+        "skirmishes": {
+          "label": "of which in a skirmish",
+          "meaning": "1 or 2 allies near you"
+        },
+        "teamFights": {
+          "label": "of which in a team fight",
+          "meaning": "3 allies or more near you"
+        },
+        "estimate": "≈: an estimate. The game does not say which kills your assists were for; they are given to the kills nearest to you."
+      }
     }
   },
   "review": {

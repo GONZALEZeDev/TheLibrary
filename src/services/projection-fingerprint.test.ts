@@ -33,7 +33,7 @@ const HISTORY_SIZE = 40;
 /**
  * The version and the fingerprint recorded for it. Update both together, as the header says.
  */
-const RECORDED = { version: 5, fingerprint: 'f731d040' };
+const RECORDED = { version: 6, fingerprint: 'd60ab021' };
 
 /**
  * A 32-bit FNV-1a hash of a text, written in hexadecimal: short enough to read in a failure, and

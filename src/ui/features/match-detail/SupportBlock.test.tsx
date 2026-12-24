@@ -87,6 +87,16 @@ function testBlock(overrides: Partial<SupportBlockView> = {}): SupportBlockView 
         comparison: { player: 9_000, community: 5_200 },
       },
     ],
+    impact: {
+      captivatingReadDamage: { value: 6_100, usual: 4_300 },
+      chargeDamage: { value: 1_450, usual: null },
+      chargeHealing: { value: 2_050, usual: 1_900 },
+      fights: {
+        takedowns: 24,
+        teamKills: 48,
+        grouped: { skirmishes: 12, teamFights: 5, share: 17 / 24, usualShare: 0.6 },
+      },
+    },
     comparedWith: 'tier_above',
     community: AVAILABLE,
     ...overrides,
@@ -145,11 +155,57 @@ describe('SupportBlock', () => {
   it('shows the healing and barrier to allies over the match and the healing prevented', async () => {
     await renderIn('fr', <SupportBlock block={testBlock()} communityLoading={false} />);
 
-    expect(screen.getByText('Soins aux alliés sur la partie')).toBeInTheDocument();
+    expect(
+      screen.getByRole('list', { name: 'Ce que tu as apporté sur toute la partie' }),
+    ).toHaveTextContent('Soins aux alliés2 200');
     expect(screen.getByText('Percentile 72 de la référence')).toBeInTheDocument();
     // Item names stay in English in the French interface.
     const healPrevented = screen.getByText('Soins empêchés (Healbane…)').closest('li');
     expect(healPrevented).toHaveTextContent('640');
+  });
+
+  it('says what each key ability did, what it tells and the usual figure', async () => {
+    await renderIn('en', <SupportBlock block={testBlock()} communityLoading={false} />);
+
+    const abilities = screen.getByRole('list', { name: 'The impact of your abilities' });
+    const [trap, stun, heal] = within(abilities).getAllByRole('listitem');
+    expect(trap).toHaveTextContent('Captivating Read damage6,100Usually: 4,300');
+    expect(trap).toHaveTextContent('the more enemies you trapped in it');
+    // Too few earlier matches to tell the usual figure: the tile goes without it.
+    expect(stun).toHaveTextContent('1,450');
+    expect(stun).not.toHaveTextContent('Usually');
+    expect(heal).toHaveTextContent('More healing = more allies supported.');
+  });
+
+  it('shows the part taken in the fights, the estimates marked as such', async () => {
+    await renderIn('en', <SupportBlock block={testBlock()} communityLoading={false} />);
+
+    const fights = screen.getByRole('list', { name: 'Your part in the fights' });
+    const [all, grouped, skirmishes, teamFights] = within(fights).getAllByRole('listitem');
+    expect(all).toHaveTextContent('24 / 48');
+    expect(all).toHaveTextContent('50% of your team');
+    expect(grouped).toHaveTextContent('≈ 17');
+    expect(grouped).toHaveTextContent('71% of yours');
+    expect(grouped).toHaveTextContent('Usually: 60%');
+    expect(skirmishes).toHaveTextContent('≈ 12');
+    expect(teamFights).toHaveTextContent('≈ 5');
+    expect(screen.getByText(/^≈: an estimate/)).toBeInTheDocument();
+  });
+
+  it('shows only the exact count when the fights could not be placed', async () => {
+    const { impact } = testBlock();
+    const fights = { takedowns: 24, teamKills: 48, grouped: null };
+    await renderIn(
+      'en',
+      <SupportBlock
+        block={testBlock({ impact: { ...impact, fights } })}
+        communityLoading={false}
+      />,
+    );
+
+    const list = screen.getByRole('list', { name: 'Your part in the fights' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.queryByText(/an estimate/)).toBeNull();
   });
 
   it('says when the comparison is not there yet', async () => {

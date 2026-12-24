@@ -305,6 +305,7 @@ describe('findThreats', () => {
       ]),
       trackedDamageByKind: { bullet: 0, ability: 0, melee: 0 },
       healPreventedOn: new Map(),
+      healingBySource: new Map(),
       damageDealtTo: () => null,
     };
     const context = testMatchContext({ durationS: DURATION_S, enemies: [vindicta, ...QUIET] });

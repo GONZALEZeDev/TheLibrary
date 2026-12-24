@@ -5,8 +5,8 @@
  * It comes in three sizes: a small icon for the summary of a collapsed build, a larger square for
  * the purchases of a match (its name beside it, written by the page), and a tile with the name for
  * the popular items and the detail of a build. A tile may also carry the share of matches
- * the item is bought in, and, at its foot in a light green band, the ability its author chose to
- * imbue. A small green mark tells that the author wrote a note on the item.
+ * the item is bought in, and, at its foot in a light green band, the ability to imbue: the one the
+ * author of a build chose, or, for a popular item, the one players choose most with its share. A small green mark tells that the author wrote a note on the item.
  *
  * Hovering a tile, or giving it the keyboard focus, opens its card at once (see `ItemHoverCard`):
  * the effects of the item in the language of the UI, its cost and tier, and the ability to imbue and
@@ -19,6 +19,7 @@
 import { MessageSquareText } from 'lucide-react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { ImbueChoice } from '../../../core/builds/build-rules';
 import type { CatalogueItem, ItemSlot } from '../../../core/deadlock-api/assets.schema';
 import { GamePicture, type GamePictureSize } from '../../components/GamePicture';
 import { useHoverPanel } from '../../components/hover-panel';
@@ -36,6 +37,9 @@ const SLOT_CLASSES = {
 
 /** The classes of a tile whose slot is unknown. */
 const NO_SLOT_CLASSES = 'border-border bg-surface-raised';
+
+/** No imbue: one list for every tile that has none, so that it stays the same between renders. */
+const NO_IMBUES: readonly ImbueChoice[] = [];
 
 /** The box of each size of square tile, and the size of the picture inside it. */
 const SQUARE_SIZES = {
@@ -58,6 +62,11 @@ export interface ItemCardProps {
   readonly note?: string | null;
   /** The ability the author chose to imbue with the item, if the catalogue knows it. */
   readonly imbueTarget?: CatalogueItem | null;
+  /**
+   * The abilities players imbue the item into, the most common first (a popular item only): the
+   * first one shows on the tile, all of them in the card.
+   */
+  readonly imbues?: readonly ImbueChoice[];
   /** The share of the matches the item is bought in, from 0 to 1 (a tile only). */
   readonly pickRate?: number;
   /**
@@ -75,6 +84,7 @@ export interface ItemCardProps {
  * @param props.note - The author's note, if any: a green mark tells there is one.
  * @param props.imbueTarget - The ability to imbue, if any.
  * @param props.pickRate - The share of matches, if any.
+ * @param props.usualImbue - The ability players imbue most, if any; the author's choice wins.
  * @returns The face.
  */
 function TileFace({
@@ -82,13 +92,16 @@ function TileFace({
   note,
   imbueTarget,
   pickRate,
+  usualImbue,
 }: {
   readonly item: CatalogueItem;
   readonly note: string | null;
   readonly imbueTarget: CatalogueItem | null;
   readonly pickRate: number | undefined;
+  readonly usualImbue: ImbueChoice | undefined;
 }) {
   const { t, i18n } = useTranslation();
+  const imbued = imbueTarget ?? usualImbue?.ability ?? null;
   // The tag the game prints under the picture: ACTIVE wins, as an item is rarely both.
   let tag: string | null = null;
   if (item.isActive) {
@@ -118,10 +131,17 @@ function TileFace({
           <span className="text-xs text-fg-muted">{formatPercent(pickRate, i18n.language)}</span>
         )}
       </div>
-      {imbueTarget !== null && (
+      {imbued !== null && (
         <span className="flex items-center justify-center gap-1 rounded-b border-t border-accent-bright/30 bg-accent-bright/15 px-1 py-0.5 text-center text-[0.6875rem] leading-tight font-semibold text-accent-bright">
-          <GamePicture src={imbueTarget.imageUrl} size="small" fit="contain" fallback="none" />
-          {itemName(imbueTarget)}
+          <GamePicture src={imbued.imageUrl} size="small" fit="contain" fallback="none" />
+          <span>
+            {itemName(imbued)}
+            {imbueTarget === null && usualImbue !== undefined && (
+              <span className="block font-normal tabular-nums">
+                {formatPercent(usualImbue.share, i18n.language)}
+              </span>
+            )}
+          </span>
         </span>
       )}
     </>
@@ -138,6 +158,7 @@ export function ItemCard({
   size,
   note = null,
   imbueTarget = null,
+  imbues = NO_IMBUES,
   pickRate,
   nameBeside = false,
 }: ItemCardProps) {
@@ -184,7 +205,13 @@ export function ItemCard({
           data-item-tile
           className={`relative flex w-24 flex-col rounded border transition-colors group-hover:border-fg-muted ${tint}`}
         >
-          <TileFace item={item} note={note} imbueTarget={imbueTarget} pickRate={pickRate} />
+          <TileFace
+            item={item}
+            note={note}
+            imbueTarget={imbueTarget}
+            pickRate={pickRate}
+            usualImbue={imbues[0]}
+          />
         </div>
       )}
       <div
@@ -204,6 +231,7 @@ export function ItemCard({
             tooltip={tooltipsById.get(item.id) ?? null}
             components={components}
             imbueTarget={imbueTarget}
+            imbues={imbues}
             note={note}
           />
         )}

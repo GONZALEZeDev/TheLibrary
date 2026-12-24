@@ -16,12 +16,16 @@
  * allies are placed in the percentiles of the tier above (the benchmarks of `teammate_healing` and
  * `teammate_barriering`). The lane-opponent damage of the early phase is the player's own figure.
  *
+ * What the key abilities did and the part taken in the fights head the block (see
+ * `./support-impact-view`): they are compared with the habits of the player only.
+ *
  * Everything here is pure: the service reads the values and the cache, and passes them in.
  *
  * @packageDocumentation
  */
 import type { ComparedWith, DurationWindow } from '../core/analysis/cohort';
-import type { MetricValues } from './metrics.repository';
+import type { MetricValues, PreviousMatch } from './metrics.repository';
+import { buildSupportImpact, type SupportImpactView } from './support-impact-view';
 import type { MetricDefinition } from '../core/analysis/metric';
 import { teammateBarrieringMetric } from '../core/analysis/metrics/teammate-barriering.metric';
 import { teammateHealingMetric } from '../core/analysis/metrics/teammate-healing.metric';
@@ -94,6 +98,8 @@ export interface SupportBlockView {
   readonly healPrevented: number | null;
   /** The healing and barrier given to allies over the match, against the tier above. */
   readonly wholeMatch: readonly SupportWholeMatchView[];
+  /** What the key abilities did and the part taken in the fights, over the match. */
+  readonly impact: SupportImpactView;
   /** How the cohort compared with relates to the player's rank. */
   readonly comparedWith: ComparedWith;
   /** Where the community data of the tier above stands. */
@@ -106,6 +112,8 @@ export interface SupportBlockInputs {
   readonly values: MetricValues;
   /** The length of the match, in seconds, as the database holds it. */
   readonly durationS: number;
+  /** The matches played before it, most recent first, with their values. */
+  readonly previous: readonly PreviousMatch[];
   /** The duration window of the archive's length: the one the stored rates were computed for. */
   readonly ratesWindow: DurationWindow;
   /** What the cache holds for the tier above, in the match's duration window. */
@@ -190,7 +198,7 @@ function compareOnCurve(
  * @returns The block.
  */
 export function buildSupportBlock(inputs: SupportBlockInputs): SupportBlockView {
-  const { values, durationS, ratesWindow, cohortRead, comparedWith } = inputs;
+  const { values, durationS, previous, ratesWindow, cohortRead, comparedWith } = inputs;
   const { state, reference } = communityOf(cohortRead);
   const spans = phaseSpans(durationS);
   const basis: PlacementBasis = { spans, ratesWindow, values };
@@ -222,6 +230,7 @@ export function buildSupportBlock(inputs: SupportBlockInputs): SupportBlockView 
     rows,
     healPrevented: values.get(HEAL_PREVENTED_KEY) ?? null,
     wholeMatch,
+    impact: buildSupportImpact(values, durationS, previous),
     comparedWith,
     community: state,
   };

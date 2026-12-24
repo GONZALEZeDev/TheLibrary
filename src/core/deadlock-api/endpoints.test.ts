@@ -13,6 +13,7 @@ import {
   clientVersionsRequest,
   heroBuildRequest,
   heroBuildStatsRequest,
+  itemImbuesRequest,
   heroDetailRequest,
   heroSampleRequest,
   heroesRequest,
@@ -449,6 +450,16 @@ describe('heroBuildRequest', () => {
       url: 'https://api.deadlock-api.com/v1/builds?hero_id=67&build_id=923614&only_latest=true',
       endpoint: '/v1/builds',
       family: 'assets',
+    });
+  });
+});
+
+describe('itemImbuesRequest', () => {
+  it('asks for the item statistics of the hero by imbued ability', () => {
+    expect(itemImbuesRequest(PAIGE_HERO_ID, 1796083200)).toEqual({
+      url: 'https://api.deadlock-api.com/v1/analytics/item-stats?hero_ids=67&bucket=imbued_ability&game_mode=normal&min_unix_timestamp=1796083200',
+      endpoint: '/v1/analytics/item-stats',
+      family: 'analytics',
     });
   });
 });

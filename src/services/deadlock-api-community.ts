@@ -16,6 +16,7 @@ import {
   heroAveragesRequest,
   heroBuildStatsRequest,
   heroSampleRequest,
+  itemImbuesRequest,
   itemRatesRequest,
   itemStatsRequest,
   metricBenchmarkRequest,
@@ -31,8 +32,10 @@ import {
 } from '../core/deadlock-api/hero-build-stats.schema';
 import { parseHeroSample } from '../core/deadlock-api/hero-sample.schema';
 import {
+  parseItemImbues,
   parseItemPurchases,
   parseItemStats,
+  type ItemImbues,
   type ItemPurchases,
   type ItemStatsRow,
 } from '../core/deadlock-api/item-stats.schema';
@@ -59,7 +62,8 @@ import type { DeadlockApiTransport } from './deadlock-api-transport';
  * Result of the requests for community data ({@link CommunityRequests.fetchMetricBenchmark},
  * {@link CommunityRequests.fetchPerformanceCurve}, {@link CommunityRequests.fetchHeroSample},
  * {@link CommunityRequests.fetchItemStats}, {@link CommunityRequests.fetchHeroBuildStats},
- * {@link CommunityRequests.fetchPopularItems} and {@link CommunityRequests.fetchPlayerRank}).
+ * {@link CommunityRequests.fetchPopularItems}, {@link CommunityRequests.fetchItemImbues}
+ * and {@link CommunityRequests.fetchPlayerRank}).
  *
  * @template T - What the request fetches, once validated.
  */
@@ -243,6 +247,24 @@ export class CommunityRequests {
     sinceUnixS: number,
   ): Promise<AnalyticsFetch<readonly ItemPurchases[]>> {
     return this.#fetchCommunityData(popularItemsRequest(heroId, sinceUnixS), parseItemPurchases);
+  }
+
+  /**
+   * Download and validate the abilities the players of a hero imbued their items into, since the
+   * start of the period.
+   *
+   * Same rules as {@link CommunityRequests.fetchMetricBenchmark}.
+   *
+   * @param heroId - The hero.
+   * @param sinceUnixS - Start of the period, in Unix seconds (a UTC midnight).
+   * @returns The matches of each item and ability, or why they were not downloaded.
+   * @throws AppError, as {@link CommunityRequests.fetchMetricBenchmark}.
+   */
+  fetchItemImbues(
+    heroId: HeroId,
+    sinceUnixS: number,
+  ): Promise<AnalyticsFetch<readonly ItemImbues[]>> {
+    return this.#fetchCommunityData(itemImbuesRequest(heroId, sinceUnixS), parseItemImbues);
   }
 
   /**

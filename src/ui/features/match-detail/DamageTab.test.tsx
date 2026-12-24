@@ -228,7 +228,7 @@ function readyView(
   breakdown: DamageBreakdown | null = testBreakdown(),
   build: readonly BuildItemView[] = testBuild(),
 ): DamageTabView {
-  return { kind: 'ready', breakdown, build };
+  return { kind: 'ready', breakdown, build, abilityOrder: { steps: [], abilities: new Map() } };
 }
 
 /** What a render of the tab gives back to a test. */

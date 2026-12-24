@@ -1,7 +1,7 @@
 /**
  * The detail of one of Paige's most played builds, as the game's build view shows it: the build's
  * name, its author (by the Steam name deadlock-api knows, when it knows one), its matches, the
- * author's description, then each category with its title, its optional tag,
+ * author's description, the order the author spends the ability points in, then each category with its title, its optional tag,
  * its short description and its item cards. An imbue item names the ability the author chose, and an
  * item the author commented carries the note.
  *
@@ -22,6 +22,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
 import { Panel } from '../../components/Panel';
 import { formatMediumDate } from '../../format/date';
+import { AbilityOrderGrid } from './AbilityOrderGrid';
 import { BuildsQueryGate, buildStatsLine } from './BuildsPage';
 import { ItemCard } from './ItemCard';
 
@@ -106,6 +107,37 @@ function CategorySection({
 }
 
 /**
+ * The order the author of the build spends the ability points in.
+ *
+ * @param props - The props.
+ * @param props.build - The build.
+ * @param props.itemsById - The item catalogue, by id: it names the abilities too.
+ * @returns The section, or nothing when the author gave no order.
+ */
+function AbilityOrderSection({
+  build,
+  itemsById,
+}: {
+  readonly build: BuildView['build'];
+  readonly itemsById: ReadonlyMap<number, CatalogueItem>;
+}) {
+  const { t } = useTranslation();
+  const headingId = useId();
+  if (build.abilityOrder.length === 0) {
+    return null;
+  }
+  return (
+    <Panel padding="normal" aria-labelledby={headingId} className="mt-4">
+      <h2 id={headingId} className="font-title text-xl font-bold">
+        {t('abilityOrder.title')}
+      </h2>
+      <p className="mt-1 mb-3 text-sm text-fg-muted">{t('abilityOrder.buildCaption')}</p>
+      <AbilityOrderGrid order={build.abilityOrder} abilities={itemsById} labelledBy={headingId} />
+    </Panel>
+  );
+}
+
+/**
  * The detail of a build, once it is found among the builds of the page.
  *
  * @param props - The props.
@@ -148,6 +180,7 @@ function BuildDetail({
           {build.description}
         </p>
       )}
+      <AbilityOrderSection build={build} itemsById={itemsById} />
       {build.categories.map((category, index) => (
         // Two categories may share a title: their place makes the key unique.
         <CategorySection

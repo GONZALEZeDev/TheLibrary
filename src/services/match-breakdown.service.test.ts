@@ -563,6 +563,25 @@ describe('MatchBreakdownService', () => {
       }
     });
 
+    it('tells the order the ability points were spent in, each ability named', async () => {
+      const context = await setUp();
+      const { abilityOrder } = ready(await context.breakdown.getDamageTab(context.newest));
+
+      const names = [...abilityOrder.abilities.values()].map((ability) => ability.name);
+      expect(names.toSorted()).toEqual([
+        'Bookwyrm',
+        'Captivating Read',
+        'Plot Armor',
+        'Rallying Charge',
+      ]);
+      expect(abilityOrder.steps.length).toBeGreaterThanOrEqual(4);
+      expect(abilityOrder.steps.every((step) => abilityOrder.abilities.has(step.abilityId))).toBe(
+        true,
+      );
+      const times = abilityOrder.steps.map((step) => step.timeS);
+      expect(times).toEqual(times.toSorted((a, b) => a - b));
+    });
+
     it('builds a breakdown and a build for every archived match', async () => {
       const context = await setUp();
 

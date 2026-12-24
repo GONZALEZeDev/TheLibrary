@@ -245,8 +245,8 @@ describe('METRICS', () => {
 });
 
 describe('PROJECTION_VERSION', () => {
-  it('is 5: the projection also stores the support figures of each match', () => {
-    expect(PROJECTION_VERSION).toBe(5);
+  it('is 6: the projection also stores the healing of the ultimate and the part in the fights', () => {
+    expect(PROJECTION_VERSION).toBe(6);
   });
 });
 

@@ -12,7 +12,7 @@ import { MemoryLogger } from '../adapters/dev/memory-logger.adapter';
 import type { CatalogueItem } from '../core/deadlock-api/assets.schema';
 import type { HeroBuild } from '../core/deadlock-api/hero-build.schema';
 import type { HeroBuildStatsRow } from '../core/deadlock-api/hero-build-stats.schema';
-import type { ItemPurchases } from '../core/deadlock-api/item-stats.schema';
+import type { ItemImbues, ItemPurchases } from '../core/deadlock-api/item-stats.schema';
 import type { AccountId } from '../core/domain/account';
 import { AppError } from '../core/errors/app-error';
 import type { Language } from '../core/settings/language';
@@ -77,6 +77,7 @@ function build(buildId: number): HeroBuild {
         mods: ITEMS.map((item) => ({ itemId: item.id, note: null, imbueTargetId: null })),
       },
     ],
+    abilityOrder: [],
   };
 }
 
@@ -115,6 +116,8 @@ function setUp() {
     authorNames: new Map<number, string>(),
     /** Whether the request for the names of the authors fails. */
     authorsFail: false,
+    /** The abilities the items are imbued into. */
+    imbuesAnswer: fetched([]) as AnalyticsFetch<readonly ItemImbues[]>,
     /** Every call made, by method. */
     calls: [] as string[],
   };
@@ -134,6 +137,10 @@ function setUp() {
     fetchPopularItems: () => {
       state.calls.push('popular');
       return Promise.resolve(state.popularAnswer ?? fetched(state.purchases));
+    },
+    fetchItemImbues: () => {
+      state.calls.push('imbues');
+      return Promise.resolve(state.imbuesAnswer);
     },
     fetchBuildAuthorNames: (accountIds) => {
       state.calls.push(`authors:${accountIds.join(',')}`);
@@ -360,20 +367,55 @@ describe('BuildsPageService.getBuildsPage', () => {
     );
   });
 
-  it('serves a page kept without authors while it cannot be refreshed, then names them', async () => {
+  it('keeps the ability order of the author with each build', async () => {
+    const { builds, state } = setUp();
+    rank(state, [10, 20]);
+    state.builds.set(10, { ...build(10), abilityOrder: [5, 5, 6] });
+    await builds.getBuildsPage('en');
+
+    // Read back from the cache, not only shown the first time.
+    const page = await builds.getBuildsPage('en');
+
+    expect(page?.builds.map((view) => view.build.abilityOrder)).toEqual([[5, 5, 6], []]);
+  });
+
+  it('gives the popular items the abilities they are imbued into', async () => {
+    const { builds, state } = setUp();
+    rank(state, [10]);
+    state.imbuesAnswer = fetched([{ itemId: 1, abilityId: 3, matches: 40 }]);
+
+    const page = await builds.getBuildsPage('en');
+
+    const [popular] = page?.popularRows[0]?.cells.spirit ?? [];
+    expect(popular?.imbues.map(({ ability, share }) => [ability.id, share])).toEqual([[3, 1]]);
+  });
+
+  it('keeps the page without the imbues when they are refused, and logs it', async () => {
+    const { builds, state, logger } = setUp();
+    rank(state, [10]);
+    state.imbuesAnswer = { kind: 'paused', until: START + 60_000 };
+
+    const page = await builds.getBuildsPage('en');
+
+    expect(page?.popularRows[0]?.cells.spirit[0]?.imbues).toEqual([]);
+    expect(logger.entries.some((entry) => entry.message.includes('imbued abilities'))).toBe(true);
+  });
+
+  it('serves a page kept by an earlier version while it cannot be refreshed, then completes it', async () => {
     const { builds, state, clock, cache } = setUp();
     rank(state, [10]);
     state.authorNames.set(AUTHOR_OFFSET + 10, 'Inkwell');
     await builds.getBuildsPage('en');
-    // The page as a version of the app that did not know the authors kept it.
+    // The page as a version that knew neither the authors, the orders nor the imbues kept it.
     const kept = await cache.get('builds.paige.v1');
     const page = JSON.parse(kept?.payloadJson ?? '[]') as { builds: Record<string, unknown>[] }[];
     const legacy = page.map((entry) => ({
       ...entry,
+      imbues: undefined,
       builds: entry.builds.map((build) =>
         Object.fromEntries(
           Object.entries(build).filter(
-            ([key]) => key !== 'authorAccountId' && key !== 'authorName',
+            ([key]) => !['authorAccountId', 'authorName', 'abilityOrder'].includes(key),
           ),
         ),
       ),

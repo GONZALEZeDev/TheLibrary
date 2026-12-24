@@ -17,10 +17,11 @@
  *
  * The thresholds of the review of the player's last matches are at the end of the file. Most of
  * them act when the review is shown, on the values already stored: changing one takes effect at
- * once and needs no new projection. Two do not: {@link NEARBY_DISTANCE} and
- * {@link AVOIDABLE_MIN_ENEMIES} decide which deaths of the tracked player are avoidable, and the
- * count of those deaths is projected and stored with each match. Changing either needs a bump of
- * `PROJECTION_VERSION` too.
+ * once and needs no new projection. Four do not: {@link NEARBY_DISTANCE} and
+ * {@link AVOIDABLE_MIN_ENEMIES} decide which deaths of the tracked player are avoidable, and
+ * {@link FIGHT_DISTANCE} and {@link TEAM_FIGHT_MIN_ALLIES} which of their kills and assists were made
+ * in a group; those counts are projected and stored with each match. Changing any of them needs a
+ * bump of `PROJECTION_VERSION` too.
  *
  * @packageDocumentation
  */
@@ -163,7 +164,8 @@ export const INSIGHTS_PER_SIDE = 3;
 
 // The thresholds of the review. They act when the review is shown, not at projection (see the
 // header of this file): the stored values do not depend on them, but for NEARBY_DISTANCE and
-// AVOIDABLE_MIN_ENEMIES, which decide the stored count of avoidable deaths.
+// AVOIDABLE_MIN_ENEMIES, which decide the stored count of avoidable deaths, and FIGHT_DISTANCE and
+// TEAM_FIGHT_MIN_ALLIES, which decide the stored part taken in the fights.
 
 /**
  * How many of the player's most recent analysed matches the review covers, and how many it compares
@@ -239,6 +241,22 @@ export const PROGRESS_MIN_Z = 1;
  * `PROJECTION_VERSION` (see the header of this file).
  */
 export const NEARBY_DISTANCE = 1500;
+
+/**
+ * The distance, in world units, within which an ally counts as fighting beside the tracked player
+ * when a kill is made: 25 metres in the game (a metre is 39.37 units), the reach of Paige's support.
+ *
+ * It decides projected values, the part taken in the fights: a change of it needs a bump of
+ * `PROJECTION_VERSION` (see the header of this file).
+ */
+export const FIGHT_DISTANCE = 984;
+
+/**
+ * The fewest allies near the tracked player from which a fight is a team fight and no longer a
+ * skirmish: with the player, four of the six players of the team. A change of it needs a bump of
+ * `PROJECTION_VERSION`, like {@link FIGHT_DISTANCE}.
+ */
+export const TEAM_FIGHT_MIN_ALLIES = 3;
 
 /**
  * The fewest enemies near the tracked player, an enemy killer always among them, from which a death

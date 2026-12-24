@@ -9,7 +9,7 @@
  */
 import type { CatalogueItem, ItemSlot } from '../deadlock-api/assets.schema';
 import type { HeroBuildCategory } from '../deadlock-api/hero-build.schema';
-import type { ItemPurchases } from '../deadlock-api/item-stats.schema';
+import type { ItemImbues, ItemPurchases } from '../deadlock-api/item-stats.schema';
 
 /** How many days of matches the tab looks at: the builds and items popular right now. */
 export const BUILDS_PERIOD_DAYS = 7;
@@ -74,6 +74,46 @@ export function popularPickRates(
   );
 }
 
+/** How often an item is imbued into one ability, among the times it is imbued. */
+export interface ItemImbueShare {
+  /** The item, by its id in the item catalogue. */
+  readonly itemId: number;
+  /** The ability, by its id in the item catalogue. */
+  readonly abilityId: number;
+  /** The share of the imbues of the item that went into the ability, from 0 to 1. */
+  readonly share: number;
+}
+
+/** The share below which an imbue is left out: a rare choice says nothing about the usual one. */
+export const MIN_IMBUE_SHARE = 0.05;
+
+/**
+ * The abilities each popular item is imbued into.
+ *
+ * @param imbues - The matches each item was imbued into each ability in.
+ * @param popular - The popular items: the others are left out.
+ * @returns The shares of at least {@link MIN_IMBUE_SHARE}, item by item in the order of `popular`,
+ *   the most common ability first (ties by ability id). An item never imbued has none.
+ */
+export function popularImbueShares(
+  imbues: readonly ItemImbues[],
+  popular: readonly ItemPickRate[],
+): readonly ItemImbueShare[] {
+  return popular.flatMap(({ itemId }) => {
+    const ofItem = imbues.filter((row) => row.itemId === itemId);
+    const total = ofItem.reduce((sum, row) => sum + row.matches, 0);
+    if (total === 0) {
+      return [];
+    }
+    return ofItem
+      .map(({ abilityId, matches }) => ({ itemId, abilityId, share: matches / total }))
+      .filter(({ share }) => share >= MIN_IMBUE_SHARE)
+      .toSorted(
+        (first, second) => second.share - first.share || first.abilityId - second.abilityId,
+      );
+  });
+}
+
 /**
  * The items a build ideally ends a match with: the summary of a collapsed build.
  *
@@ -118,11 +158,20 @@ export const POPULAR_ITEM_COLUMNS = [
   'vitality',
 ] as const satisfies readonly ItemSlot[];
 
+/** An ability an item is imbued into, with its catalogue entry. */
+export interface ImbueChoice {
+  readonly ability: CatalogueItem;
+  /** The share of the imbues of the item that went into the ability, from 0 to 1. */
+  readonly share: number;
+}
+
 /** A popular item, with its catalogue entry. */
 export interface PopularItem {
   readonly item: CatalogueItem;
   /** The share of the hero's matches the item was bought in, from 0 to 1. */
   readonly pickRate: number;
+  /** The abilities it is usually imbued into, the most common first; none for any other item. */
+  readonly imbues: readonly ImbueChoice[];
 }
 
 /** One row of the popular items: the items of one soul cost, by slot. */
@@ -138,12 +187,15 @@ export interface PopularItemRow {
  *
  * @param rates - The popular items with their pick rates.
  * @param itemsById - The item catalogue, by id.
+ * @param imbueShares - The abilities the items are imbued into, the most common first per item (see
+ *   {@link popularImbueShares}). An ability the catalogue does not know is left out.
  * @returns The rows, the cheapest first. Within a cell, the most bought item comes first. An item
  *   the catalogue does not know, or without a slot or a cost, is left out.
  */
 export function popularItemGrid(
   rates: readonly ItemPickRate[],
   itemsById: ReadonlyMap<number, CatalogueItem>,
+  imbueShares: readonly ItemImbueShare[] = [],
 ): readonly PopularItemRow[] {
   const byCost = new Map<number, Record<ItemSlot, PopularItem[]>>();
   for (const { itemId, pickRate } of rates) {
@@ -152,7 +204,11 @@ export function popularItemGrid(
       continue;
     }
     const cells = byCost.get(item.cost) ?? { weapon: [], spirit: [], vitality: [] };
-    cells[item.slot].push({ item, pickRate });
+    const imbues = imbueShares.flatMap((imbue): ImbueChoice[] => {
+      const ability = imbue.itemId === itemId ? itemsById.get(imbue.abilityId) : undefined;
+      return ability === undefined ? [] : [{ ability, share: imbue.share }];
+    });
+    cells[item.slot].push({ item, pickRate, imbues });
     byCost.set(item.cost, cells);
   }
   /**

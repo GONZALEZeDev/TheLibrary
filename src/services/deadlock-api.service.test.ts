@@ -34,6 +34,7 @@ import {
   DEADLOCK_API_BASE_URL,
   heroBuildRequest,
   heroBuildStatsRequest,
+  itemImbuesRequest,
   itemsRequest,
   MAX_RESPONSE_BYTES,
   mapRequest,
@@ -2130,7 +2131,7 @@ describe('DeadlockApiService builds requests', () => {
   ];
 
   /**
-   * Answer the three builds requests of the tests, and nothing else.
+   * Answer the builds requests of the tests, and nothing else.
    *
    * @param request - The request.
    * @returns The answer.
@@ -2141,6 +2142,9 @@ describe('DeadlockApiService builds requests', () => {
     }
     if (request.url === popularItemsRequest(PAIGE_HERO_ID, SINCE).url) {
       return jsonResponse([{ item_id: 7, matches: 5, wins: 3 }]);
+    }
+    if (request.url === itemImbuesRequest(PAIGE_HERO_ID, SINCE).url) {
+      return jsonResponse([{ item_id: 7, bucket: 3, matches: 5 }]);
     }
     if (request.url === heroBuildRequest(PAIGE_HERO_ID, 42).url) {
       return jsonResponse(BUILD_BODY);
@@ -2169,6 +2173,15 @@ describe('DeadlockApiService builds requests', () => {
     await expect(api.fetchPopularItems(PAIGE_HERO_ID, SINCE)).resolves.toEqual({
       kind: 'fetched',
       value: [{ itemId: 7, matches: 5 }],
+    });
+  });
+
+  it('fetches the abilities the items are imbued into', async () => {
+    const { api } = setUp(handler);
+
+    await expect(api.fetchItemImbues(PAIGE_HERO_ID, SINCE)).resolves.toEqual({
+      kind: 'fetched',
+      value: [{ itemId: 7, abilityId: 3, matches: 5 }],
     });
   });
 

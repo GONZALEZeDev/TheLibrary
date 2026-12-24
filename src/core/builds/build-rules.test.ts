@@ -12,6 +12,7 @@ import {
   buildsPeriodStart,
   categoryTitle,
   endgameInventory,
+  popularImbueShares,
   popularItemGrid,
   popularPickRates,
 } from './build-rules';
@@ -105,6 +106,44 @@ describe('popularPickRates', () => {
   });
 });
 
+describe('popularImbueShares', () => {
+  const popular = [
+    { itemId: 2, pickRate: 0.9 },
+    { itemId: 1, pickRate: 0.5 },
+  ];
+
+  it('gives the share of each ability among the imbues of the item, the most common first', () => {
+    expect(
+      popularImbueShares(
+        [
+          { itemId: 1, abilityId: 7, matches: 25 },
+          { itemId: 1, abilityId: 8, matches: 75 },
+          { itemId: 2, abilityId: 7, matches: 10 },
+        ],
+        popular,
+      ),
+    ).toEqual([
+      { itemId: 2, abilityId: 7, share: 1 },
+      { itemId: 1, abilityId: 8, share: 0.75 },
+      { itemId: 1, abilityId: 7, share: 0.25 },
+    ]);
+  });
+
+  it('leaves out a rare imbue, an item that is not popular and an item never imbued', () => {
+    expect(
+      popularImbueShares(
+        [
+          { itemId: 1, abilityId: 7, matches: 96 },
+          { itemId: 1, abilityId: 8, matches: 4 },
+          { itemId: 2, abilityId: 7, matches: 0 },
+          { itemId: 3, abilityId: 7, matches: 50 },
+        ],
+        popular,
+      ),
+    ).toEqual([{ itemId: 1, abilityId: 7, share: 0.96 }]);
+  });
+});
+
 describe('endgameInventory', () => {
   it('keeps the items of the categories that are not optional, once each', () => {
     const items = [shopItem(1, 800), shopItem(2, 1600), shopItem(3, 6400)];
@@ -181,6 +220,18 @@ describe('popularItemGrid', () => {
       { weapon: [], spirit: [3, 2], vitality: [] },
     ]);
     expect(rows[1]?.cells.spirit[0]?.pickRate).toBe(0.6);
+  });
+
+  it('names the abilities an item is imbued into, leaving out one the catalogue lacks', () => {
+    const items = [shopItem(1, 800), shopItem(7, null, { kind: 'ability', slot: null })];
+
+    const rows = popularItemGrid([{ itemId: 1, pickRate: 0.5 }], byId(items), [
+      { itemId: 1, abilityId: 7, share: 0.8 },
+      { itemId: 1, abilityId: 8, share: 0.2 },
+      { itemId: 2, abilityId: 7, share: 1 },
+    ]);
+
+    expect(rows[0]?.cells.spirit[0]?.imbues).toEqual([{ ability: items[1], share: 0.8 }]);
   });
 
   it('skips an item without a slot or a cost, or unknown to the catalogue', () => {

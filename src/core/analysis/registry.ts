@@ -50,9 +50,10 @@ import { teammateHealingMetric } from './metrics/teammate-healing.metric';
  *
  * The versions so far: 1 stored the values of the metrics; 2 also stored the damage-source values
  * of each match; 3 also stored the review values of each match; 4 also stored the avoidable deaths
- * of the tracked player; 5 also stores the support figures of each phase (`./support`).
+ * of the tracked player; 5 also stored the support figures of each phase (`./support`); 6 also stores
+ * the healing of Rallying Charge and the part taken in the fights (`./support`, `./team-fights`).
  */
-export const PROJECTION_VERSION = 5;
+export const PROJECTION_VERSION = 6;
 
 /**
  * The thirteen metrics of the whole match, in the order they are shown: grouped by family (combat,

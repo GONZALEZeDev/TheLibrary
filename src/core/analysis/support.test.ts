@@ -7,7 +7,17 @@
 import { describe, expect, it } from 'vitest';
 import { testMatchContext, testPlayer, testSnapshot } from '../../test/analysis-context';
 import type { MatrixFacts } from './purchases/matrix-facts';
-import { projectSupportValues, SUPPORT_STATS, supportBreakdown } from './support';
+import {
+  CHARGE_HEALING_KEY,
+  GROUPED_TAKEDOWNS_KEY,
+  projectSupportValues,
+  RALLYING_CHARGE_CLASS,
+  SUPPORT_STATS,
+  supportBreakdown,
+  TAKEDOWNS_KEY,
+  TEAM_FIGHT_TAKEDOWNS_KEY,
+  TEAM_KILLS_KEY,
+} from './support';
 
 /** The slot of the only lane opponent of the tests. */
 const LANE_OPPONENT = 7;
@@ -23,6 +33,7 @@ function matrixWith(damageBy600: number): MatrixFacts {
     damageTakenFrom: new Map(),
     trackedDamageByKind: { bullet: 0, ability: 0, melee: 0 },
     healPreventedOn: new Map(),
+    healingBySource: new Map(),
     damageDealtTo: (slot, timeS) => (slot === LANE_OPPONENT && timeS === 600 ? damageBy600 : null),
   };
 }
@@ -132,7 +143,7 @@ describe('supportBreakdown', () => {
 
 describe('projectSupportValues', () => {
   it('projects the support keys and leaves the unknown values out', () => {
-    const values = projectSupportValues(MATCH, null);
+    const values = projectSupportValues(MATCH, null, null);
 
     expect(values.get('support.ally_barrier.late')).toBe(900);
     expect(values.get('support.heal_prevented')).toBe(640);
@@ -143,7 +154,7 @@ describe('projectSupportValues', () => {
   });
 
   it('projects the rate of healing + barrier over the community span of each phase', () => {
-    const values = projectSupportValues(MATCH, null);
+    const values = projectSupportValues(MATCH, null, null);
 
     // A 30-minute match is in the 30–35 min window, whose matches all reach 30:00: every phase is
     // compared whole, as a rate per minute (10 minutes of early game, 5 of late game).
@@ -152,7 +163,47 @@ describe('projectSupportValues', () => {
     );
     expect(values.get('support.given_total.late.community_window')).toBeCloseTo(2_200 / 5);
     // A 24-minute match has no late phase, so no late community window either.
-    const shorter = projectSupportValues({ ...MATCH, durationS: 1_440 }, null);
+    const shorter = projectSupportValues({ ...MATCH, durationS: 1_440 }, null, null);
     expect(shorter.has('support.given_total.late.community_window')).toBe(false);
+  });
+
+  it('projects the healing of the ultimate to the allies, the player left out', () => {
+    const match = testMatchContext({
+      teammates: [testPlayer({ slot: 2 }), testPlayer({ slot: 3 })],
+    });
+    const healing = (rows: readonly (readonly [number, number])[]): MatrixFacts => ({
+      ...matrixWith(0),
+      healingBySource: new Map([[RALLYING_CHARGE_CLASS, new Map(rows)]]),
+    });
+
+    const healed = projectSupportValues(
+      match,
+      healing([
+        [1, 900],
+        [2, 400],
+        [3, 250],
+      ]),
+      null,
+    );
+    expect(healed.get(CHARGE_HEALING_KEY)).toBe(650);
+    // A matrix with no such row is a charge that healed nobody; no matrix, an unknown figure.
+    expect(projectSupportValues(match, matrixWith(0), null).get(CHARGE_HEALING_KEY)).toBe(0);
+    expect(projectSupportValues(match, null, null).has(CHARGE_HEALING_KEY)).toBe(false);
+  });
+
+  it('projects the part taken in the fights, and only the exact counts without it', () => {
+    const match = testMatchContext({
+      tracked: testPlayer({ kills: 3, assists: 12 }),
+      teammates: [testPlayer({ slot: 2, kills: 9 }), testPlayer({ slot: 3, kills: 8 })],
+    });
+
+    const known = projectSupportValues(match, null, { grouped: 11, teamFights: 4 });
+    expect(known.get(TAKEDOWNS_KEY)).toBe(15);
+    expect(known.get(TEAM_KILLS_KEY)).toBe(20);
+    expect(known.get(GROUPED_TAKEDOWNS_KEY)).toBe(11);
+    expect(known.get(TEAM_FIGHT_TAKEDOWNS_KEY)).toBe(4);
+    const unknown = projectSupportValues(match, null, null);
+    expect(unknown.get(TAKEDOWNS_KEY)).toBe(15);
+    expect(unknown.has(GROUPED_TAKEDOWNS_KEY)).toBe(false);
   });
 });

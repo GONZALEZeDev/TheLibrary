@@ -128,3 +128,45 @@ export function parseItemPurchases(body: unknown): readonly ItemPurchases[] {
     .toSorted(([first], [second]) => first - second)
     .map(([itemId, matches]) => ({ itemId, matches }));
 }
+
+/** The matches one item was imbued into one ability in, among the players of a hero. */
+export interface ItemImbues {
+  /** The item, as deadlock-api numbers it (the `id` of the item catalogue). */
+  readonly itemId: number;
+  /** The ability it was imbued into, by its id in the item catalogue. */
+  readonly abilityId: number;
+  /** How many matches the item was bought in and imbued into that ability. */
+  readonly matches: number;
+}
+
+/** One row of the answer by imbued ability: the bucket is the ability (`0` for none). */
+const itemImbuesRowSchema = z.looseObject({
+  item_id: z.int().positive(),
+  bucket: z.int().positive(),
+  matches: z.int().nonnegative(),
+});
+
+/**
+ * Read the matches each item was imbued into each ability in out of deadlock-api's item statistics
+ * asked with `bucket=imbued_ability` (one row per item and ability).
+ *
+ * @param body - The parsed JSON body of the response.
+ * @returns The readable rows, in the order of the answer. A purchase imbued into nothing (bucket
+ *   `0`) is no row; the list is empty when the answer has no readable row.
+ * @throws AppError of kind `invalid_payload` when the body is not an array, as
+ *   {@link parseItemStats}.
+ */
+export function parseItemImbues(body: unknown): readonly ItemImbues[] {
+  const elements = itemStatsBodySchema.safeParse(body);
+  if (!elements.success) {
+    throw new AppError('invalid_payload', 'The item statistics are invalid', {
+      context: { issue: describeFirstIssue(elements.error) },
+    });
+  }
+  return elements.data.flatMap((element) => {
+    const row = itemImbuesRowSchema.safeParse(element);
+    return row.success
+      ? [{ itemId: row.data.item_id, abilityId: row.data.bucket, matches: row.data.matches }]
+      : [];
+  });
+}

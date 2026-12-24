@@ -64,6 +64,7 @@ import { readCatalogues, readOrReport } from './archive-tab-reading';
 import type { GameAssetService, ItemCatalogue } from './game-asset.service';
 import type { HeroCatalogService } from './hero-catalog.service';
 import {
+  describeAbilityOrder,
   describeBuild,
   describeTeams,
   type DamageTabView,
@@ -149,8 +150,8 @@ export class MatchBreakdownService {
 
   /**
    * Read the damage and build tab of a match of the linked account, as it is stored: the damage the
-   * player dealt with each source, compared with their habits, and the items they ended the match
-   * with. Nothing is projected and nothing is changed; the only request this can send is the
+   * player dealt with each source, compared with their habits, the items they ended the match with
+   * and the order they spent their ability points in. Nothing is projected and nothing is changed; the only request this can send is the
    * download of a catalogue that is older than a week (or that was never downloaded), and only for a
    * match that can be shown: the archive is read before the catalogues, so a match whose archive or
    * items cannot be read downloads nothing.
@@ -182,13 +183,13 @@ export class MatchBreakdownService {
       // The reader told why; the detail view of the match explains the archive.
       return { kind: 'unreadable' };
     }
-    const build = readOrReport(
+    const items = readOrReport(
       this.#reports,
       matchId,
       'The items of a match could not be read',
-      () => finalBuildOf(readTrackedItems(archive.envelope)),
+      () => readTrackedItems(archive.envelope),
     );
-    if (build === null) {
+    if (items === null) {
       return { kind: 'unreadable' };
     }
 
@@ -211,7 +212,12 @@ export class MatchBreakdownService {
       loadout: catalogues.loadout,
       itemsByClassName: catalogues.items.byClassName,
     });
-    return { kind: 'ready', breakdown, build: describeBuild(build, catalogues.items) };
+    return {
+      kind: 'ready',
+      breakdown,
+      build: describeBuild(finalBuildOf(items), catalogues.items),
+      abilityOrder: describeAbilityOrder(items, catalogues.loadout, catalogues.items),
+    };
   }
 
   /**

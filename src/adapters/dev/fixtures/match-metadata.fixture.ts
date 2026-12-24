@@ -42,6 +42,7 @@
  */
 import { NEARBY_DISTANCE } from '../../../core/analysis/insights/thresholds';
 import type { AccountId } from '../../../core/domain/account';
+import { PAIGE_HERO_ID } from '../../../core/domain/hero';
 import type { MatchId } from '../../../core/domain/match';
 import { RANKED_MATCH_MODE } from '../../../core/match-detail/detail-status';
 import { between, createRandom, pick, shuffled } from './fixture-random';
@@ -54,7 +55,7 @@ import {
   showcaseDeaths,
   showcaseSeats,
 } from './purchase-showcase.fixture';
-import { createMatchDamage } from './match-damage.fixture';
+import { createMatchDamage, withChargeHealing } from './match-damage.fixture';
 import type { MatchDamage } from './match-damage.fixture';
 import type { RawMatchHistoryRow } from './match-history.fixture';
 
@@ -369,6 +370,19 @@ export function createMatchMetadataFixture(row: RawMatchHistoryRow, accountId: A
   );
   const players = showcase ? applyPurchaseShowcase(drawnPlayers, accountId) : drawnPlayers;
   const topThree = topThreeRanks(players);
+  // The healing of the tracked player's ultimate goes with the healing of their statistics.
+  const tracked = players.find((player) => player.account_id === accountId);
+  const matrix =
+    tracked?.hero_id === PAIGE_HERO_ID
+      ? withChargeHealing(
+          damage.matrix,
+          tracked.player_slot,
+          players
+            .filter((player) => player.team === tracked.team && player !== tracked)
+            .map((player) => player.player_slot),
+          tracked.stats.at(-1)?.teammate_healing ?? 0,
+        )
+      : damage.matrix;
   return {
     match_info: {
       match_id: row.match_id,
@@ -398,7 +412,7 @@ export function createMatchMetadataFixture(row: RawMatchHistoryRow, accountId: A
           recordedPath(deathsRandom, path, deathsOf(deaths, path.player_slot), durationS),
         ),
       },
-      damage_matrix: damage.matrix,
+      damage_matrix: matrix,
       // What the map replay shows: the objectives that were damaged, and the mid boss kills.
       objectives: createObjectives(mapEventsRandom, row.match_result, durationS),
       mid_boss: createMidBossKills(mapEventsRandom, durationS),

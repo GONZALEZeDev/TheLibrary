@@ -54,6 +54,17 @@ async function renderAt(path: string, test: TestServices, language: Language = '
 }
 
 /**
+ * The sections of the categories, once the build is shown: every region but the first one, which is
+ * the ability order.
+ *
+ * @returns The sections, in order.
+ */
+async function findCategories(): Promise<readonly HTMLElement[]> {
+  const [, ...categories] = await screen.findAllByRole('region');
+  return categories;
+}
+
+/**
  * The card of an item, found by its name among the cards of a category.
  *
  * @param category - The section of the category.
@@ -89,8 +100,8 @@ describe('BuildDetailPage', () => {
     const titles = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent);
-    expect(titles).toEqual(['Early Game', 'Mid Game', 'Testing']);
-    const sections = screen.getAllByRole('region');
+    expect(titles).toEqual(['Ability order', 'Early Game', 'Mid Game', 'Testing']);
+    const sections = await findCategories();
     expect(sections.map((section) => within(section).queryByText('Optional') !== null)).toEqual([
       false,
       false,
@@ -103,10 +114,43 @@ describe('BuildDetailPage', () => {
     expect(description).toHaveClass('whitespace-pre-line', 'break-words');
   });
 
+  it('shows the order the author spends the ability points in', async () => {
+    await renderAt(`/builds/${String(HEAL_AND_STUN)}`, createTestServices({ now: () => NOW }));
+
+    const grid = await screen.findByRole('table', { name: 'Ability order' });
+    // One column per ability point, one row per ability in the order of their unlock.
+    const columns = within(grid).getAllByRole('columnheader');
+    expect(columns).toHaveLength(16);
+    expect(columns.map((column) => column.textContent).slice(0, 3)).toEqual(['1', '2', '3']);
+    const rows = within(grid).getAllByRole('rowheader');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'Plot Armor',
+      'Captivating Read',
+      'Bookwyrm',
+      'Rallying Charge',
+    ]);
+    // Each ability is unlocked once, then upgraded three times.
+    expect(within(grid).getAllByText('Unlocked')).toHaveLength(4);
+    expect(within(grid).getAllByText('Upgrade')).toHaveLength(12);
+  });
+
+  it('shows the build without the section when the author gave no ability order', async () => {
+    const test = createTestServices({ now: () => NOW });
+    const page = (await test.services.builds.getBuildsPage('en')) ?? expect.unreachable('a page');
+    vi.spyOn(test.services.builds, 'getBuildsPage').mockResolvedValue({
+      ...page,
+      builds: page.builds.map((view) => ({ ...view, build: { ...view.build, abilityOrder: [] } })),
+    });
+    await renderAt(`/builds/${String(HEAL_AND_STUN)}`, test);
+
+    expect(await screen.findByRole('heading', { name: 'Early Game' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Ability order' })).toBeNull();
+  });
+
   it('tags the ACTIVE and IMBUE items, with the ability to imbue on the tile itself', async () => {
     await renderAt(`/builds/${String(HEAL_AND_STUN)}`, createTestServices({ now: () => NOW }));
 
-    const [early] = await screen.findAllByRole('region');
+    const [early] = await findCategories();
     const section = early ?? expect.unreachable('a category');
     expect(within(cardOf(section, 'Healing Rite')).getAllByText('ACTIVE')[0]).toBeInTheDocument();
     const mystic = cardOf(section, 'Mystic Expansion');
@@ -122,7 +166,7 @@ describe('BuildDetailPage', () => {
   it('describes an item on hover: cost, tier, effect, ability to imbue and the note', async () => {
     await renderAt(`/builds/${String(HEAL_AND_STUN)}`, createTestServices({ now: () => NOW }));
 
-    const [early] = await screen.findAllByRole('region');
+    const [early] = await findCategories();
     const card = hoverCardOf(cardOf(early ?? expect.unreachable('a category'), 'Mystic Expansion'));
     expect(card).toHaveTextContent('Mystic Expansion');
     expect(card).toHaveTextContent('800');
@@ -143,7 +187,7 @@ describe('BuildDetailPage', () => {
   it('names on the card the items an item is built from', async () => {
     await renderAt(`/builds/${String(HEAL_AND_STUN)}`, createTestServices({ now: () => NOW }));
 
-    const [, mid] = await screen.findAllByRole('region');
+    const [, mid] = await findCategories();
     const card = hoverCardOf(cardOf(mid ?? expect.unreachable('a category'), 'Superior Duration'));
     expect(card).toHaveTextContent('Upgrades fromDuration Extender');
   });
@@ -155,7 +199,7 @@ describe('BuildDetailPage', () => {
       'fr',
     );
 
-    const [early] = await screen.findAllByRole('region');
+    const [early] = await findCategories();
     const card = hoverCardOf(cardOf(early ?? expect.unreachable('a category'), 'Mystic Expansion'));
     expect(card).toHaveTextContent('Mystic Expansion');
     expect(card).toHaveTextContent('Passif');
@@ -223,8 +267,14 @@ describe('BuildDetailPage', () => {
     const titles = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent);
-    expect(titles).toEqual(['Début de partie', 'Milieu de partie', 'Fin de partie', 'Counters']);
-    const [early] = screen.getAllByRole('region');
+    expect(titles).toEqual([
+      'Ordre des compétences',
+      'Début de partie',
+      'Milieu de partie',
+      'Fin de partie',
+      'Counters',
+    ]);
+    const [early] = await findCategories();
     const mystic = cardOf(early ?? expect.unreachable('a category'), 'Mystic Expansion');
     expect(within(mystic).getAllByText('IMPRÉGNEZ')[0]).toBeInTheDocument();
     expect(screen.getAllByText('Optionnel')[0]).toBeInTheDocument();
@@ -263,7 +313,7 @@ describe('BuildDetailPage', () => {
     vi.spyOn(test.services.builds, 'getBuildsPage').mockResolvedValue(changed);
     await renderAt(`/builds/${String(HEAL_AND_STUN)}`, test);
 
-    const [section] = await screen.findAllByRole('region');
+    const [section] = await findCategories();
     const items = within(section ?? expect.unreachable('a category')).getAllByRole('listitem');
     expect(items).toHaveLength(1);
     expect(items[0]).toHaveTextContent('Mystic Expansion');

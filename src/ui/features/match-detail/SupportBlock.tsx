@@ -2,16 +2,16 @@
  * The support block of the analysis tab: the figures a support like Paige must master, phase by
  * phase, compared with the Paige players of the tier above the player's.
  *
- * It is a table like the phase table below it: one row per figure (the damage to heroes and, in the
+ * It opens with the figures of the whole match, as tiles ({@link SupportImpact}): what the player
+ * gave to their allies, what their key abilities did and the part they took in the fights. Under
+ * them is a table like the phase table below it: one row per figure (the damage to heroes and, in the
  * laning phase, how much of it went to the lane opponents; the healing + barrier given; then the
  * same split into what went to allies and to the player), one column per phase the match reached.
  * The damage and the healing + barrier given say how they stand on the curve of the tier above and
  * what that tier did over the same stretch; the split rows are the player's own figures, since the
- * community gives no curve of them. Under the table, the healing and the barrier given to allies
- * over the whole match are placed in the percentiles of the tier above, with the healing the player
- * prevented on enemies.
+ * community gives no curve of them.
  *
- * A caption under the title says which players the block compares with: the tier above, the
+ * A sentence under the title says which players the block compares with: the tier above, the
  * highest tier itself, or every rank, and when the comparison is on its way or not available.
  *
  * @packageDocumentation
@@ -26,7 +26,8 @@ import type {
   SupportRowView,
 } from '../../../services/support-view';
 import { PANEL_CLASSES } from '../../components/Panel';
-import { formatGameTime, formatMetricValue, NO_VALUE, percentileText } from './analysis-format';
+import { formatGameTime, formatMetricValue } from './analysis-format';
+import { SupportImpact } from './SupportImpact';
 import {
   GRID_CELL,
   GRID_COLUMN_HEADER,
@@ -127,7 +128,7 @@ function renderCell(cell: SupportCellView, t: TFunction, language: string) {
 export function SupportBlock({ block, communityLoading }: SupportBlockProps) {
   const { t, i18n } = useTranslation();
   const { language } = i18n;
-  // The table is named by its title only: the sentence of the caption under it is a description.
+  // The table is named by the title of the block: the sentence under the title is a description.
   const titleId = useId();
 
   if (block.spans.length === 0) {
@@ -135,18 +136,17 @@ export function SupportBlock({ block, communityLoading }: SupportBlockProps) {
   }
   return (
     <div className={PANEL_CLASSES.base}>
+      <div className="px-3 pt-2">
+        <h3 id={titleId} className="font-title text-xl font-bold">
+          {t('analysis.support.title')}
+        </h3>
+        <p className="text-sm text-fg-muted">{referenceSentence(block, communityLoading, t)}</p>
+      </div>
+      <SupportImpact block={block} />
       <table
         className="w-full table-fixed border-separate border-spacing-0 text-left text-base tabular-nums"
         aria-labelledby={titleId}
       >
-        <caption className="px-3 py-2 text-left">
-          <span id={titleId} className="block font-title text-xl font-bold">
-            {t('analysis.support.title')}
-          </span>
-          <span className="block text-sm font-normal text-fg-muted">
-            {referenceSentence(block, communityLoading, t)}
-          </span>
-        </caption>
         <colgroup>
           <col className="w-56" />
           {block.spans.map((span) => (
@@ -189,37 +189,6 @@ export function SupportBlock({ block, communityLoading }: SupportBlockProps) {
           ))}
         </tbody>
       </table>
-      {/* The figures of the whole match, as tiles: the label small and quiet above, the figure
-          large under it, then how it stands, so a label never reads as a figure. */}
-      <ul className="grid gap-3 border-t border-border p-3 sm:grid-cols-3">
-        {block.wholeMatch.map((figure) => (
-          <li key={figure.key} className="rounded-lg bg-bg/40 px-3 py-2">
-            <span className="block text-sm text-fg-muted">
-              {t(`analysis.support.wholeMatch.${figure.key}`)}
-            </span>
-            <span className="block text-2xl font-bold tabular-nums">
-              {formatMetricValue(figure.value, 'amount', language)}
-            </span>
-            {figure.community.kind === 'percentile' && (
-              <span className="block text-sm text-fg-muted">
-                {t('analysis.support.percentile', {
-                  percentile: percentileText(figure.community.percentile),
-                })}
-              </span>
-            )}
-          </li>
-        ))}
-        <li className="rounded-lg bg-bg/40 px-3 py-2">
-          <span className="block text-sm text-fg-muted">
-            {t('analysis.support.healPreventedLabel')}
-          </span>
-          <span className="block text-2xl font-bold tabular-nums">
-            {block.healPrevented === null
-              ? NO_VALUE
-              : formatMetricValue(block.healPrevented, 'amount', language)}
-          </span>
-        </li>
-      </ul>
     </div>
   );
 }

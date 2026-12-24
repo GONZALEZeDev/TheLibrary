@@ -3,7 +3,8 @@
  * column per slot (Weapon, Spirit, Vitality) and one row per soul cost, the cheapest first.
  *
  * It is a table: a screen reader reads each item with the cost of its row and the slot of its
- * column.
+ * column. An item that imbues an ability names, at its foot, the one players choose most; its card on
+ * hover lists the others.
  *
  * @packageDocumentation
  */
@@ -58,9 +59,9 @@ export function PopularItemsGrid({ rows }: PopularItemsGridProps) {
             {POPULAR_ITEM_COLUMNS.map((slot) => (
               <td key={slot} className="py-3 pr-2">
                 <ul className="flex flex-wrap gap-2">
-                  {row.cells[slot].map(({ item, pickRate }) => (
+                  {row.cells[slot].map(({ item, pickRate, imbues }) => (
                     <li key={item.id}>
-                      <ItemCard item={item} size="card" pickRate={pickRate} />
+                      <ItemCard item={item} size="card" pickRate={pickRate} imbues={imbues} />
                     </li>
                   ))}
                 </ul>

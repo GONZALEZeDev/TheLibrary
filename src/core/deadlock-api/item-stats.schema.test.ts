@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import { parseItemPurchases, parseItemStats } from './item-stats.schema';
+import { parseItemImbues, parseItemPurchases, parseItemStats } from './item-stats.schema';
 
 /** An item of the tests, as the API numbers it. */
 const ITEM_A = 2163598980;
@@ -181,5 +181,21 @@ describe('parseItemPurchases', () => {
         message: 'The item statistics are invalid',
       }),
     );
+  });
+});
+
+describe('parseItemImbues', () => {
+  it('reads the matches of each item and ability', () => {
+    expect(parseItemImbues([rawRow(ITEM_A, 604_448_162, 30)])).toEqual([
+      { itemId: ITEM_A, abilityId: 604_448_162, matches: 30 },
+    ]);
+  });
+
+  it('leaves out the purchases imbued into nothing and the rows it cannot read', () => {
+    expect(parseItemImbues([rawRow(ITEM_A, 0, 30), { item_id: ITEM_A }, null])).toEqual([]);
+  });
+
+  it('throws invalid_payload when the body is not a list', () => {
+    expect(() => parseItemImbues({ rows: [] })).toThrow('The item statistics are invalid');
   });
 });

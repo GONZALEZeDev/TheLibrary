@@ -1,5 +1,6 @@
 /**
- * The items of the players of an archived match, and the build the tracked player ended with.
+ * The items of the players of an archived match, the build the tracked player ended with and the
+ * order they spent their ability points in.
  *
  * A player's `items[]` lists everything they bought or unlocked: the shop items, the unlocks of
  * their hero's abilities and the upgrades of those abilities, in no guaranteed order. This module
@@ -14,6 +15,7 @@
  * @packageDocumentation
  */
 import { z } from 'zod';
+import type { AbilityOrderStep } from '../builds/ability-order';
 import type { ArchiveEnvelope } from './archive-envelope';
 import { archiveCount, readArchiveFields } from './archive-fields';
 import { findTrackedPlayer } from './pruning';
@@ -287,6 +289,24 @@ export function withComponents(
     }
   }
   return [...items, ...added].toSorted(byTimeThenItem);
+}
+
+/**
+ * The order a player unlocked and upgraded their abilities in.
+ *
+ * @param items - The entries of the player, in any order, see {@link readTrackedItems}.
+ * @param abilityIds - The signature abilities of the hero: an entry for anything else (an innate
+ *   ability, say) is no ability point and is left out.
+ * @returns One step per ability point, in the order they were spent.
+ */
+export function playedAbilityOrder(
+  items: readonly ItemEntry[],
+  abilityIds: ReadonlySet<number>,
+): readonly AbilityOrderStep[] {
+  return items
+    .filter((item) => !item.isShopItem && abilityIds.has(item.itemId))
+    .toSorted(byTimeThenItem)
+    .map((item) => ({ abilityId: item.itemId, timeS: item.timeS }));
 }
 
 /**

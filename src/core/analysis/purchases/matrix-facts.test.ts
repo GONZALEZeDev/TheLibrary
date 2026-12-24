@@ -155,6 +155,32 @@ describe('readMatrixFacts', () => {
     expect(facts.healPreventedOn.has(TEAMMATE)).toBe(false);
   });
 
+  it('reads what each source of the tracked player healed, by who was healed', () => {
+    const facts = factsOf([
+      {
+        dealer_player_slot: TRACKED_SLOT,
+        damage_sources: [
+          rawSource(KNIGHTCHARGE_HEALING, [
+            [TEAMMATE, [500, 1_530]],
+            [TRACKED_SLOT, [300]],
+          ]),
+        ],
+      },
+      // The healing of another player is not the tracked player's.
+      {
+        dealer_player_slot: TEAMMATE,
+        damage_sources: [rawSource(KNIGHTCHARGE_HEALING, [[TRACKED_SLOT, [90]]])],
+      },
+    ]);
+
+    expect([...facts.healingBySource.values()]).toEqual([
+      new Map([
+        [TEAMMATE, 1_530],
+        [TRACKED_SLOT, 300],
+      ]),
+    ]);
+  });
+
   it("interpolates the tracked player's damage to a target at 600 s between 540 and 720", () => {
     const facts = factsOf([
       {

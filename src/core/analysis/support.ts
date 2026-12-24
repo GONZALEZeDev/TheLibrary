@@ -16,6 +16,10 @@
  * two of them (10:00 lies between 9:00 and 12:00) is read by linear interpolation, like every phase
  * figure (`statAt`). The healing the player prevented on enemies is read over the whole match only.
  *
+ * Two more figures are read over the whole match only: the healing Rallying Charge gave to the allies
+ * (the more of it, the more allies the charge reached; its damage is stored with the damage of every
+ * source, see `./damage-sources`), and the part taken in the fights (`./team-fights`).
+ *
  * The projection keeps these figures with the other values of the match (`support.<stat>.<phase>`),
  * with, for the healing + barrier given, the player's rate over the stretch of the phase the
  * community curve covers (`support.given_total.<phase>.community_window`), as the phase metrics do.
@@ -29,6 +33,7 @@ import { phaseSpans } from './phases';
 import type { PhaseSpan } from './phases';
 import type { MatrixFacts } from './purchases/matrix-facts';
 import { COMMUNITY_WINDOW_SUFFIX } from './registry';
+import type { FightParticipation } from './team-fights';
 
 /** A figure of the support block. */
 export type SupportStat =
@@ -78,6 +83,27 @@ export const SUPPORT_KEY_PREFIX = 'support.';
 
 /** The key of the healing prevented over the whole match. */
 export const HEAL_PREVENTED_KEY = `${SUPPORT_KEY_PREFIX}heal_prevented`;
+
+/** The class name of Captivating Read, the ability that traps the enemies who stay in it. */
+export const CAPTIVATING_READ_CLASS = 'ability_bookworm_aoemagic';
+
+/** The class name of Rallying Charge, the ultimate: it stuns the enemies and heals the allies. */
+export const RALLYING_CHARGE_CLASS = 'ability_bookworm_knightcharge';
+
+/** The key of the healing Rallying Charge gave to the allies over the whole match. */
+export const CHARGE_HEALING_KEY = `${SUPPORT_KEY_PREFIX}charge_healing`;
+
+/** The key of the kills and assists made with at least one ally near. */
+export const GROUPED_TAKEDOWNS_KEY = `${SUPPORT_KEY_PREFIX}grouped_takedowns`;
+
+/** The key of the kills and assists made in a team fight, part of the grouped ones. */
+export const TEAM_FIGHT_TAKEDOWNS_KEY = `${SUPPORT_KEY_PREFIX}team_fight_takedowns`;
+
+/** The key of the kills and assists of the player over the match. */
+export const TAKEDOWNS_KEY = `${SUPPORT_KEY_PREFIX}takedowns`;
+
+/** The key of the kills of the whole team over the match, the player's included. */
+export const TEAM_KILLS_KEY = `${SUPPORT_KEY_PREFIX}team_kills`;
 
 /**
  * The key a support figure of a phase is projected under.
@@ -205,6 +231,21 @@ export function supportBreakdown(
 }
 
 /**
+ * The healing Rallying Charge gave to the allies of the tracked player.
+ *
+ * @param context - The match.
+ * @param matrix - The facts of its damage matrix, or `null` without one.
+ * @returns The healing, `0` when the charge healed no ally; `null` without a matrix.
+ */
+function chargeHealing(context: MatchContext, matrix: MatrixFacts | null): number | null {
+  if (matrix === null) {
+    return null;
+  }
+  const healed = matrix.healingBySource.get(RALLYING_CHARGE_CLASS);
+  return context.teammates.reduce((total, { slot }) => total + (healed?.get(slot) ?? 0), 0);
+}
+
+/**
  * Project the support figures of a match into the values the analysis stores.
  *
  * Only known values are written, never replaced by `0`: a key that is absent is an unknown figure
@@ -212,12 +253,15 @@ export function supportBreakdown(
  *
  * @param context - The match, seen from the tracked player.
  * @param matrix - The facts of its damage matrix, or `null` when it has none.
- * @returns The projected values by key: `support.<stat>.<phase>`, `support.heal_prevented`, and the
- *   community window of the healing + barrier given of each phase that has one.
+ * @param fights - The part the player took in the fights, or `null` when it is not known.
+ * @returns The projected values by key: `support.<stat>.<phase>`, the figures of the whole match
+ *   (`support.heal_prevented`, `support.charge_healing`, the takedowns and the kills of the team),
+ *   and the community window of the healing + barrier given of each phase that has one.
  */
 export function projectSupportValues(
   context: MatchContext,
   matrix: MatrixFacts | null,
+  fights: FightParticipation | null,
 ): ReadonlyMap<string, number> {
   const values = new Map<string, number>();
   const breakdown = supportBreakdown(context, matrix);
@@ -242,8 +286,19 @@ export function projectSupportValues(
       }
     }
   }
-  if (breakdown.healPrevented !== null) {
-    values.set(HEAL_PREVENTED_KEY, breakdown.healPrevented);
+  const { tracked, teammates } = context;
+  const wholeMatch: readonly (readonly [string, number | null])[] = [
+    [HEAL_PREVENTED_KEY, breakdown.healPrevented],
+    [CHARGE_HEALING_KEY, chargeHealing(context, matrix)],
+    [TAKEDOWNS_KEY, tracked.kills + tracked.assists],
+    [TEAM_KILLS_KEY, teammates.reduce((total, { kills }) => total + kills, tracked.kills)],
+    [GROUPED_TAKEDOWNS_KEY, fights?.grouped ?? null],
+    [TEAM_FIGHT_TAKEDOWNS_KEY, fights?.teamFights ?? null],
+  ];
+  for (const [key, value] of wholeMatch) {
+    if (value !== null) {
+      values.set(key, value);
+    }
   }
   return values;
 }

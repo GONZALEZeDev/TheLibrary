@@ -536,6 +536,23 @@ export function popularItemsRequest(heroId: HeroId, sinceUnixS: number): ApiRequ
 }
 
 /**
+ * The abilities the players of a hero imbued their items into since a moment: one row per item and
+ * ability, with the matches it was done in. It tells the usual imbue of a popular item.
+ *
+ * @param heroId - The hero.
+ * @param sinceUnixS - Start of the period, in Unix seconds (a UTC midnight, see
+ *   {@link heroBuildStatsRequest}).
+ * @returns The request.
+ */
+export function itemImbuesRequest(heroId: HeroId, sinceUnixS: number): ApiRequest {
+  return {
+    url: `${DEADLOCK_API_BASE_URL}/v1/analytics/item-stats?hero_ids=${String(heroId)}&bucket=imbued_ability&game_mode=normal&min_unix_timestamp=${String(sinceUnixS)}`,
+    endpoint: '/v1/analytics/item-stats',
+    family: 'analytics',
+  };
+}
+
+/**
  * The rank of one player: the badge the player had at the end of the latest ranked match.
  *
  * It tells which tier to compare an unranked match with. deadlock-api limits this endpoint to 20

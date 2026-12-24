@@ -99,6 +99,7 @@ describe('buildSupportBlock', () => {
     const block = buildSupportBlock({
       values: VALUES,
       durationS: DURATION_S,
+      previous: [],
       ratesWindow: durationWindowOf(DURATION_S),
       cohortRead: cached(linearCurve({ damage: 600, given: 300 })),
       comparedWith: 'tier_above',
@@ -123,6 +124,7 @@ describe('buildSupportBlock', () => {
     const block = buildSupportBlock({
       values: VALUES,
       durationS,
+      previous: [],
       ratesWindow: durationWindowOf(durationS),
       cohortRead: cached(linearCurve({ damage: 600, given: 300 })),
       comparedWith: 'tier_above',
@@ -139,6 +141,7 @@ describe('buildSupportBlock', () => {
     const block = buildSupportBlock({
       values: VALUES,
       durationS: DURATION_S,
+      previous: [],
       ratesWindow: durationWindowOf(DURATION_S),
       cohortRead: cached(linearCurve({ damage: 600, given: 300 })),
       comparedWith: 'tier_above',
@@ -160,6 +163,7 @@ describe('buildSupportBlock', () => {
     const block = buildSupportBlock({
       values: VALUES,
       durationS: DURATION_S,
+      previous: [],
       ratesWindow: durationWindowOf(DURATION_S),
       cohortRead: cached(linearCurve({ damage: 600, given: 300 })),
       comparedWith: 'tier_above',
@@ -178,6 +182,7 @@ describe('buildSupportBlock', () => {
     const block = buildSupportBlock({
       values: VALUES,
       durationS: DURATION_S,
+      previous: [],
       ratesWindow: durationWindowOf(DURATION_S),
       cohortRead: { kind: 'missing' },
       comparedWith: 'tier_above',
@@ -198,6 +203,7 @@ describe('buildSupportBlock', () => {
     const block = buildSupportBlock({
       values: VALUES,
       durationS: DURATION_S,
+      previous: [],
       ratesWindow: durationWindowOf(DURATION_S),
       cohortRead: cached(curve),
       comparedWith: 'tier_above',

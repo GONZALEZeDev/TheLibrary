@@ -184,8 +184,9 @@ const NON_PLAYER_SLOT = 0;
 /** Seconds between two samples of the damage matrix. */
 const MATRIX_STEP_S = 180;
 
-/** The `stat_type` of damage in `source_details`, and of regeneration. */
+/** The `stat_type` of damage in `source_details`, of healing, and of regeneration. */
 const DAMAGE_STAT_TYPE = 0;
+const HEALING_STAT_TYPE = 1;
 const REGEN_STAT_TYPE = 5;
 
 /** The source of the regeneration row, which every player has. */
@@ -1047,4 +1048,50 @@ function interpolate(times: readonly number[], values: readonly number[], timeS:
     previousValue = value;
   }
   return previousValue;
+}
+
+/** How much of the healing Paige gave to her teammates comes from her ultimate. */
+const CHARGE_HEALING_SHARE = 0.8;
+
+/**
+ * Add the healing Paige's ultimate gave to her teammates to the matrix of a match, as the payload
+ * holds it: one row of stat type 1 per teammate healed. It grows with the match, and adds up to most
+ * of the teammate healing of her statistics.
+ *
+ * @param matrix - The matrix; it is not modified.
+ * @param slot - The slot of the Paige.
+ * @param teammateSlots - The slots of her teammates.
+ * @param teammateHealing - The healing she gave them over the match.
+ * @returns The matrix with the rows.
+ */
+export function withChargeHealing(
+  matrix: RawDamageMatrix,
+  slot: number,
+  teammateSlots: readonly number[],
+  teammateHealing: number,
+): RawDamageMatrix {
+  const { stat_type: statTypes, source_name: names } = matrix.source_details;
+  const share = (teammateHealing * CHARGE_HEALING_SHARE) / teammateSlots.length;
+  const count = matrix.sample_time_s.length;
+  const healing: RawDamageSource = {
+    source_details_index: names.length,
+    damage_to_players: teammateSlots.map((target) => ({
+      target_player_slot: target,
+      damage: trimLeadingZeros(
+        matrix.sample_time_s.map((_, index) => Math.round((share * index) / (count - 1))),
+      ),
+    })),
+  };
+  return {
+    ...matrix,
+    source_details: {
+      stat_type: [...statTypes, HEALING_STAT_TYPE],
+      source_name: [...names, FIXTURE_PAIGE_ITEMS.signature4],
+    },
+    damage_dealers: matrix.damage_dealers.map((dealer) =>
+      dealer.dealer_player_slot === slot
+        ? { ...dealer, damage_sources: [...dealer.damage_sources, healing] }
+        : dealer,
+    ),
+  };
 }

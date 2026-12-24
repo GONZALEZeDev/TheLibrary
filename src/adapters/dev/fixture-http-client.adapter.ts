@@ -48,6 +48,7 @@ import {
   FIXTURE_RANK_CATALOGUE,
 } from './fixtures/assets.fixture';
 import {
+  createItemImbuesFixture,
   createBuildAuthorProfilesFixture,
   createHeroBuildFixture,
   createHeroBuildStatsFixture,
@@ -340,8 +341,8 @@ const HERO_SAMPLE_PATH = /^\/v1\/analytics\/hero-stats(?:\?.*)?$/;
 
 /**
  * The path of the item statistics endpoint, once the base URL is cut off, then its query when there
- * is one. Only the presence of a `bucket` is read: with one (`itemStatsRequest`), the purchases by
- * minute; without (`popularItemsRequest`), one row per item.
+ * is one. Its `bucket` tells what is asked: the imbued abilities (`itemImbuesRequest`), the
+ * purchases by enemy hero or by minute, or, without one (`popularItemsRequest`), one row per item.
  */
 const ITEM_STATS_PATH = /^\/v1\/analytics\/item-stats(?:\?(.*))?$/;
 
@@ -399,6 +400,9 @@ function answerCommunityRequest(path: string, trackedAccountId: AccountId): Http
     // items by its badge range, which the popular items never carry (both leave out the duration,
     // the review asking for every length). A review compared with every rank gets the popular
     // items instead, which have the same shape: the demo always has a tier to compare with.
+    if (bucket === 'imbued_ability') {
+      return jsonResponse(createItemImbuesFixture());
+    }
     if (bucket === 'enemy_hero') {
       return jsonResponse(createCounterRatesFixture());
     }

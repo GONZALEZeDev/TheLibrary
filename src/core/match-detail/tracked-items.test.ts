@@ -18,6 +18,7 @@ import {
   finalBuildOf,
   firstPurchaseS,
   ownedDuring,
+  playedAbilityOrder,
   readPlayerItems,
   readTrackedItems,
   withComponents,
@@ -295,6 +296,29 @@ describe('readTrackedItems', () => {
 
     expect(error.kind).toBe('invalid_payload');
     expect(error.context.issue).toBe('players.3.items: invalid_type');
+  });
+});
+
+describe('playedAbilityOrder', () => {
+  it('gives the ability points in the order they were spent, without the shop items', () => {
+    const items = readTrackedItems(
+      archive({
+        items: [
+          rawItem(5_002, 700, { upgrade_id: 3_123_456_789 }),
+          rawItem(1_001, 300),
+          rawItem(5_001, 60, { upgrade_id: 0 }),
+          rawItem(5_002, 14, { upgrade_id: 0 }),
+          // An innate ability of every hero: no point goes into it.
+          rawItem(5_009, 0, { upgrade_id: 0 }),
+        ],
+      }),
+    );
+
+    expect(playedAbilityOrder(items, new Set([5_001, 5_002]))).toEqual([
+      { abilityId: 5_002, timeS: 14 },
+      { abilityId: 5_001, timeS: 60 },
+      { abilityId: 5_002, timeS: 700 },
+    ]);
   });
 });
 

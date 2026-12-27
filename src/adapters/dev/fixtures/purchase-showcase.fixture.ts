@@ -144,6 +144,12 @@ const BASELINE_RATES: readonly (readonly [string, number, number])[] = [
   ['Indomitable', 0.04, 1_920],
   ['Weapon Shielding', 0.08, 750],
   ['Metal Skin', 0.04, 1_500],
+  // The other items the counter page advises by hand, which a match advises too.
+  ['Slowing Hex', 0.66, 840],
+  ['Cursed Relic', 0.25, 1_860],
+  ['Rusted Barrel', 0.13, 420],
+  ['Disarming Hex', 0.12, 1_320],
+  ['Spirit Burn', 0.13, 1_900],
 ];
 
 /**

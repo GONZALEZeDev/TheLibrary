@@ -10,10 +10,9 @@ import { useTranslation } from 'react-i18next';
 import { PAIGE_THREATS } from '../../../core/counters/paige-threats';
 import { Panel } from '../../components/Panel';
 import { formatPercent } from '../../format/number';
-import { ItemDataProvider } from '../builds/ItemDataProvider';
 import { useItemData } from '../builds/item-data-context';
+import { CounterPageGate, type CounterPageData } from './CounterPageGate';
 import { CounterItem, CounterPageHeader, FiguresLine } from './CounterPageParts';
-import { useCounterStats } from './use-counters';
 
 /** The numbers of the tips of a family, by how many it has: `tip1`, `tip2`… in the catalogues. */
 const TIP_NUMBERS = { 2: [1, 2], 3: [1, 2, 3] } as const;
@@ -96,10 +95,11 @@ function ThreatSection({
 /**
  * The families, with the figures when they are there.
  *
+ * @param props - The props.
+ * @param props.stats - The query of the figures.
  * @returns The line on the figures, then one section per family.
  */
-function ThreatList() {
-  const stats = useCounterStats();
+function ThreatList({ stats }: Pick<CounterPageData, 'stats'>) {
   const rates = new Map((stats.data?.opponents ?? []).map(({ itemId, rate }) => [itemId, rate]));
   return (
     <>
@@ -123,9 +123,9 @@ export function PaigeThreatsPage() {
   return (
     <>
       <CounterPageHeader title={t('threats.title')} intro={t('threats.intro')} />
-      <ItemDataProvider>
-        <ThreatList />
-      </ItemDataProvider>
+      <CounterPageGate page="threats" loadingText={t('threats.loading')}>
+        {({ stats }) => <ThreatList stats={stats} />}
+      </CounterPageGate>
     </>
   );
 }

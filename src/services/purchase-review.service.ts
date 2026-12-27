@@ -13,6 +13,9 @@
  *   build has no signature or its players are too few;
  * - the personal choices, the purchase timeline, and the leads and nice calls in order.
  *
+ * The counters start with those of the counter page of the Paige tab (`core/counters`, with the
+ * figures of `counters.service`), so that a match and the page give the same advice against a hero.
+ *
  * The references are downloaded when missing or a day old, but the tab never waits for them longer
  * than {@link REFERENCE_BUDGET_MS}: past it, the tab shows the player's own facts (the threats found
  * without hero averages, the timeline) and says the comparison is not there, and the download goes on
@@ -47,6 +50,9 @@ import type {
   StyleReference,
 } from '../core/analysis/purchases/purchase-reference';
 import { SIGNATURE_MIN_MATCHES } from '../core/analysis/purchases/purchase-rules';
+import { heroCounterItems } from '../core/counters/counter-rows';
+import type { MeasuredHero } from '../core/counters/counter-stats';
+import { counterRoleOf, type CounterRole } from '../core/counters/hero-counters';
 import type { ItemSlot } from '../core/deadlock-api/assets.schema';
 import type { AccountId } from '../core/domain/account';
 import type { HeroAsset } from '../core/domain/hero';
@@ -62,6 +68,7 @@ import type { Logger } from '../ports/logger.port';
 import { archivedAccountOf } from './analysis-subject';
 import type { ArchiveReaderService } from './archive-reader.service';
 import type { CohortRefresh } from './analytics-cache';
+import type { CountersService } from './counters.service';
 import type { GameAssetService, ItemCatalogue } from './game-asset.service';
 import type { HeroCatalogService } from './hero-catalog.service';
 import type { LinkedAccountRepository } from './linked-account.repository';
@@ -88,6 +95,8 @@ export interface PurchaseItemView {
   readonly imageUrl: string | null;
   /** The shop slot, or `null` when unknown. */
   readonly slot: ItemSlot | null;
+  /** What it brings against a hero, as the counter page says it; `null` for any other item. */
+  readonly role: CounterRole | null;
 }
 
 /** How the tab shows a hero: his name and portrait. */
@@ -172,6 +181,8 @@ export interface PurchaseReviewServiceDependencies {
     PurchaseBenchmarkService,
     'read' | 'readStyle' | 'refresh' | 'refreshStyle'
   >;
+  /** The figures of the counter page: what is measured against each hero. */
+  readonly counters: Pick<CountersService, 'getStats'>;
   /** The item catalogue, for the shop tiers and the names and pictures of the items. */
   readonly assets: Pick<GameAssetService, 'getItemCatalogue'>;
   /** The hero catalogue, for the names and portraits of the heroes. */
@@ -299,7 +310,24 @@ export class PurchaseReviewService {
     // Every tier unknown without the catalogue: the signature and the key items then say nothing.
     const tierOf = (itemId: number): number | null => catalogue?.byId.get(itemId)?.tier ?? null;
     const signature = buildSignature(tracked, tierOf, reference.baseline);
-    const { style, pending } = await this.#styleOf(accountId, rank, signature, reference, deadline);
+    const { style, pending: stylePending } = await this.#styleOf(
+      accountId,
+      rank,
+      signature,
+      reference,
+      deadline,
+    );
+    const { measured, pending: measuredPending } = await this.#measuredCounters(deadline);
+    const known = {
+      measured,
+      itemsById: catalogue?.byId ?? new Map(),
+      itemsByClassName: catalogue?.byClassName ?? new Map(),
+    };
+    // Without the catalogue nothing tells what an item does: the counters stay as they are.
+    const isCounter = (itemId: number): boolean => {
+      const item = catalogue?.byId.get(itemId);
+      return item === undefined || counterRoleOf(item.className) !== null;
+    };
 
     // What each player owned, the components of their upgrades included: the verdicts judge that,
     // while the timeline, the signature and the personal choices keep what was bought.
@@ -317,7 +345,10 @@ export class PurchaseReviewService {
     const threats: ThreatView[] = findThreats(context, matrix, reference.heroAverages).map(
       (threat) => ({
         threat,
-        counters: counterAdvice(threat, reference, context, owned, profileItems),
+        counters: counterAdvice(threat, reference, context, owned, profileItems, {
+          itemIds: heroCounterItems(threat.heroId, known).map(({ item }) => item.id),
+          isCounter,
+        }),
         healPrevented: matrix?.healPreventedOn.get(threat.slot) ?? null,
       }),
     );
@@ -345,7 +376,7 @@ export class PurchaseReviewService {
         signatureItemId: style.signatureItemId,
         styleMatches: style.rates.matches,
         fellBack: style.fellBack,
-        stylePending: pending,
+        stylePending,
         rankFellBack: rank.kind === 'tier' && read.rank.kind === 'all',
       },
       threats,
@@ -355,7 +386,7 @@ export class PurchaseReviewService {
       leads,
       niceCalls,
       durationS: context.durationS,
-      pending,
+      pending: stylePending || measuredPending,
     };
     return withDisplay(review, catalogue, heroes);
   }
@@ -403,6 +434,24 @@ export class PurchaseReviewService {
       style: { signatureItemId: signature, rates: reference.baseline, fellBack: !pending },
       pending,
     };
+  }
+
+  /**
+   * What the counter page measures against each hero, without waiting past the deadline.
+   *
+   * @param deadline - When the wait ends (Unix ms).
+   * @returns The heroes, and whether the download goes on. None when it does or when it failed (the
+   *   service logged why): the counters written by hand are advised all the same.
+   */
+  async #measuredCounters(
+    deadline: number,
+  ): Promise<{ readonly measured: readonly MeasuredHero[]; readonly pending: boolean }> {
+    const read = this.#deps.counters.getStats().then(
+      ({ heroes }) => ({ measured: heroes, pending: false }),
+      () => ({ measured: [], pending: false }),
+    );
+    const left = Math.max(0, deadline - this.#now());
+    return Promise.race([read, this.#sleep(left).then(() => ({ measured: [], pending: true }))]);
   }
 
   /**
@@ -541,6 +590,7 @@ function withDisplay(
         name: item.name ?? readableSourceName(item.className),
         imageUrl: item.imageUrl,
         slot: item.slot,
+        role: counterRoleOf(item.className),
       });
     }
   }

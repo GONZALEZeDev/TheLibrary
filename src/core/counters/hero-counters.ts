@@ -32,13 +32,14 @@ export type CounterRole =
   | 'bullet_barrier'
   | 'bullet_resist'
   | 'control_barrier'
-  | 'auto_cleanse'
+  | 'control_block'
   | 'spell_parry';
 
 /**
  * What the items of the page bring, by class name (it stays the same across game updates). The page
  * only shows items listed here: good players also buy more of some items against a hero for reasons of
  * their own (more souls, a longer match), and an item that does nothing to the hero is no counter.
+ * The purchase review of a match follows the same list.
  */
 export const COUNTER_ITEM_ROLES = {
   // Knockdown: a stun after a delay, longer on a target in the air.
@@ -64,15 +65,16 @@ export const COUNTER_ITEM_ROLES = {
   upgrade_spirit_bubble: 'spirit_barrier',
   upgrade_magic_shield: 'spirit_resist',
   upgrade_tech_purge: 'spirit_resist',
-  // Weapon Shielding, then Battle Vest, Bullet Resilience and Heroic Aura.
+  // Weapon Shielding, then Battle Vest, Bullet Resilience, Metal Skin and Heroic Aura.
   upgrade_weapon_shielding: 'bullet_barrier',
   upgrade_regenerating_bullet_shield: 'bullet_resist',
   upgrade_improved_bullet_armor: 'bullet_resist',
+  upgrade_metal_skin: 'bullet_resist',
   upgrade_dps_aura: 'bullet_resist',
   // Reactive Barrier: a barrier when stunned, chained, immobilized, slept or silenced.
   upgrade_vex_barrier: 'control_barrier',
-  // Indomitable: the next control is removed by itself.
-  upgrade_auto_cleanse: 'auto_cleanse',
+  // Indomitable: blocks the next control, when it is charged.
+  upgrade_auto_cleanse: 'control_block',
   // Counterspell: a parry that blocks an ability.
   upgrade_counterspell: 'spell_parry',
 } as const satisfies Readonly<Record<string, CounterRole>>;

@@ -1,6 +1,6 @@
 /**
  * The pieces of advice of the Purchases tab: the card of an enemy who weighed on the match with the
- * counters bought against his hero, a key item of the build's style, and the picture of an item with
+ * counters of his hero (the counter page's first) then what his match called for, a key item of the build's style, and the picture of an item with
  * the game's card on hover. The sentences come from `purchases-format.ts`.
  *
  * @packageDocumentation
@@ -111,6 +111,7 @@ function markOf(kind: CounterAdvice['verdict']['kind'] | KeyItemAdvice['kind']) 
  * @param props.kind - The verdict, for the mark.
  * @param props.sentence - The sentence.
  * @param props.why - Why the item is advised, for an item of the threat's profile.
+ * @param props.effect - What the item brings, in the words of the counter page.
  * @returns The list item.
  */
 function AdviceLine({
@@ -119,12 +120,14 @@ function AdviceLine({
   kind,
   sentence,
   why = null,
+  effect = null,
 }: {
   readonly review: PurchaseReview;
   readonly itemId: number;
   readonly kind: CounterAdvice['verdict']['kind'] | KeyItemAdvice['kind'];
   readonly sentence: string;
   readonly why?: string | null;
+  readonly effect?: string | null;
 }) {
   const mark = markOf(kind);
   return (
@@ -146,9 +149,73 @@ function AdviceLine({
             </span>
           )}
         </span>
+        {effect !== null && <span className="block">{effect}</span>}
         <span className="block text-fg-muted">{sentence}</span>
       </span>
     </li>
+  );
+}
+
+/**
+ * Whether an item is advised against the hero himself, whatever he did in the match: the advice of
+ * the counter page.
+ *
+ * @param counter - The advice.
+ * @returns `false` for an item of the threat's profile.
+ */
+function isHeroCounter(counter: CounterAdvice): boolean {
+  return counter.reason === 'hero' || counter.reason === 'page';
+}
+
+/**
+ * The counters of a threat advised for the same kind of reason, under a title.
+ *
+ * @param props - The props.
+ * @param props.title - The title of the group.
+ * @param props.counters - Its counters.
+ * @param props.review - The review.
+ * @returns The group, or nothing without a counter.
+ */
+function CounterGroup({
+  title,
+  counters,
+  review,
+}: {
+  readonly title: string;
+  readonly counters: readonly CounterAdvice[];
+  readonly review: PurchaseReview;
+}) {
+  const { t, i18n } = useTranslation();
+  const titleId = useId();
+  if (counters.length === 0) {
+    return null;
+  }
+  return (
+    <div className="pt-1">
+      <h4 id={titleId} className="mb-1.5 text-xs font-semibold text-fg-muted uppercase">
+        {title}
+      </h4>
+      <ul aria-labelledby={titleId} className="space-y-2">
+        {counters.map((counter) => {
+          const role = review.items.get(counter.itemId)?.role ?? null;
+          return (
+            <AdviceLine
+              key={counter.itemId}
+              review={review}
+              itemId={counter.itemId}
+              kind={counter.verdict.kind}
+              sentence={counterSentence(counter, review, t, i18n.language)}
+              why={
+                counter.reason === 'hero' || counter.reason === 'page'
+                  ? null
+                  : t(`purchases.need.${counter.reason}`)
+              }
+              effect={isHeroCounter(counter) && role !== null ? t(`counters.role.${role}`) : null}
+            />
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -171,8 +238,12 @@ export function ThreatCard({
   const { language } = i18n;
   const titleId = useId();
   const { threat, healPrevented } = entry;
-  // A counter due after the end of the match gets no line: the card says once that there were some.
-  const counters = entry.counters.filter((counter) => counter.verdict.kind !== 'after_end');
+  // An item of the enemy's profile due after the end of the match gets no line: the card says once
+  // that there were some. A counter of the hero keeps its line, which blames nobody: the counter page
+  // gives it, and the match must not seem to disagree.
+  const counters = entry.counters.filter(
+    (counter) => counter.verdict.kind !== 'after_end' || isHeroCounter(counter),
+  );
   const noCounterKey =
     counters.length < entry.counters.length
       ? 'purchases.threat.countersAfterEnd'
@@ -240,18 +311,18 @@ export function ThreatCard({
       {counters.length === 0 ? (
         review.reference !== null && <p className="text-sm text-fg-muted">{t(noCounterKey)}</p>
       ) : (
-        <ul className="space-y-2">
-          {counters.map((counter) => (
-            <AdviceLine
-              key={counter.itemId}
-              review={review}
-              itemId={counter.itemId}
-              kind={counter.verdict.kind}
-              sentence={counterSentence(counter, review, t, language)}
-              why={counter.reason === 'hero' ? null : t(`purchases.need.${counter.reason}`)}
-            />
-          ))}
-        </ul>
+        <>
+          <CounterGroup
+            title={t('purchases.threat.againstHero')}
+            counters={counters.filter(isHeroCounter)}
+            review={review}
+          />
+          <CounterGroup
+            title={t('purchases.threat.forThisMatch')}
+            counters={counters.filter((counter) => !isHeroCounter(counter))}
+            review={review}
+          />
+        </>
       )}
     </article>
   );

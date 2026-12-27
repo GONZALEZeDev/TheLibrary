@@ -4,7 +4,7 @@
  *
  * From back to front: the backdrop of her selection screen, her artwork on the full height of the
  * page (anchored to the right, faded into the backdrop), a veil that keeps the left side readable,
- * then her stylised name, her keywords, the buttons to the counter pages and her stat panels on the left, and her four abilities in
+ * then her stylised name, her keywords, her stat panels and the buttons to the counter pages on the left, and her four abilities in
  * spheres, centred at the bottom.
  *
  * The page fills the whole page area: it cancels the margins of `<main>` rather than asking the
@@ -15,8 +15,8 @@
  * @packageDocumentation
  */
 import { Link } from '@tanstack/react-router';
-import { RotateCw, ShieldAlert, Swords } from 'lucide-react';
-import { useState } from 'react';
+import { RotateCw, ShieldAlert, Swords, type LucideIcon } from 'lucide-react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/Button';
 import { PageHeader } from '../../components/PageHeader';
@@ -35,25 +35,65 @@ const VEIL_STYLE = {
     'linear-gradient(90deg, color-mix(in srgb, var(--color-bg) 95%, transparent) 0%, color-mix(in srgb, var(--color-bg) 85%, transparent) 45%, transparent 58%)',
 };
 
+/** Props of {@link CounterLink}. */
+interface CounterLinkProps {
+  /** The page it opens. */
+  readonly to: '/paige/counters' | '/paige/threats';
+  /** The icon of the page. */
+  readonly icon: LucideIcon;
+  /** The name of the page. */
+  readonly title: string;
+  /** What the page holds, in a few words. */
+  readonly hint: string;
+}
+
 /**
- * The two buttons to the counter pages: what helps against each hero, and what counters Paige.
+ * One large button to a counter page.
  *
- * @returns The links, drawn as buttons.
+ * @returns The link, named by its title and described by its hint.
+ */
+function CounterLink({ to, icon: Icon, title, hint }: CounterLinkProps) {
+  const hintId = useId();
+  return (
+    <Link
+      to={to}
+      aria-label={title}
+      aria-describedby={hintId}
+      className="group flex items-center gap-4 rounded-xl border border-accent-bright/50 bg-surface/85 px-5 py-4 transition-colors hover:border-accent-bright hover:bg-accent/40"
+    >
+      <Icon aria-hidden="true" className="size-9 shrink-0 text-accent-bright" />
+      <span className="min-w-0">
+        <span className="block font-title text-lg leading-tight font-bold">{title}</span>
+        <span id={hintId} className="mt-1 block text-sm leading-snug text-fg-muted">
+          {hint}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * The two buttons to the counter pages: what helps against each hero, and what counters Paige. They
+ * sit under the stat panels, as wide as them, so that they cover no more of the artwork.
+ *
+ * @returns The links.
  */
 function CounterLinks() {
   const { t } = useTranslation();
-  const className =
-    'inline-flex items-center gap-2 rounded-md border border-accent-bright/60 bg-surface-raised px-4 py-2 text-sm font-medium transition-colors hover:border-accent-bright hover:bg-accent/40';
   return (
-    <nav aria-label={t('paige.counterLinks')} className="mb-4 flex flex-wrap gap-3">
-      <Link to="/paige/counters" className={className}>
-        <Swords aria-hidden="true" className="size-4 text-accent-bright" />
-        {t('paige.heroCounters')}
-      </Link>
-      <Link to="/paige/threats" className={className}>
-        <ShieldAlert aria-hidden="true" className="size-4 text-accent-bright" />
-        {t('paige.threats')}
-      </Link>
+    <nav aria-label={t('paige.counterLinks')} className="mt-4 grid grid-cols-2 gap-3">
+      <CounterLink
+        to="/paige/counters"
+        icon={Swords}
+        title={t('paige.heroCounters')}
+        hint={t('paige.heroCountersHint')}
+      />
+      <CounterLink
+        to="/paige/threats"
+        icon={ShieldAlert}
+        title={t('paige.threats')}
+        hint={t('paige.threatsHint')}
+      />
     </nav>
   );
 }
@@ -104,8 +144,8 @@ function PaigeCard({ page }: PaigeCardProps) {
               </li>
             ))}
           </ul>
-          <CounterLinks />
           <StatPanels stats={stats} />
+          <CounterLinks />
         </div>
         <div className="mt-auto">
           <AbilityOrbs abilities={abilities} onSelect={setSelected} />

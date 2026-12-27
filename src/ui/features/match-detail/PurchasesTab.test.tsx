@@ -146,7 +146,15 @@ const REVIEW: PurchaseReview = {
       [EXPRESS_SHOT, 'Express Shot'],
       [SUPERIOR_COOLDOWN, 'Superior Cooldown'],
       [TANKBUSTER, 'Tankbuster'],
-    ].map(([id, name]) => [Number(id), { name: String(name), imageUrl: null, slot: 'spirit' }]),
+    ].map(([id, name]) => [
+      Number(id),
+      {
+        name: String(name),
+        imageUrl: null,
+        slot: 'spirit',
+        role: id === KNOCKDOWN ? 'stun' : null,
+      },
+    ]),
   ),
   heroes: new Map([
     [VINDICTA, { name: 'Vindicta', imageUrl: null }],
@@ -156,6 +164,41 @@ const REVIEW: PurchaseReview = {
 };
 
 describe('PurchasesView', () => {
+  it('sets the counters of the hero apart from what the match called for', async () => {
+    const [vindicta] = REVIEW.threats;
+    const entry = vindicta ?? expect.unreachable('the review has a threat');
+    const [shielding, knockdown] = entry.counters;
+    const threats = [
+      {
+        ...entry,
+        counters: [
+          {
+            ...(knockdown ?? expect.unreachable('a counter')),
+            reason: 'page' as const,
+            rateAgainst: 0,
+            styleRate: 0.4,
+            verdict: { kind: 'missing' as const, limitS: 1_290 },
+          },
+          {
+            ...(shielding ?? expect.unreachable('a counter')),
+            reason: 'bullet_defense' as const,
+          },
+        ],
+      },
+    ];
+    await renderIn('en', <PurchasesView review={{ ...REVIEW, threats }} />);
+
+    const hero = screen.getByRole('list', { name: 'Against this hero' });
+    expect(hero).toHaveTextContent('Knockdown');
+    // What the item brings, in the words of the counter page, then what the player did.
+    expect(hero).toHaveTextContent('Stuns, for longer on a target in the air');
+    expect(hero).toHaveTextContent('40% of the players of your style buy it');
+    expect(hero).not.toHaveTextContent('Weapon Shielding');
+    const match = screen.getByRole('list', { name: 'From how they played' });
+    expect(match).toHaveTextContent('Weapon Shielding');
+    expect(match).toHaveTextContent('Bullet resist');
+  });
+
   it('names what the purchases are compared with', async () => {
     await renderIn('en', <PurchasesView review={REVIEW} />);
 
@@ -243,7 +286,16 @@ describe('PurchasesView', () => {
     ).toBeInTheDocument();
   });
 
-  it('says when the counters of a threat were due after the end of the match', async () => {
+  it.each([
+    // The counter page gives a counter of the hero: it keeps its line, which blames nobody.
+    ['hero', 'Not bought: it usually comes around 16:30, too late for this match.', true],
+    // An item his match called for gets none: the card says it once.
+    [
+      'control',
+      'Paige players usually buy their counters to this hero later than this match lasted.',
+      false,
+    ],
+  ] as const)('says when a counter (%s) was due after the end', async (reason, text, named) => {
     const [first, ...others] = REVIEW.threats;
     const shortMatch = {
       ...(first ?? expect.unreachable('the review has threats')),
@@ -253,7 +305,7 @@ describe('PurchasesView', () => {
           rateAgainst: 0.81,
           lift: 0.23,
           usualBuyS: 990,
-          reason: 'hero' as const,
+          reason,
           styleRate: null,
           verdict: { kind: 'after_end' as const, limitS: 1_290 },
         },
@@ -265,12 +317,8 @@ describe('PurchasesView', () => {
     );
 
     const vindicta = screen.getByRole('article', { name: /Vindicta/ });
-    expect(
-      within(vindicta).getByText(
-        'Paige players usually buy their counters to this hero later than this match lasted.',
-      ),
-    ).toBeInTheDocument();
-    expect(within(vindicta).queryByText('Knockdown')).toBeNull();
+    expect(within(vindicta).getByText(text)).toBeInTheDocument();
+    expect(within(vindicta).queryByText('Knockdown') !== null).toBe(named);
     expect(within(vindicta).queryByText(/No item stands out/)).toBeNull();
   });
 

@@ -9,20 +9,14 @@
  * @packageDocumentation
  */
 import { Search } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  counterRows,
-  type CounterRow,
-  type CounterRowItem,
-} from '../../../core/counters/counter-rows';
+import type { CounterRow, CounterRowItem } from '../../../core/counters/counter-rows';
 import { GamePicture } from '../../components/GamePicture';
 import { Panel } from '../../components/Panel';
 import { formatPercent } from '../../format/number';
-import { ItemDataProvider } from '../builds/ItemDataProvider';
-import { useItemData } from '../builds/item-data-context';
+import { CounterPageGate, type CounterPageData } from './CounterPageGate';
 import { CounterItem, CounterPageHeader, FiguresLine } from './CounterPageParts';
-import { useCounterHeroes, useCounterStats } from './use-counters';
 
 /**
  * One item of a hero.
@@ -97,24 +91,14 @@ function HeroRow({ row }: { readonly row: CounterRow }) {
 /**
  * The search field and the list of the heroes.
  *
+ * @param props - The props.
+ * @param props.data - The heroes and the figures.
  * @returns The list, or a sentence when no hero has the name searched for.
  */
-function HeroList() {
+function HeroList({ data }: { readonly data: CounterPageData }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
-  const { itemsById, itemsByClassName } = useItemData();
-  const heroes = useCounterHeroes();
-  const stats = useCounterStats();
-  const rows = useMemo(
-    () =>
-      counterRows({
-        heroes: heroes.data ?? [],
-        measured: stats.data?.heroes ?? [],
-        itemsById,
-        itemsByClassName,
-      }),
-    [heroes.data, stats.data, itemsById, itemsByClassName],
-  );
+  const { rows, stats } = data;
   const wanted = search.trim().toLowerCase();
   const found = rows.filter((row) => row.name.toLowerCase().includes(wanted));
   return (
@@ -158,9 +142,9 @@ export function HeroCountersPage() {
   return (
     <>
       <CounterPageHeader title={t('counters.heroes.title')} intro={t('counters.heroes.intro')} />
-      <ItemDataProvider>
-        <HeroList />
-      </ItemDataProvider>
+      <CounterPageGate page="heroes" loadingText={t('counters.heroes.loading')}>
+        {(data) => <HeroList data={data} />}
+      </CounterPageGate>
     </>
   );
 }

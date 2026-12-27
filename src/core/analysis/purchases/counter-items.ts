@@ -7,6 +7,11 @@
  * what Paige players buy keeps every advice fit for Paige: an item built for another hero (a
  * fast-firing weapon item, a personal sustain item) that her players do not buy never qualifies.
  *
+ * The counters the counter page of the Paige tab gives for the hero always come first, in the order of
+ * that page (see {@link KnownCounters}), whether or not the reference of the review tells them apart:
+ * a match never forgets what the page advises. The items the page would not call counters, as they do
+ * nothing to a hero, are not advised here either.
+ *
  * The items of the threat's profile are advised too (see `profile-items.ts`): anti-heal against an
  * enemy support, resist shred against a tank, control and resists against a carry. Each one is kept
  * when the Paige players of the build's style buy it in at least {@link PROFILE_ITEM_MIN_RATE} of
@@ -76,10 +81,11 @@ export interface CounterAdvice {
   /** What the tracked player did. */
   readonly verdict: CounterVerdict;
   /**
-   * Why it is advised: `hero` for a counter of the hero (bought markedly more against him), or the
-   * need of the threat's profile it meets.
+   * Why it is advised: `hero` for a counter of the hero bought markedly more against him, `page` for
+   * one the counter page gives and the reference does not tell apart, or the need of the threat's
+   * profile it meets.
    */
-  readonly reason: 'hero' | ProfileNeed;
+  readonly reason: 'hero' | 'page' | ProfileNeed;
   /** The share of the style's matches in which it is bought, or `null` when unknown. */
   readonly styleRate: number | null;
 }
@@ -94,6 +100,17 @@ export interface ProfileItems {
   readonly trackedDamage: DamageByKind | null;
 }
 
+/** What the counter page of the Paige tab knows. */
+export interface KnownCounters {
+  /** The items it gives against the threat's hero, by id, in its order. */
+  readonly itemIds: readonly number[];
+  /** Whether an item does something to a hero: any other is no counter. */
+  readonly isCounter: (itemId: number) => boolean;
+}
+
+/** Nothing known: the counters are the reference's only. */
+const NOTHING_KNOWN: KnownCounters = { itemIds: [], isCounter: () => true };
+
 /**
  * Judge the counters of a threat.
  *
@@ -104,8 +121,10 @@ export interface ProfileItems {
  *   upgrades bought (see `withComponents`): an upgrade built from a counter owns the counter.
  * @param profile - What the items of the threat's profile are chosen from, or `null` to advise the
  *   counters of the hero only.
- * @returns The counters of the hero, the biggest lift first (none when the reference has no matches
- *   against the threat's hero), then the items of the profile, in the order of its needs.
+ * @param known - What the counter page knows; nothing by default.
+ * @returns The counters of the counter page in its order, then the other counters of the hero, the
+ *   biggest lift first, then the items of the profile, in the order of its needs. An item of the page
+ *   nobody of the reference buys is left out: nothing says when it is due.
  */
 export function counterAdvice(
   threat: EnemyThreat,
@@ -113,39 +132,104 @@ export function counterAdvice(
   context: MatchContext,
   items: ReadonlyMap<number, readonly ItemEntry[]>,
   profile: ProfileItems | null = null,
+  known: KnownCounters = NOTHING_KNOWN,
 ): readonly CounterAdvice[] {
   const against = reference.againstHero.get(threat.heroId);
   const tracked = items.get(context.tracked.slot) ?? [];
   const advice: CounterAdvice[] = [];
   for (const rate of against?.items.values() ?? []) {
     const lift = rate.rate - (reference.baseline.items.get(rate.itemId)?.rate ?? 0);
-    if (rate.rate < COUNTER_MIN_RATE || lift < COUNTER_MIN_LIFT) {
+    if (rate.rate < COUNTER_MIN_RATE || lift < COUNTER_MIN_LIFT || !known.isCounter(rate.itemId)) {
       continue;
     }
-    const limitS = Math.max(threat.dangerousAtS ?? 0, rate.avgBuyS) + LATE_MARGIN_S;
-    advice.push({
-      itemId: rate.itemId,
-      rateAgainst: rate.rate,
-      lift,
-      usualBuyS: rate.avgBuyS,
-      verdict: verdictOf(
-        rate.itemId,
-        limitS,
-        threat.dangerousAtS ?? rate.avgBuyS,
-        tracked,
+    advice.push(
+      judged(rate.itemId, 'hero', {
+        threat,
         context,
         items,
-      ),
-      reason: 'hero',
-      styleRate: profile?.styleRates.items.get(rate.itemId)?.rate ?? null,
-    });
+        tracked,
+        usualBuyS: rate.avgBuyS,
+        rateAgainst: rate.rate,
+        baselineRate: rate.rate - lift,
+        styleRate: profile?.styleRates.items.get(rate.itemId)?.rate ?? null,
+      }),
+    );
   }
-  const heroCounters = advice.toSorted(
+  const byLift = advice.toSorted(
     (first, second) => second.lift - first.lift || first.itemId - second.itemId,
   );
+  const pageCounters = known.itemIds.flatMap((itemId): readonly CounterAdvice[] => {
+    const measured = byLift.find((counter) => counter.itemId === itemId);
+    if (measured !== undefined) {
+      return [measured];
+    }
+    const style = profile?.styleRates.items.get(itemId);
+    const vsHero = against?.items.get(itemId);
+    const usual = vsHero ?? style ?? reference.baseline.items.get(itemId);
+    return usual === undefined
+      ? []
+      : [
+          judged(itemId, 'page', {
+            threat,
+            context,
+            items,
+            tracked,
+            usualBuyS: usual.avgBuyS,
+            rateAgainst: vsHero?.rate ?? 0,
+            baselineRate: reference.baseline.items.get(itemId)?.rate ?? 0,
+            styleRate: style?.rate ?? null,
+          }),
+        ];
+  });
+  const pageIds = new Set(known.itemIds);
+  const heroCounters = [
+    ...pageCounters,
+    ...byLift.filter((counter) => !pageIds.has(counter.itemId)),
+  ];
   return profile === null
     ? heroCounters
     : [...heroCounters, ...profileAdvice(threat, reference, context, items, profile, heroCounters)];
+}
+
+/** What an item is judged on. */
+interface JudgedOn {
+  readonly threat: EnemyThreat;
+  readonly context: MatchContext;
+  /** The items of every player, by slot (with the components of their upgrades). */
+  readonly items: ReadonlyMap<number, readonly ItemEntry[]>;
+  /** The tracked player's. */
+  readonly tracked: readonly ItemEntry[];
+  /** When the item is usually bought, in seconds. */
+  readonly usualBuyS: number;
+  /** The share of the matches against the hero in which it is bought. */
+  readonly rateAgainst: number;
+  /** The share of every match in which it is bought. */
+  readonly baselineRate: number;
+  /** The share of the style's matches in which it is bought, or `null`. */
+  readonly styleRate: number | null;
+}
+
+/**
+ * Judge one item advised against a threat.
+ *
+ * @param itemId - The item.
+ * @param reason - Why it is advised.
+ * @param on - See {@link JudgedOn}.
+ * @returns The advice: the item is due {@link LATE_MARGIN_S} after the later of its usual minute and
+ *   the moment the threat became dangerous.
+ */
+function judged(itemId: number, reason: CounterAdvice['reason'], on: JudgedOn): CounterAdvice {
+  const { threat, context, items, tracked, usualBuyS, rateAgainst, baselineRate, styleRate } = on;
+  const limitS = Math.max(threat.dangerousAtS ?? 0, usualBuyS) + LATE_MARGIN_S;
+  return {
+    itemId,
+    rateAgainst,
+    lift: rateAgainst - baselineRate,
+    usualBuyS,
+    verdict: verdictOf(itemId, limitS, threat.dangerousAtS ?? usualBuyS, tracked, context, items),
+    reason,
+    styleRate,
+  };
 }
 
 /**
@@ -184,23 +268,18 @@ function profileAdvice(
       advised.add(itemId);
       // When it is usually bought: against the hero when known, in the style otherwise.
       const usualBuyS = vsHero?.avgBuyS ?? style?.avgBuyS ?? 0;
-      const limitS = Math.max(threat.dangerousAtS ?? 0, usualBuyS) + LATE_MARGIN_S;
-      advice.push({
-        itemId,
-        rateAgainst,
-        lift: rateAgainst - (reference.baseline.items.get(itemId)?.rate ?? 0),
-        usualBuyS,
-        verdict: verdictOf(
-          itemId,
-          limitS,
-          threat.dangerousAtS ?? usualBuyS,
-          tracked,
+      advice.push(
+        judged(itemId, need, {
+          threat,
           context,
           items,
-        ),
-        reason: need,
-        styleRate: style?.rate ?? null,
-      });
+          tracked,
+          usualBuyS,
+          rateAgainst,
+          baselineRate: reference.baseline.items.get(itemId)?.rate ?? 0,
+          styleRate: style?.rate ?? null,
+        }),
+      );
     }
   }
   return advice;

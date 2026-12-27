@@ -110,10 +110,14 @@
     },
     "counterLinks": "Counters",
     "heroCounters": "Contrer chaque héros",
-    "threats": "Ce qui contre Paige"
+    "threats": "Ce qui contre Paige",
+    "heroCountersHint": "Les objets qui aident Paige contre chacun d'eux",
+    "threatsHint": "Les objets qui la visent, et comment t'adapter"
   },
   "counters": {
     "back": "Retour à Paige",
+    "error": "Les objets n'ont pas pu être chargés.",
+    "retry": "Réessayer",
     "figures": {
       "loading": "Chargement des chiffres des joueurs de Paige…",
       "source": "Chiffres des parties de Paige à partir du rang {{tier}}, 30 derniers jours.",
@@ -126,7 +130,8 @@
       "notFound": "Aucun héros ne porte ce nom.",
       "none": "Pas encore de conseil pour ce héros.",
       "advised": "Conseillé",
-      "measured": "Acheté dans {{rate}} des parties, {{usual}} d'habitude"
+      "measured": "Acheté dans {{rate}} des parties, {{usual}} d'habitude",
+      "loading": "Chargement des héros et des conseils…"
     },
     "role": {
       "stun": "Étourdit, plus longtemps une cible en l'air",
@@ -142,7 +147,7 @@
       "bullet_barrier": "Barrière contre les gros dégâts de tir",
       "bullet_resist": "Résistance aux balles",
       "control_barrier": "Barrière quand tu subis un contrôle",
-      "auto_cleanse": "Annule tout seul le prochain contrôle subi",
+      "control_block": "Bloque le prochain contrôle subi, quand il est chargé",
       "spell_parry": "Permet de parer un sort"
     },
     "hero": {
@@ -194,12 +199,13 @@
   "threats": {
     "title": "Ce qui contre Paige",
     "intro": "Les objets que tes adversaires achètent pour répondre à Paige, et comment t'adapter. La plupart servent contre beaucoup de héros : les croiser ne veut pas dire qu'ils te visent.",
+    "loading": "Chargement des menaces et des conseils…",
     "rate": "Acheté par {{rate}} de tes adversaires",
     "adapt": "Comment t'adapter",
     "item": {
       "upgrade_reduce_debuff_duration": "Retire l'immobilisation de Captivating Read et rend de la vie.",
       "upgrade_unstoppable": "Rend insensible à tous tes contrôles pendant quelques secondes.",
-      "upgrade_auto_cleanse": "Un joker : le premier Captivating Read ou Rallying Charge qui touche est annulé tout seul, avec une barrière en prime.",
+      "upgrade_auto_cleanse": "Un joker : quand il est chargé, il bloque le premier Captivating Read ou Rallying Charge qui touche, avec une barrière en prime.",
       "upgrade_debuff_reducer": "Raccourcit tous tes contrôles et tes ralentissements.",
       "upgrade_glitch": "Bloque presque tout ce que tu peux faire : ni sorts, ni objets, ni tirs. Il sert contre beaucoup de héros, surtout en fin de partie.",
       "upgrade_proc_silence": "Ses balles finissent par t'empêcher de lancer tes sorts.",
@@ -228,7 +234,7 @@
         "effect": "Tu ne peux plus lancer tes sorts ni protéger personne.",
         "tip1": "Reste derrière tes alliés : Cursed Relic demande de s'approcher de toi.",
         "tip2": "Lance tes sorts importants dès le début du combat, et attends la fin de Cursed Relic pour remettre Plot Armor : il retire aussi les bonus.",
-        "tip3": "Contre Silencer, Reactive Barrier te protège quand le silence tombe et Indomitable l'annule."
+        "tip3": "Contre Silencer, Indomitable empêche le silence de s'appliquer s'il est chargé. Une fois le silence posé, active Dispel Magic pour le retirer ; Reactive Barrier te protège pendant ce temps."
       },
       "damage": {
         "title": "Encaisser tes sorts",
@@ -1085,7 +1091,9 @@
       "shareOnly": "{{share}} des dégâts que tu as reçus",
       "healPrevented": "Soins que tu as empêchés sur ce héros : {{value}}",
       "noCounter": "Aucun objet ne ressort face à ce héros chez les joueurs de Paige.",
-      "countersAfterEnd": "Les joueurs de Paige achètent d'habitude leurs contre-objets à ce héros plus tard que la durée de cette partie."
+      "countersAfterEnd": "Les joueurs de Paige achètent d'habitude leurs contre-objets à ce héros plus tard que la durée de cette partie.",
+      "againstHero": "Contre ce héros",
+      "forThisMatch": "D'après sa partie"
     },
     "counter": {
       "on_time": "Bien vu : acheté à {{bought}}. Les joueurs de Paige le prennent face à ce héros dans {{rate}} des parties, vers {{usual}}.",
@@ -1099,7 +1107,8 @@
         "on_time": "Bien vu : acheté à {{bought}}. {{who}}, vers {{usual}}.",
         "late": "Piste : acheté à {{bought}}, après {{limit}}. {{who}}, vers {{usual}}.",
         "missing": "Piste : pas acheté. {{who}}, vers {{usual}}."
-      }
+      },
+      "afterEnd": "Pas acheté : il arrive d'habitude vers {{usual}}, trop tard pour cette partie."
     },
     "keyItems": {
       "title": "Objets clés de ton style",

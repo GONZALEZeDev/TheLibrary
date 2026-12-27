@@ -2,8 +2,8 @@
  * TanStack Query hooks of the two counter pages of the Paige tab.
  *
  * The heroes and the figures are two queries on purpose: the figures may take several seconds the
- * first time (five requests to deadlock-api), and the pages are written by hand first, so they show
- * at once and the figures join them when they are there (see `CountersService`).
+ * first time (five requests to deadlock-api), or fail, and the pages do without them then: their
+ * advice is written by hand first (see `CountersService` and `CounterPageGate`).
  *
  * @packageDocumentation
  */

@@ -71,9 +71,11 @@ export function counterSentence(
     usual: formatGameTime(counter.usualBuyS),
   };
   const { verdict } = counter;
-  // An item of the threat's profile says how many players of the style buy it; one advised for
+  // An item of the threat's profile, or one the counter page gives, says how many players of the style buy it; one advised for
   // being bought against this hero (by few players of the style) says how many do against him.
-  const byStyle = counter.reason !== 'hero' && (counter.styleRate ?? 0) >= PROFILE_ITEM_MIN_RATE;
+  const byStyle =
+    counter.reason !== 'hero' &&
+    (counter.rateAgainst === 0 || (counter.styleRate ?? 0) >= PROFILE_ITEM_MIN_RATE);
   const prefix = counter.reason === 'hero' ? 'purchases.counter' : 'purchases.counter.profile';
   const who = byStyle
     ? t('purchases.counter.whoStyle', { rate: sharePercent(counter.styleRate ?? 0, language) })
@@ -95,8 +97,7 @@ export function counterSentence(
     case 'missing':
       return t(`${prefix}.missing`, { ...shared, who, lift: Math.round(counter.lift * 100) });
     case 'after_end':
-      // Not shown as a line (the card says it once for all of them); kept for a complete switch.
-      return t('purchases.threat.countersAfterEnd');
+      return t('purchases.counter.afterEnd', shared);
     case 'ally': {
       const ally = {
         ally: heroNameOf(review, verdict.allyHeroId, t),

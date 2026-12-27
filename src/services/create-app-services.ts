@@ -327,6 +327,7 @@ export function createAppServices(adapters: AppAdapters, options: AppServicesOpt
       logger,
       now,
     }),
+    counters,
     assets,
     heroes,
     logger,

@@ -110,10 +110,14 @@
     },
     "counterLinks": "Counters",
     "heroCounters": "Counter each hero",
-    "threats": "What counters Paige"
+    "threats": "What counters Paige",
+    "heroCountersHint": "The items that help Paige against each of them",
+    "threatsHint": "The items aimed at her, and how to adapt"
   },
   "counters": {
     "back": "Back to Paige",
+    "error": "The items could not be loaded.",
+    "retry": "Try again",
     "figures": {
       "loading": "Loading the figures of Paige players…",
       "source": "Figures from Paige matches from {{tier}} rank up, last 30 days.",
@@ -126,7 +130,8 @@
       "notFound": "No hero has that name.",
       "none": "No advice for this hero yet.",
       "advised": "Advised",
-      "measured": "Bought in {{rate}} of matches, {{usual}} usually"
+      "measured": "Bought in {{rate}} of matches, {{usual}} usually",
+      "loading": "Loading the heroes and the advice…"
     },
     "role": {
       "stun": "Stuns, for longer on a target in the air",
@@ -142,7 +147,7 @@
       "bullet_barrier": "Barrier against heavy weapon damage",
       "bullet_resist": "Resistance to bullets",
       "control_barrier": "Barrier when you are controlled",
-      "auto_cleanse": "Removes the next control on you by itself",
+      "control_block": "Blocks the next control on you, when charged",
       "spell_parry": "Lets you parry an ability"
     },
     "hero": {
@@ -194,12 +199,13 @@
   "threats": {
     "title": "What counters Paige",
     "intro": "The items your opponents buy to answer Paige, and how to adapt. Most of them work against many heroes: meeting one does not mean it was bought for you.",
+    "loading": "Loading the threats and the advice…",
     "rate": "Bought by {{rate}} of your opponents",
     "adapt": "How to adapt",
     "item": {
       "upgrade_reduce_debuff_duration": "Removes the immobilize of Captivating Read and gives health back.",
       "upgrade_unstoppable": "Makes the wearer immune to all your control for a few seconds.",
-      "upgrade_auto_cleanse": "A joker: the first Captivating Read or Rallying Charge that hits is removed by itself, with a barrier on top.",
+      "upgrade_auto_cleanse": "A joker: when charged, it blocks the first Captivating Read or Rallying Charge that hits, with a barrier on top.",
       "upgrade_debuff_reducer": "Shortens all your control and your slows.",
       "upgrade_glitch": "Blocks nearly everything you can do: no abilities, no items, no shots. It works against many heroes, mostly late in the match.",
       "upgrade_proc_silence": "The bullets end up stopping you from using abilities.",
@@ -228,7 +234,7 @@
         "effect": "You can no longer use your abilities or protect anyone.",
         "tip1": "Stay behind your allies: Cursed Relic needs its user to come close to you.",
         "tip2": "Use your important abilities early in the fight, and wait for Cursed Relic to end before you cast Plot Armor again: it also removes buffs.",
-        "tip3": "Against Silencer, Reactive Barrier protects you when the silence lands and Indomitable removes it."
+        "tip3": "Against Silencer, Indomitable stops the silence from applying when it is charged. Once the silence is on you, activate Dispel Magic to remove it; Reactive Barrier protects you meanwhile."
       },
       "damage": {
         "title": "Soak your abilities",
@@ -1085,7 +1091,9 @@
       "shareOnly": "{{share}} of the damage you took",
       "healPrevented": "Healing you prevented on this hero: {{value}}",
       "noCounter": "No item stands out against this hero among Paige players.",
-      "countersAfterEnd": "Paige players usually buy their counters to this hero later than this match lasted."
+      "countersAfterEnd": "Paige players usually buy their counters to this hero later than this match lasted.",
+      "againstHero": "Against this hero",
+      "forThisMatch": "From how they played"
     },
     "counter": {
       "on_time": "Nice call: bought at {{bought}}. Paige players take it against this hero in {{rate}} of matches, around {{usual}}.",
@@ -1099,7 +1107,8 @@
         "on_time": "Nice call: bought at {{bought}}. {{who}}, around {{usual}}.",
         "late": "Lead: bought at {{bought}}, after {{limit}}. {{who}}, around {{usual}}.",
         "missing": "Lead: not bought. {{who}}, around {{usual}}."
-      }
+      },
+      "afterEnd": "Not bought: it usually comes around {{usual}}, too late for this match."
     },
     "keyItems": {
       "title": "Key items of your style",

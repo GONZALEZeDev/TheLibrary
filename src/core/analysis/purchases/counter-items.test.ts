@@ -267,6 +267,49 @@ describe('counterAdvice', () => {
   });
 });
 
+describe('counterAdvice: what the counter page knows', () => {
+  /** The page gives a gun item then Knockdown, and says that Weapon Shielding is no counter. */
+  const KNOWN = {
+    itemIds: [GUN_ITEM, KNOCKDOWN, 999],
+    isCounter: (itemId: number) => itemId !== WEAPON_SHIELDING,
+  };
+
+  it('puts the items of the page first, in its order, and drops what is no counter', () => {
+    const advice = counterAdvice(threat(910), REFERENCE, CONTEXT, itemsOf([]), null, KNOWN);
+
+    // The gun item does not stand out here (6 %), but the page gives it; nobody buys item 999.
+    expect(advice.map((entry) => [entry.itemId, entry.reason])).toEqual([
+      [GUN_ITEM, 'page'],
+      [KNOCKDOWN, 'hero'],
+    ]);
+    expect(advice[0]).toMatchObject({
+      rateAgainst: 0.06,
+      usualBuyS: 1_100,
+      verdict: { kind: 'missing', limitS: 1_400 },
+    });
+  });
+
+  it('judges an item of the page against a hero the reference has no matches against', () => {
+    const other = { ...threat(null), heroId: 999 };
+
+    const advice = counterAdvice(
+      other,
+      REFERENCE,
+      CONTEXT,
+      itemsOf([bought(KNOCKDOWN, 900)]),
+      null,
+      KNOWN,
+    );
+
+    // The usual minute is then the one of every match.
+    expect(advice.find((entry) => entry.itemId === KNOCKDOWN)).toMatchObject({
+      reason: 'page',
+      usualBuyS: 990,
+      verdict: { kind: 'on_time', boughtAtS: 900 },
+    });
+  });
+});
+
 describe("counterAdvice: the items of a threat's profile", () => {
   /** Items of the profiles. */
   const HEALBANE = 201;

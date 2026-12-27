@@ -14,6 +14,7 @@ import {
 import { archived } from '../test/match-detail-page';
 import { MemoryLogger } from '../adapters/dev/memory-logger.adapter';
 import { parseMatchMetadata } from '../core/deadlock-api/match-metadata.schema';
+import type { CounterStats } from './counters.service';
 import type { CatalogueItem } from '../core/deadlock-api/assets.schema';
 import type { ItemRates, PurchaseReference } from '../core/analysis/purchases/purchase-reference';
 import { PAIGE_HERO_ID } from '../core/domain/hero';
@@ -223,7 +224,14 @@ const GUN_STYLE = rates([
   [HEALBANE, 0.6, 920],
 ]);
 
-/** The catalogue, for the tiers. */
+/** The real class names of the counters of the tests: an item is a counter by its class name. */
+const CLASS_NAMES = new Map([
+  [KNOCKDOWN, 'upgrade_target_stun'],
+  [WEAPON_SHIELDING, 'upgrade_weapon_shielding'],
+  [HEALBANE, 'upgrade_healbane'],
+]);
+
+/** The catalogue, for the tiers and the class names. */
 const CATALOGUE = {
   byId: new Map(
     [
@@ -239,7 +247,7 @@ const CATALOGUE = {
         id,
         tier,
         name: id === KNOCKDOWN ? 'Knockdown' : null,
-        className: `upgrade_${String(id)}`,
+        className: CLASS_NAMES.get(id) ?? `upgrade_${String(id)}`,
         imageUrl: null,
         slot: 'spirit',
       } as unknown as CatalogueItem,
@@ -262,6 +270,7 @@ function setUp(
     readonly refreshNeverEnds?: boolean;
     readonly styleNeverEnds?: boolean;
     readonly catalogue?: typeof CATALOGUE;
+    readonly counterStats?: () => Promise<CounterStats>;
   } = {},
 ) {
   const waited: number[] = [];
@@ -300,6 +309,9 @@ function setUp(
           },
         ),
       readStyle: () => Promise.resolve(options.style ?? { kind: 'ready', rates: GUN_STYLE }),
+    },
+    counters: {
+      getStats: options.counterStats ?? (() => Promise.resolve({ heroes: [], opponents: [] })),
     },
     assets: { getItemCatalogue: () => Promise.resolve(options.catalogue ?? CATALOGUE) },
     heroes: {
@@ -392,6 +404,7 @@ describe('PurchaseReviewService', () => {
       name: 'Knockdown',
       imageUrl: null,
       slot: 'spirit',
+      role: 'stun',
     });
     expect(review.timeline.map((entry) => entry.itemId)).toEqual([
       EXPRESS_SHOT,
@@ -444,8 +457,51 @@ describe('PurchaseReviewService', () => {
     expect(review.reference).toMatchObject({ tier: null, rankFellBack: true });
   });
 
-  it("advises the anti-heal of the style against an enemy support, by the item's class name", async () => {
-    // No counter of Victor in the reference: only his profile (an enemy support) calls for one.
+  it('gives the counters of the counter page first, in its order', async () => {
+    const byClassName = new Map([...CATALOGUE.byId.values()].map((item) => [item.className, item]));
+    const { service } = setUp({
+      catalogue: { byId: CATALOGUE.byId, byClassName },
+      // The page measures Healbane against Vindicta, which the reference of the review does not.
+      counterStats: () =>
+        Promise.resolve({
+          heroes: [
+            { heroId: VINDICTA, counters: [{ itemId: HEALBANE, rate: 0.5, usualRate: 0.4 }] },
+          ],
+          opponents: [],
+        }),
+    });
+
+    const review = ready(await service.getPurchasesTab(MATCH_ID));
+
+    // Healbane (measured by the page), Knockdown (advised by the page, and measured here), then
+    // Weapon Shielding, which only the reference tells apart.
+    const advised = review.threats[0]?.counters.map((counter) => [counter.itemId, counter.reason]);
+    expect(advised).toEqual([
+      [HEALBANE, 'page'],
+      [KNOCKDOWN, 'hero'],
+      [WEAPON_SHIELDING, 'hero'],
+    ]);
+    expect(review.items.get(HEALBANE)?.role).toBe('anti_heal');
+  });
+
+  it('advises what the page says by hand when its figures fail or are late', async () => {
+    const byClassName = new Map([...CATALOGUE.byId.values()].map((item) => [item.className, item]));
+    const catalogue = { byId: CATALOGUE.byId, byClassName };
+    const failed = setUp({ catalogue, counterStats: () => Promise.reject(new Error('down')) });
+    const late = setUp({ catalogue, counterStats: () => new Promise(() => undefined) });
+
+    const withoutFigures = ready(await failed.service.getPurchasesTab(MATCH_ID));
+    expect(withoutFigures.threats[0]?.counters[0]?.itemId).toBe(KNOCKDOWN);
+    expect(withoutFigures.pending).toBe(false);
+    // The figures are on their way: the tab is read again once they are there.
+    const waiting = ready(await late.service.getPurchasesTab(MATCH_ID));
+    expect(waiting.threats[0]?.counters[0]?.itemId).toBe(KNOCKDOWN);
+    expect(waiting.pending).toBe(true);
+  });
+
+  it('says how many players of the style buy an item of the page the reference does not tell apart', async () => {
+    // No counter of Victor in the reference: the page advises Healbane against him, and his profile
+    // (an enemy support) calls for it too. It is listed once, as the page's.
     const withHealbane = new Map(CATALOGUE.byId);
     const healbane = {
       ...(CATALOGUE.byId.get(HEALBANE) ?? expect.unreachable('Healbane is in the catalogue')),
@@ -473,7 +529,7 @@ describe('PurchaseReviewService', () => {
     expect(victor?.counters).toEqual([
       expect.objectContaining({
         itemId: HEALBANE,
-        reason: 'anti_heal',
+        reason: 'page',
         styleRate: 0.6,
         verdict: { kind: 'on_time', boughtAtS: 860 },
       }),
@@ -492,7 +548,7 @@ describe('PurchaseReviewService', () => {
       className: 'upgrade_metal_skin',
       imageUrl: null,
       slot: 'vitality',
-      componentClassNames: [`upgrade_${String(WEAPON_SHIELDING)}`],
+      componentClassNames: ['upgrade_weapon_shielding'],
     } as unknown as CatalogueItem);
     const catalogue = {
       byId: withUpgrade,
@@ -560,7 +616,9 @@ describe('PurchaseReviewService on the dev fixtures', () => {
     const verdicts = review.threats.flatMap((entry) =>
       entry.counters.map((counter) => counter.verdict.kind),
     );
-    expect(new Set(verdicts)).toEqual(new Set(['on_time', 'ally', 'late', 'missing']));
+    expect(verdicts).toEqual(
+      expect.arrayContaining(['on_time', 'ally', 'late', 'missing', 'after_end']),
+    );
     expect(review.threats.map((entry) => entry.threat.heroId)).toEqual(
       expect.arrayContaining([SHOWCASE_VINDICTA_ID, SHOWCASE_VICTOR_ID]),
     );

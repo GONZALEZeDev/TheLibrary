@@ -109,6 +109,39 @@ describe('HeroCountersPage', () => {
     expect(screen.getByText('No hero has that name.')).toBeInTheDocument();
   });
 
+  it('says that it loads until the heroes, the items and the figures are there', async () => {
+    const test = createTestServices({ now: () => NOW });
+    const { counters } = test.services;
+    let release = (): void => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const getStats = counters.getStats.bind(counters);
+    vi.spyOn(counters, 'getStats').mockImplementation(async () => {
+      await released;
+      return getStats();
+    });
+    await renderAt('/paige/counters', test);
+
+    expect(await screen.findByText('Loading the heroes and the advice…')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+
+    release();
+    expect(await findHero('Vindicta')).toHaveTextContent('81% of matches');
+  });
+
+  it('offers to try again when the items cannot be read', async () => {
+    const test = createTestServices({ now: () => NOW });
+    const read = vi
+      .spyOn(test.services.builds, 'getItemData')
+      .mockRejectedValueOnce(new AppError('network', 'Offline'));
+    await renderAt('/paige/threats', test);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('region', { name: 'Cancel your control' })).toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the advice when the figures cannot be had', async () => {
     const test = createTestServices({ now: () => NOW });
     vi.spyOn(test.services.counters, 'getStats').mockRejectedValue(

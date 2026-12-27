@@ -10,6 +10,22 @@ Ajouts, Modifications, Corrections et Suppressions.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+### Ajouts
+
+- L'onglet Paige ouvre une page pour contrer chaque héros : ce que fait le héros et les objets qui aident Paige, avec la fréquence à laquelle les joueurs à partir du rang Oracle les achètent contre lui. Un champ de recherche retrouve un héros.
+- L'onglet Paige ouvre une page sur ce qui contre Paige : les objets que tes adversaires achètent pour lui répondre, ce que chacun lui fait, et comment t'adapter.
+- Un onglet Remerciements nomme les joueurs qui ont aidé le projet par leur avis, leurs conseils ou en essayant l'app.
+
+### Modifications
+
+- Dans l'onglet Achats d'une partie, les conseils contre un ennemi sont maintenant les mêmes que sur la page des counters. Les objets contre ce héros viennent d'abord, puis ceux qui répondent à ce qu'il a fait dans la partie.
+
+### Corrections
+
+- Les taux d'achat de l'onglet Achats étaient environ 10 % trop hauts : un vrai 70 % s'affichait 78 %. Ils sont maintenant calculés sur le vrai nombre de parties.
+
 ## [0.3.0] - 2026-12-24
 
 ### Ajouts

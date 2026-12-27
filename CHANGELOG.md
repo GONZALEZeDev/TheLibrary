@@ -10,6 +10,22 @@ Fixed and Removed.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+### Added
+
+- The Paige tab opens a page on how to counter each hero: what the hero does and the items that help Paige, with how often players from Oracle rank up buy them against that hero. A search field finds a hero.
+- The Paige tab opens a page on what counters Paige: the items your opponents answer her with, what each one does to her, and how to adapt.
+- A Thanks tab names the players who helped the project with their opinion, their advice or by trying the app.
+
+### Changed
+
+- In the Purchases tab of a match, the advice against an enemy now matches the counter page. The items for that hero come first, then the ones that answer what they did in the match.
+
+### Fixed
+
+- The purchase rates of the Purchases tab were about a tenth too high: a real 70% read as 78%. They are now a share of the real number of matches.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added

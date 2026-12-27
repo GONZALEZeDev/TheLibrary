@@ -99,7 +99,7 @@ const TEXTS: Readonly<Record<Language, Texts>> = {
 const EN = TEXTS.en;
 
 /** The links of the navigation, in order: nothing else is a link of the sidebar without an account. */
-const NAV_LINKS = ['Dashboard', 'Paige', 'Builds', 'Matches', 'Review', 'Settings'];
+const NAV_LINKS = ['Dashboard', 'Paige', 'Builds', 'Matches', 'Review', 'Thanks', 'Settings'];
 
 /** What can be set up for a test. */
 interface SetUpOptions extends TestServicesOptions {
@@ -271,12 +271,12 @@ describe('SidebarAccount', () => {
       expect(block).toHaveClass('border-t', 'border-border');
       // Linked: the way to link an account is not offered.
       expect(within(sidebar).queryByRole('button')).toBeNull();
-      // The settings stay where they were, at the bottom of the navigation.
+      // The thanks and the settings sit together at the bottom of the navigation.
       const nav = within(sidebar).getByRole('navigation', { name: 'Main navigation' });
       expect(nav).not.toContainElement(account);
       const navLinks = within(nav).getAllByRole('link');
       expect(navLinks.map((link) => link.textContent)).toEqual(NAV_LINKS);
-      expect(navLinks.at(-1)).toHaveClass('mt-auto');
+      expect(navLinks.at(-2)).toHaveClass('mt-auto');
 
       // The link goes to the settings, where the account is managed.
       await user.click(account);

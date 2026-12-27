@@ -369,10 +369,11 @@ describe('ReviewPage', () => {
         'Builds',
         'Matches',
         'Review',
+        'Thanks',
         'Settings',
       ]);
-      // The settings keep the bottom of the sidebar, under the review.
-      expect(links.at(-1)).toHaveClass('mt-auto');
+      // The thanks and the settings keep the bottom of the sidebar, under the review.
+      expect(links.at(-2)).toHaveClass('mt-auto');
 
       await user.click(within(nav).getByRole('link', { name: 'Review' }));
 

@@ -10,7 +10,8 @@
     "settings": "Settings",
     "account": "Steam account: {{name}}",
     "paige": "Paige",
-    "builds": "Builds"
+    "builds": "Builds",
+    "thanks": "Thanks"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -923,6 +924,13 @@
       "match": "{{date}}: {{value}}"
     },
     "catalogueUnavailable": "The item names are unavailable for now."
+  },
+  "thanks": {
+    "title": "Thanks",
+    "loading": "Loading the thanks…",
+    "intro": "TheLibrary moves forward thanks to the players who took the time to give their opinion, share advice or try the app. They come from the Paige leaderboards and the official Deadlock Discord. Every reply, even the smallest, counts and helps the app grow. A big thank you to you all!",
+    "list": "Players thanked",
+    "everyone": "Thank you as well to everyone else who replied, encouraged the project or offered to help."
   },
   "settings": {
     "title": "Settings",

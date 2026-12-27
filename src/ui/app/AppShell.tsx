@@ -1,6 +1,6 @@
 /**
- * Application frame: a fixed sidebar with the dashboard, the match history and the review, the
- * settings and the linked Steam account, and the area where the active page renders.
+ * Application frame: a fixed sidebar with the pages of the game and of the player, then the thanks,
+ * the settings and the linked Steam account at the bottom, and the area where the active page renders.
  *
  * @packageDocumentation
  */
@@ -10,6 +10,7 @@ import {
   BookOpen,
   ClipboardList,
   Hammer,
+  HeartHandshake,
   History,
   LayoutDashboard,
   Settings,
@@ -69,12 +70,12 @@ export function AppShell() {
             <ClipboardList aria-hidden="true" className="size-4" />
             {t('nav.review')}
           </Link>
-          {/* Settings sit at the bottom of the sidebar. */}
-          <Link
-            to="/settings"
-            {...NAV_LINK_PROPS}
-            className={`${NAV_LINK_PROPS.className} mt-auto`}
-          >
+          {/* The thanks and the settings sit at the bottom of the sidebar. */}
+          <Link to="/thanks" {...NAV_LINK_PROPS} className={`${NAV_LINK_PROPS.className} mt-auto`}>
+            <HeartHandshake aria-hidden="true" className="size-4" />
+            {t('nav.thanks')}
+          </Link>
+          <Link to="/settings" {...NAV_LINK_PROPS}>
             <Settings aria-hidden="true" className="size-4" />
             {t('nav.settings')}
           </Link>

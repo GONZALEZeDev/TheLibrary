@@ -29,6 +29,7 @@ import { PaigePage } from '../features/paige/PaigePage';
 import { PaigeThreatsPage } from '../features/paige/PaigeThreatsPage';
 import { ReviewPage } from '../features/review/ReviewPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
+import { ThanksPage } from '../features/thanks/ThanksPage';
 import { AppShell } from './AppShell';
 import { MAIN_SCROLL_SELECTOR, trackHistoryMoves } from './history-return';
 import { NotFoundPage } from './NotFoundPage';
@@ -178,6 +179,13 @@ const reviewRoute = createRoute({
   component: ReviewPage,
 });
 
+// The players who helped the project.
+const thanksRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/thanks',
+  component: ThanksPage,
+});
+
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
@@ -195,6 +203,7 @@ const routeTree = rootRoute.addChildren([
   matchesRoute,
   matchDetailRoute,
   reviewRoute,
+  thanksRoute,
   settingsRoute,
 ]);
 

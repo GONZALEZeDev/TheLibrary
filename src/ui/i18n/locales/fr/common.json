@@ -10,7 +10,8 @@
     "settings": "Réglages",
     "account": "Compte Steam : {{name}}",
     "paige": "Paige",
-    "builds": "Builds"
+    "builds": "Builds",
+    "thanks": "Remerciements"
   },
   "dashboard": {
     "title": "Tableau de bord",
@@ -923,6 +924,13 @@
       "match": "{{date}} : {{value}}"
     },
     "catalogueUnavailable": "Les noms des objets sont indisponibles pour l'instant."
+  },
+  "thanks": {
+    "title": "Remerciements",
+    "loading": "Chargement des remerciements…",
+    "intro": "TheLibrary avance grâce aux joueurs qui ont pris le temps de donner leur avis, leurs conseils ou de tester l'app. Ils viennent des leaderboards Paige et du Discord officiel de Deadlock. Chaque retour, même le plus petit, compte et fait évoluer l'app. Un grand merci à vous !",
+    "list": "Joueurs remerciés",
+    "everyone": "Merci aussi à toutes les autres personnes qui ont répondu, encouragé le projet ou proposé leur aide."
   },
   "settings": {
     "title": "Réglages",

@@ -1,0 +1,101 @@
+/**
+ * The rows of the counter page: every enemy hero with the items that help Paige, the measured ones
+ * first (`./counter-stats`), then the ones advised by hand (`./hero-counters`).
+ *
+ * @packageDocumentation
+ */
+import type { CatalogueItem } from '../deadlock-api/assets.schema';
+import { PAIGE_HERO_ID, type HeroAsset } from '../domain/hero';
+import type { MeasuredHero } from './counter-stats';
+import {
+  COUNTER_ITEM_ROLES,
+  counterRoleOf,
+  HERO_COUNTERS,
+  type CounterRole,
+  type HeroCounterKey,
+} from './hero-counters';
+
+/** One item of a hero of the page. */
+export interface CounterRowItem {
+  readonly item: CatalogueItem;
+  /** What it brings. */
+  readonly role: CounterRole;
+  /** How often it is bought against the hero and usually; `null` for an item advised by hand. */
+  readonly measured: { readonly rate: number; readonly usualRate: number } | null;
+}
+
+/** One hero of the page. */
+export interface CounterRow {
+  readonly heroId: number;
+  /** The English name. */
+  readonly name: string;
+  /** The portrait, or `null` when there is none. */
+  readonly imageUrl: string | null;
+  /** The key of the sentence on what the hero does; `null` for a hero nothing is written about. */
+  readonly key: HeroCounterKey | null;
+  /** The items, the measured ones first; an item never shows twice. */
+  readonly items: readonly CounterRowItem[];
+}
+
+/** What {@link counterRows} reads. */
+export interface CounterRowsInput {
+  /** The hero catalogue; empty while there is none (no account linked yet, or offline). */
+  readonly heroes: readonly HeroAsset[];
+  /** What is measured about each hero; empty while it is not known. */
+  readonly measured: readonly MeasuredHero[];
+  /** The item catalogue, by id. */
+  readonly itemsById: ReadonlyMap<number, CatalogueItem>;
+  /** The item catalogue, by class name. */
+  readonly itemsByClassName: ReadonlyMap<string, CatalogueItem>;
+}
+
+/**
+ * Build the rows of the page.
+ *
+ * @param input - See {@link CounterRowsInput}.
+ * @returns The heroes by name, Paige left out. With a hero catalogue, a hero is on the page when the
+ *   catalogue holds it and something is known about it (a line written by hand, or matches played
+ *   against it): a hero the game removed disappears, one it adds shows by itself. Without a
+ *   catalogue, the heroes written by hand, without their portraits. An item the catalogue does not
+ *   know is left out, and so is a measured item that does nothing to a hero (see
+ *   `COUNTER_ITEM_ROLES`).
+ */
+export function counterRows(input: CounterRowsInput): readonly CounterRow[] {
+  const { heroes, measured, itemsById, itemsByClassName } = input;
+  const written = new Map(HERO_COUNTERS.map((entry) => [entry.heroId as number, entry]));
+  const measuredById = new Map(measured.map((hero) => [hero.heroId, hero]));
+  const shown: readonly Pick<HeroAsset, 'id' | 'name' | 'imageUrl'>[] =
+    heroes.length === 0
+      ? HERO_COUNTERS.map(({ heroId, name }) => ({ id: heroId, name, imageUrl: null }))
+      : heroes.filter(
+          ({ id }) => id !== PAIGE_HERO_ID && (written.has(id) || measuredById.has(id)),
+        );
+  return shown
+    .map(({ id, name, imageUrl }): CounterRow => {
+      const measuredItems = (measuredById.get(id)?.counters ?? []).flatMap(
+        ({ itemId, rate, usualRate }): CounterRowItem[] => {
+          const item = itemsById.get(itemId);
+          const role = item === undefined ? null : counterRoleOf(item.className);
+          return item === undefined || role === null
+            ? []
+            : [{ item, role, measured: { rate, usualRate } }];
+        },
+      );
+      const measuredIds = new Set(measuredItems.map(({ item }) => item.id));
+      const entry = written.get(id);
+      const advisedItems = (entry?.items ?? []).flatMap((className): CounterRowItem[] => {
+        const item = itemsByClassName.get(className);
+        return item === undefined || measuredIds.has(item.id)
+          ? []
+          : [{ item, role: COUNTER_ITEM_ROLES[className], measured: null }];
+      });
+      return {
+        heroId: id,
+        name,
+        imageUrl,
+        key: entry?.key ?? null,
+        items: [...measuredItems, ...advisedItems],
+      };
+    })
+    .toSorted((first, second) => first.name.localeCompare(second.name, 'en'));
+}

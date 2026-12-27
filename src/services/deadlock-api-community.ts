@@ -15,11 +15,13 @@ import {
   counterItemStatsRequest,
   heroAveragesRequest,
   heroBuildStatsRequest,
+  heroMatchupsRequest,
   heroSampleRequest,
   itemImbuesRequest,
   itemRatesRequest,
   itemStatsRequest,
   metricBenchmarkRequest,
+  opponentItemsRequest,
   performanceCurveRequest,
   playerRankRequest,
   popularItemsRequest,
@@ -56,6 +58,11 @@ import {
 import type { AccountId } from '../core/domain/account';
 import type { HeroId } from '../core/domain/hero';
 import { checkRateLimit } from '../core/rate-limit/sliding-window';
+import type { ItemPurchasesAgainst } from '../core/counters/counter-stats';
+import {
+  parseMatchesAgainst,
+  parsePurchasesAgainst,
+} from '../core/deadlock-api/matchup-stats.schema';
 import type { DeadlockApiTransport } from './deadlock-api-transport';
 
 /**
@@ -265,6 +272,62 @@ export class CommunityRequests {
     sinceUnixS: number,
   ): Promise<AnalyticsFetch<readonly ItemImbues[]>> {
     return this.#fetchCommunityData(itemImbuesRequest(heroId, sinceUnixS), parseItemImbues);
+  }
+
+  /**
+   * Download and validate how many matches the hero of a cohort played against each other hero.
+   *
+   * Same rules as {@link CommunityRequests.fetchMetricBenchmark}.
+   *
+   * @param query - The community.
+   * @returns The matches by enemy hero, or why they were not downloaded.
+   * @throws AppError, as {@link CommunityRequests.fetchMetricBenchmark}.
+   */
+  fetchMatchesAgainst(query: CohortQuery): Promise<AnalyticsFetch<ReadonlyMap<number, number>>> {
+    return this.#fetchCommunityData(heroMatchupsRequest(query), (json) =>
+      parseMatchesAgainst(json, query.heroId),
+    );
+  }
+
+  /**
+   * Download and validate the matches of a cohort each item was bought in.
+   *
+   * Same rules as {@link CommunityRequests.fetchMetricBenchmark}.
+   *
+   * @param query - The community.
+   * @returns The matches of each item, or why they were not downloaded.
+   * @throws AppError, as {@link CommunityRequests.fetchMetricBenchmark}.
+   */
+  fetchItemPurchases(query: CohortQuery): Promise<AnalyticsFetch<readonly ItemPurchases[]>> {
+    return this.#fetchCommunityData(itemRatesRequest(query, null), parseItemPurchases);
+  }
+
+  /**
+   * Download and validate the matches of a cohort each item was bought in, by enemy hero.
+   *
+   * Same rules as {@link CommunityRequests.fetchMetricBenchmark}.
+   *
+   * @param query - The community.
+   * @returns The matches of each item and enemy hero, or why they were not downloaded.
+   * @throws AppError, as {@link CommunityRequests.fetchMetricBenchmark}.
+   */
+  fetchPurchasesAgainst(
+    query: CohortQuery,
+  ): Promise<AnalyticsFetch<readonly ItemPurchasesAgainst[]>> {
+    return this.#fetchCommunityData(counterItemStatsRequest(query), parsePurchasesAgainst);
+  }
+
+  /**
+   * Download and validate what the opponents of the hero of a cohort bought.
+   *
+   * Same rules as {@link CommunityRequests.fetchMetricBenchmark}.
+   *
+   * @param query - The community.
+   * @returns The players who bought each item, or why they were not downloaded.
+   * @throws AppError, as {@link CommunityRequests.fetchMetricBenchmark}.
+   */
+  fetchOpponentPurchases(query: CohortQuery): Promise<AnalyticsFetch<readonly ItemPurchases[]>> {
+    return this.#fetchCommunityData(opponentItemsRequest(query), parseItemPurchases);
   }
 
   /**

@@ -24,7 +24,9 @@ import { BuildsPage } from '../features/builds/BuildsPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { MatchDetailPage } from '../features/match-detail/MatchDetailPage';
 import { MatchesPage } from '../features/matches/MatchesPage';
+import { HeroCountersPage } from '../features/paige/HeroCountersPage';
 import { PaigePage } from '../features/paige/PaigePage';
+import { PaigeThreatsPage } from '../features/paige/PaigeThreatsPage';
 import { ReviewPage } from '../features/review/ReviewPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { AppShell } from './AppShell';
@@ -102,6 +104,20 @@ const paigeRoute = createRoute({
   component: PaigePage,
 });
 
+// The items that help Paige against each hero.
+const heroCountersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/paige/counters',
+  component: HeroCountersPage,
+});
+
+// The items that counter Paige, and how to adapt.
+const paigeThreatsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/paige/threats',
+  component: PaigeThreatsPage,
+});
+
 // Paige's most played builds and her popular items.
 const buildsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -172,6 +188,8 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   dashboardRoute,
   paigeRoute,
+  heroCountersRoute,
+  paigeThreatsRoute,
   buildsRoute,
   buildDetailRoute,
   matchesRoute,

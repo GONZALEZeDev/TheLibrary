@@ -10,6 +10,8 @@
  * - the resistance items of the review, named by class name (`core/analysis/review/resistance-items.ts`);
  * - the rules of the Builds tab and of the purchase review (`core/builds/build-rules.ts`,
  *   `core/analysis/purchases/*-rules.ts`);
+ * - the advice of the counter pages, by hero and against Paige (`core/counters/hero-counters.ts`,
+ *   `core/counters/paige-threats.ts`);
  * - the values the hero page adds to the game's own (`core/hero-page/ability-card.ts`).
  *
  * After checking these tables against a new patch, raise {@link GAME_DATA_BUILD} to the build of

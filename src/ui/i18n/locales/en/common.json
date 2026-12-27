@@ -107,6 +107,155 @@
     "hidden": {
       "AbilityCastDelay": "Cast delay",
       "DetonationDelay": "Detonation delay"
+    },
+    "counterLinks": "Counters",
+    "heroCounters": "Counter each hero",
+    "threats": "What counters Paige"
+  },
+  "counters": {
+    "back": "Back to Paige",
+    "figures": {
+      "loading": "Loading the figures of Paige players…",
+      "source": "Figures from Paige matches from {{tier}} rank up, last 30 days.",
+      "unavailable": "The figures are not available right now. The advice still holds."
+    },
+    "heroes": {
+      "title": "Counter each hero",
+      "intro": "For each hero, what to know and the items that help Paige answer them. These are leads: adapt them to the match and to your team.",
+      "search": "Search for a hero",
+      "notFound": "No hero has that name.",
+      "none": "No advice for this hero yet.",
+      "advised": "Advised",
+      "measured": "Bought in {{rate}} of matches, {{usual}} usually"
+    },
+    "role": {
+      "stun": "Stuns, for longer on a target in the air",
+      "ground": "Slows and blocks movement abilities and items",
+      "anti_heal": "Reduces the healing received",
+      "shutdown": "Interrupts the target: no abilities, shots or items",
+      "disarm": "Stops the target from shooting",
+      "fire_rate": "Reduces the fire rate",
+      "cleanse": "Removes an ally's debuffs (except stuns) and protects them",
+      "rescue": "Heals an ally and can pull them to you",
+      "spirit_barrier": "Barrier against heavy spirit damage",
+      "spirit_resist": "Resistance to spirit damage",
+      "bullet_barrier": "Barrier against heavy weapon damage",
+      "bullet_resist": "Resistance to bullets",
+      "control_barrier": "Barrier when you are controlled",
+      "auto_cleanse": "Removes the next control on you by itself",
+      "spell_parry": "Lets you parry an ability"
+    },
+    "hero": {
+      "abrams": "Charges in, soaks damage and heals by draining those around.",
+      "apollo": "Chains lunges, deflects abilities, and freezes targets with an ultimate before heavy damage.",
+      "baba": "Steals spirit power, and silences or transforms several targets.",
+      "bebop": "Hooks an isolated target and blows them up; the ultimate sweeps from afar.",
+      "billy": "Rushes into melee, knocks up and chains the targets around.",
+      "calico": "Dives, bursts and vanishes into the shadows.",
+      "celeste": "Heals with spirit damage; breaking the barrier silences those around.",
+      "deadman_danny": "Flies, bombards from above and carries a target into the air.",
+      "drifter": "Hunts isolated players, makes them bleed and cuts their vision.",
+      "dynamo": "The ultimate pulls in and stuns a whole team; heals allies too.",
+      "graves": "Holds the ground with summons and immobilizes those who cross.",
+      "grey_talon": "Shoots from very far, often from the air, and traps the paths.",
+      "haze": "Comes invisible, puts a target to sleep and shreds them with bullets.",
+      "holliday": "Lassoes a target and throws them around with barrels.",
+      "infernus": "Sets targets on fire with bullets, dashes in, then stuns those around.",
+      "ivy": "Links with an ally to share bonuses and healing, and carries them into the air.",
+      "kelvin": "Slows, heals and locks the fight under a dome.",
+      "lady_geist": "Drains health and swaps health levels with a target.",
+      "lash": "Comes from the air and lifts several targets with the ultimate.",
+      "mcginnis": "Holds an area with turrets, healing and a wall, then bombards from afar.",
+      "mina": "Harasses, turns untargetable to escape, and silences with the ultimate.",
+      "mirage": "Steals health, lifts with a tornado and teleports across the map.",
+      "mo_krill": "Bursts from the ground, disarms, then holds a target in place while healing.",
+      "nurse_harrow": "Heals allies a lot and terrifies those who face her.",
+      "paradox": "Swaps places with a target to bring them into the enemy team.",
+      "pocket": "Wears your whole team down over time and escapes with a cloak or a suitcase.",
+      "rat_king": "Wears a barrier, and a banner protects the team from slows.",
+      "rem": "Heals an ally by napping on them, and puts to sleep those the ultimate reaches.",
+      "seven": "Stuns, then channels a storm that hits everything in sight.",
+      "shiv": "Makes targets bleed, spreads the damage taken over time and finishes the wounded.",
+      "silver": "Shoots hard, blocks movement with a bola, then transforms for melee.",
+      "sinclair": "Turns targets into rabbits and copies an ultimate of your team.",
+      "solomon": "Controls the ground with chess pieces and immobilizes from afar.",
+      "the_doorman": "Moves everyone around with doors and takes a target out of the fight.",
+      "venator": "Shoots heavy bolts, traps the ground and executes low-health targets.",
+      "victor": "Heals all the time, hurts everything around and comes back to life.",
+      "vindicta": "Flies and finishes targets from very far with a rifle.",
+      "violet": "Blocks vision with ink and punishes those who leave it.",
+      "viscous": "Protects an ally in a cube, then rolls and stuns with the ultimate.",
+      "vyper": "Keeps sliding while shooting, and petrifies with the ultimate.",
+      "warden": "Locks a target down, runs in with a barrier and heals with the ultimate.",
+      "wraith": "Teleports, shoots very fast and lifts an isolated target.",
+      "yamato": "Reels into a target, chains melee hits and refreshes abilities with the ultimate."
+    }
+  },
+  "threats": {
+    "title": "What counters Paige",
+    "intro": "The items your opponents buy to answer Paige, and how to adapt. Most of them work against many heroes: meeting one does not mean it was bought for you.",
+    "rate": "Bought by {{rate}} of your opponents",
+    "adapt": "How to adapt",
+    "item": {
+      "upgrade_reduce_debuff_duration": "Removes the immobilize of Captivating Read and gives health back.",
+      "upgrade_unstoppable": "Makes the wearer immune to all your control for a few seconds.",
+      "upgrade_auto_cleanse": "A joker: the first Captivating Read or Rallying Charge that hits is removed by itself, with a barrier on top.",
+      "upgrade_debuff_reducer": "Shortens all your control and your slows.",
+      "upgrade_glitch": "Blocks nearly everything you can do: no abilities, no items, no shots. It works against many heroes, mostly late in the match.",
+      "upgrade_proc_silence": "The bullets end up stopping you from using abilities.",
+      "upgrade_spellbreaker": "Greatly reduces your next big ability. A good answer once your spirit power gets too high.",
+      "upgrade_tech_purge": "A lot of spirit resist, and more at low health.",
+      "upgrade_magic_shield": "Spirit resist from the early game.",
+      "upgrade_spirit_bubble": "A barrier as soon as your abilities hurt.",
+      "upgrade_healbane": "Spirit damage reduces the healing you and your allies receive.",
+      "upgrade_spirit_burn": "Heavy spirit damage cuts most of the target's healing.",
+      "upgrade_toxic_bullets": "The bullets cause bleeding and reduce healing.",
+      "upgrade_warp_stone": "A teleport that lands on you, or out of Captivating Read.",
+      "upgrade_rocket_booster": "A great leap to dive on you from the air.",
+      "upgrade_phantom_strike": "Teleports right onto you, slows you and stops you from shooting.",
+      "upgrade_counterspell": "Parries an ability: Captivating Read or Rallying Charge does nothing to the wearer, who heals."
+    },
+    "family": {
+      "control": {
+        "title": "Cancel your control",
+        "effect": "Captivating Read and the stun of Rallying Charge lose their effect.",
+        "tip1": "Stun first, with Rallying Charge or Knockdown: Dispel Magic and Unstoppable cannot be used while stunned.",
+        "tip2": "Against Indomitable, use up the joker with Knockdown before you cast Captivating Read or Rallying Charge.",
+        "tip3": "When an opponent activates Unstoppable, change target and keep your abilities: it only lasts a few seconds."
+      },
+      "shutdown": {
+        "title": "Shut you down",
+        "effect": "You can no longer use your abilities or protect anyone.",
+        "tip1": "Stay behind your allies: Cursed Relic needs its user to come close to you.",
+        "tip2": "Use your important abilities early in the fight, and wait for Cursed Relic to end before you cast Plot Armor again: it also removes buffs.",
+        "tip3": "Against Silencer, Reactive Barrier protects you when the silence lands and Indomitable removes it."
+      },
+      "damage": {
+        "title": "Soak your abilities",
+        "effect": "Bookwyrm and your other abilities deal much less damage.",
+        "tip1": "Against Spellbreaker, open with Bookwyrm or another ability you can waste, then land the one that matters while it recharges.",
+        "tip2": "Lower their resistance with Mystic Vulnerability, then Escalating Exposure if your build goes for damage.",
+        "tip3": "If the whole enemy team builds against spirit, rely on control and on protecting your allies rather than on damage."
+      },
+      "healing": {
+        "title": "Reduce your healing",
+        "effect": "Rallying Charge and your healing items give much less health back.",
+        "tip1": "Rely on barriers, like Plot Armor, Guardian Ward or Divine Barrier: healing reduction does not affect them.",
+        "tip2": "Divine Barrier also removes the effect from an ally: use it right before you heal them."
+      },
+      "dive": {
+        "title": "Jump on you",
+        "effect": "You lose the distance that keeps you alive.",
+        "tip1": "Keep Captivating Read for the moment an enemy lands on you or on your carry, instead of opening with it.",
+        "tip2": "Slowing Hex blocks movement items like Warp Stone and Majestic Leap.",
+        "tip3": "Knockdown stuns a target in the air for longer: perfect against Majestic Leap."
+      },
+      "parry": {
+        "title": "Parry your abilities",
+        "effect": "A well-timed parry cancels your ability for its user.",
+        "tip1": "Captivating Read goes off after a delay, which leaves time to parry it: cast it when the user is busy or has just missed a parry.",
+        "tip2": "Aim at the others: the parry only protects the one who does it."
+      }
     }
   },
   "builds": {

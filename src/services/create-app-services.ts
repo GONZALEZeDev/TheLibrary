@@ -20,6 +20,7 @@ import { AccountDataService } from './account-data.service';
 import { AccountService } from './account.service';
 import { AnalysisService } from './analysis.service';
 import { BuildsPageService } from './builds-page.service';
+import { CountersService } from './counters.service';
 import { ApiCacheRepository } from './api-cache.repository';
 import type { AppServices } from './app-services';
 import { ArchiveReaderService } from './archive-reader.service';
@@ -248,6 +249,16 @@ export function createAppServices(adapters: AppAdapters, options: AppServicesOpt
     logger,
     now,
   });
+  // The counter pages share the cache table and the budgets too, and name the heroes with the very
+  // hero catalogue of the match pages.
+  const counters = new CountersService({
+    accountSource: linkedAccounts,
+    api,
+    heroes,
+    cache: apiCache,
+    logger,
+    now,
+  });
   // Tells the damage of a match by source, and its build, from the projections stored, the archive
   // (through the very `reader` above) and the catalogues.
   const breakdown = new MatchBreakdownService({
@@ -363,6 +374,7 @@ export function createAppServices(adapters: AppAdapters, options: AppServicesOpt
     heroes,
     paige,
     builds,
+    counters,
     details,
     sync,
     account,

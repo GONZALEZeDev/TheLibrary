@@ -13,6 +13,7 @@ import {
   clientVersionsRequest,
   heroBuildRequest,
   heroBuildStatsRequest,
+  heroMatchupsRequest,
   itemImbuesRequest,
   heroDetailRequest,
   heroSampleRequest,
@@ -29,6 +30,7 @@ import {
   metricBenchmarkRequest,
   performanceCurveRequest,
   playerRankRequest,
+  opponentItemsRequest,
   popularItemsRequest,
   ranksRequest,
   redactAccountIds,
@@ -450,6 +452,32 @@ describe('heroBuildRequest', () => {
       url: 'https://api.deadlock-api.com/v1/builds?hero_id=67&build_id=923614&only_latest=true',
       endpoint: '/v1/builds',
       family: 'assets',
+    });
+  });
+});
+
+describe('the requests of the counter pages', () => {
+  const query = {
+    heroId: PAIGE_HERO_ID,
+    sinceUnixS: 1796083200,
+    minDurationS: 0,
+    maxDurationS: 7_000,
+    badge: { min: 81, max: 116 },
+  };
+
+  it('asks for the matchups over every lane', () => {
+    expect(heroMatchupsRequest(query)).toEqual({
+      url: 'https://api.deadlock-api.com/v1/analytics/hero-counter-stats?game_mode=normal&same_lane_filter=false&min_unix_timestamp=1796083200&min_average_badge=81&max_average_badge=116',
+      endpoint: '/v1/analytics/hero-counter-stats',
+      family: 'analytics',
+    });
+  });
+
+  it('asks for what the opponents of the hero buy', () => {
+    expect(opponentItemsRequest(query)).toEqual({
+      url: 'https://api.deadlock-api.com/v1/analytics/item-stats?enemy_hero_ids=67&game_mode=normal&min_unix_timestamp=1796083200&min_average_badge=81&max_average_badge=116',
+      endpoint: '/v1/analytics/item-stats',
+      family: 'analytics',
     });
   });
 });

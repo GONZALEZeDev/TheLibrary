@@ -4,7 +4,7 @@
  *
  * From back to front: the backdrop of her selection screen, her artwork on the full height of the
  * page (anchored to the right, faded into the backdrop), a veil that keeps the left side readable,
- * then her stylised name, her keywords and her stat panels on the left, and her four abilities in
+ * then her stylised name, her keywords, the buttons to the counter pages and her stat panels on the left, and her four abilities in
  * spheres, centred at the bottom.
  *
  * The page fills the whole page area: it cancels the margins of `<main>` rather than asking the
@@ -14,7 +14,8 @@
  *
  * @packageDocumentation
  */
-import { RotateCw } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { RotateCw, ShieldAlert, Swords } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/Button';
@@ -33,6 +34,29 @@ const VEIL_STYLE = {
   background:
     'linear-gradient(90deg, color-mix(in srgb, var(--color-bg) 95%, transparent) 0%, color-mix(in srgb, var(--color-bg) 85%, transparent) 45%, transparent 58%)',
 };
+
+/**
+ * The two buttons to the counter pages: what helps against each hero, and what counters Paige.
+ *
+ * @returns The links, drawn as buttons.
+ */
+function CounterLinks() {
+  const { t } = useTranslation();
+  const className =
+    'inline-flex items-center gap-2 rounded-md border border-accent-bright/60 bg-surface-raised px-4 py-2 text-sm font-medium transition-colors hover:border-accent-bright hover:bg-accent/40';
+  return (
+    <nav aria-label={t('paige.counterLinks')} className="mb-4 flex flex-wrap gap-3">
+      <Link to="/paige/counters" className={className}>
+        <Swords aria-hidden="true" className="size-4 text-accent-bright" />
+        {t('paige.heroCounters')}
+      </Link>
+      <Link to="/paige/threats" className={className}>
+        <ShieldAlert aria-hidden="true" className="size-4 text-accent-bright" />
+        {t('paige.threats')}
+      </Link>
+    </nav>
+  );
+}
 
 /** Props of {@link PaigeCard}. */
 interface PaigeCardProps {
@@ -80,6 +104,7 @@ function PaigeCard({ page }: PaigeCardProps) {
               </li>
             ))}
           </ul>
+          <CounterLinks />
           <StatPanels stats={stats} />
         </div>
         <div className="mt-auto">

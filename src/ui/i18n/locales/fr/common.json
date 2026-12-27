@@ -107,6 +107,155 @@
     "hidden": {
       "AbilityCastDelay": "Délai d'incantation",
       "DetonationDelay": "Délai de détonation"
+    },
+    "counterLinks": "Counters",
+    "heroCounters": "Contrer chaque héros",
+    "threats": "Ce qui contre Paige"
+  },
+  "counters": {
+    "back": "Retour à Paige",
+    "figures": {
+      "loading": "Chargement des chiffres des joueurs de Paige…",
+      "source": "Chiffres des parties de Paige à partir du rang {{tier}}, 30 derniers jours.",
+      "unavailable": "Les chiffres ne sont pas disponibles pour le moment. Les conseils, eux, restent valables."
+    },
+    "heroes": {
+      "title": "Contrer chaque héros",
+      "intro": "Pour chaque héros, ce qu'il faut savoir et les objets qui aident Paige à y répondre. Ce sont des pistes : adapte-les à la partie et à ton équipe.",
+      "search": "Chercher un héros",
+      "notFound": "Aucun héros ne porte ce nom.",
+      "none": "Pas encore de conseil pour ce héros.",
+      "advised": "Conseillé",
+      "measured": "Acheté dans {{rate}} des parties, {{usual}} d'habitude"
+    },
+    "role": {
+      "stun": "Étourdit, plus longtemps une cible en l'air",
+      "ground": "Ralentit et bloque les sorts et objets de déplacement",
+      "anti_heal": "Réduit les soins reçus",
+      "shutdown": "Interrompt la cible : ni sorts, ni tirs, ni objets",
+      "disarm": "Empêche de tirer",
+      "fire_rate": "Réduit la cadence de tir",
+      "cleanse": "Retire les malus d'un allié (sauf l'étourdissement) et le protège",
+      "rescue": "Soigne un allié et peut le ramener vers toi",
+      "spirit_barrier": "Barrière contre les gros dégâts spirituels",
+      "spirit_resist": "Résistance aux dégâts spirituels",
+      "bullet_barrier": "Barrière contre les gros dégâts de tir",
+      "bullet_resist": "Résistance aux balles",
+      "control_barrier": "Barrière quand tu subis un contrôle",
+      "auto_cleanse": "Annule tout seul le prochain contrôle subi",
+      "spell_parry": "Permet de parer un sort"
+    },
+    "hero": {
+      "abrams": "Charge au contact, encaisse et se soigne en drainant la vie autour.",
+      "apollo": "Enchaîne les fentes, dévie les sorts, et son ultime fige ses cibles avant de gros dégâts.",
+      "baba": "Vole de la puissance spirituelle et réduit au silence ou transforme plusieurs cibles.",
+      "bebop": "Attrape une cible isolée avec son grappin et la fait exploser ; son ultime balaie de loin.",
+      "billy": "Fonce au corps à corps, projette en l'air et enchaîne ses cibles.",
+      "calico": "Plonge, inflige de gros dégâts d'un coup et disparaît dans l'ombre.",
+      "celeste": "Se soigne avec ses dégâts spirituels ; briser sa barrière réduit au silence.",
+      "deadman_danny": "Vole, bombarde d'en haut et emporte une cible dans les airs.",
+      "drifter": "Traque les joueurs isolés, les fait saigner et leur coupe la vue.",
+      "dynamo": "Son ultime attire et étourdit toute une équipe ; soigne aussi ses alliés.",
+      "graves": "Occupe le terrain avec ses invocations et immobilise ceux qui passent.",
+      "grey_talon": "Tire de très loin, souvent depuis les airs, et piège les passages.",
+      "haze": "Approche invisible, endort sa cible et la vide de sa vie avec ses balles.",
+      "holliday": "Attrape une cible au lasso et la projette avec ses barils.",
+      "infernus": "Met le feu avec ses balles, fonce, puis étourdit autour de lui.",
+      "ivy": "Se lie à un allié pour partager bonus et soins, et l'emporte dans les airs.",
+      "kelvin": "Ralentit, soigne et enferme le combat sous son dôme.",
+      "lady_geist": "Draine la vie et échange la sienne contre celle de sa cible.",
+      "lash": "Arrive par les airs et soulève plusieurs cibles avec son ultime.",
+      "mcginnis": "Tient une zone avec tourelles, soins et mur, puis bombarde à distance.",
+      "mina": "Harcèle, devient intouchable pour fuir, et son ultime réduit au silence.",
+      "mirage": "Vole de la vie, soulève avec sa tornade et se téléporte sur la carte.",
+      "mo_krill": "Surgit du sol, désarme, puis immobilise une cible tout en se soignant.",
+      "nurse_harrow": "Soigne beaucoup ses alliés et effraie ceux qui lui font face.",
+      "paradox": "Échange sa place avec une cible pour l'amener dans son équipe.",
+      "pocket": "Affaiblit toute ton équipe avec le temps et s'échappe avec sa cape ou sa valise.",
+      "rat_king": "Se couvre d'une barrière et protège son équipe, avec sa bannière, des ralentissements.",
+      "rem": "Soigne un allié en se posant dessus et endort ceux que son ultime atteint.",
+      "seven": "Étourdit, puis canalise un orage qui touche tout ce qui est à découvert.",
+      "shiv": "Fait saigner, étale les dégâts subis et achève les cibles blessées.",
+      "silver": "Tire fort, bloque les déplacements avec sa bola, puis se transforme au corps à corps.",
+      "sinclair": "Transforme en lapin et copie un ultime de ton équipe.",
+      "solomon": "Contrôle le terrain avec ses pièces et immobilise à distance.",
+      "the_doorman": "Déplace tout le monde avec ses portes et retire une cible du combat.",
+      "venator": "Tire de gros carreaux, piège le sol et achève les cibles basses en vie.",
+      "victor": "Se soigne sans arrêt, blesse tout ce qui l'entoure et revient à la vie.",
+      "vindicta": "Vole et achève de très loin avec son fusil.",
+      "violet": "Coupe la vue avec son encre et punit ceux qui en sortent.",
+      "viscous": "Protège un allié dans son cube, puis roule et étourdit avec son ultime.",
+      "vyper": "Glisse sans arrêt en tirant et pétrifie avec son ultime.",
+      "warden": "Enferme une cible, fonce avec sa barrière et se soigne avec son ultime.",
+      "wraith": "Se téléporte, tire très vite et soulève une cible isolée.",
+      "yamato": "S'accroche à sa cible, l'enchaîne au corps à corps et relance ses sorts avec son ultime."
+    }
+  },
+  "threats": {
+    "title": "Ce qui contre Paige",
+    "intro": "Les objets que tes adversaires achètent pour répondre à Paige, et comment t'adapter. La plupart servent contre beaucoup de héros : les croiser ne veut pas dire qu'ils te visent.",
+    "rate": "Acheté par {{rate}} de tes adversaires",
+    "adapt": "Comment t'adapter",
+    "item": {
+      "upgrade_reduce_debuff_duration": "Retire l'immobilisation de Captivating Read et rend de la vie.",
+      "upgrade_unstoppable": "Rend insensible à tous tes contrôles pendant quelques secondes.",
+      "upgrade_auto_cleanse": "Un joker : le premier Captivating Read ou Rallying Charge qui touche est annulé tout seul, avec une barrière en prime.",
+      "upgrade_debuff_reducer": "Raccourcit tous tes contrôles et tes ralentissements.",
+      "upgrade_glitch": "Bloque presque tout ce que tu peux faire : ni sorts, ni objets, ni tirs. Il sert contre beaucoup de héros, surtout en fin de partie.",
+      "upgrade_proc_silence": "Ses balles finissent par t'empêcher de lancer tes sorts.",
+      "upgrade_spellbreaker": "Réduit fortement ton prochain gros sort. Une bonne réponse quand ta puissance spirituelle devient trop élevée.",
+      "upgrade_tech_purge": "Beaucoup de résistance spirituelle, encore plus quand la vie est basse.",
+      "upgrade_magic_shield": "De la résistance spirituelle dès le début de partie.",
+      "upgrade_spirit_bubble": "Une barrière dès que tes sorts font mal.",
+      "upgrade_healbane": "Ses dégâts spirituels réduisent les soins que reçoivent tes alliés et toi.",
+      "upgrade_spirit_burn": "De gros dégâts spirituels coupent la plupart des soins de la cible.",
+      "upgrade_toxic_bullets": "Ses balles font saigner et réduisent les soins.",
+      "upgrade_warp_stone": "Une téléportation qui l'amène sur toi, ou hors de Captivating Read.",
+      "upgrade_rocket_booster": "Un grand saut pour plonger sur toi depuis les airs.",
+      "upgrade_phantom_strike": "Se téléporte directement sur toi, te ralentit et t'empêche de tirer.",
+      "upgrade_counterspell": "Pare un sort : Captivating Read ou Rallying Charge n'a aucun effet sur le porteur, qui récupère de la vie."
+    },
+    "family": {
+      "control": {
+        "title": "Annuler ton contrôle",
+        "effect": "Captivating Read et l'étourdissement de Rallying Charge perdent leur effet.",
+        "tip1": "Étourdis d'abord, avec Rallying Charge ou Knockdown : Dispel Magic et Unstoppable ne s'utilisent pas pendant un étourdissement.",
+        "tip2": "Contre Indomitable, fais partir le joker avec Knockdown avant de lancer Captivating Read ou Rallying Charge.",
+        "tip3": "Quand un adversaire active Unstoppable, change de cible et garde tes sorts : l'effet ne dure que quelques secondes."
+      },
+      "shutdown": {
+        "title": "Te neutraliser",
+        "effect": "Tu ne peux plus lancer tes sorts ni protéger personne.",
+        "tip1": "Reste derrière tes alliés : Cursed Relic demande de s'approcher de toi.",
+        "tip2": "Lance tes sorts importants dès le début du combat, et attends la fin de Cursed Relic pour remettre Plot Armor : il retire aussi les bonus.",
+        "tip3": "Contre Silencer, Reactive Barrier te protège quand le silence tombe et Indomitable l'annule."
+      },
+      "damage": {
+        "title": "Encaisser tes sorts",
+        "effect": "Bookwyrm et tes autres sorts font beaucoup moins de dégâts.",
+        "tip1": "Contre Spellbreaker, ouvre avec Bookwyrm ou un autre sort que tu peux perdre, puis place celui qui compte pendant sa recharge.",
+        "tip2": "Baisse leur résistance avec Mystic Vulnerability, puis Escalating Exposure si ton build va vers les dégâts.",
+        "tip3": "Si toute l'équipe adverse s'équipe contre l'esprit, mise sur le contrôle et la protection de tes alliés plutôt que sur les dégâts."
+      },
+      "healing": {
+        "title": "Réduire tes soins",
+        "effect": "Rallying Charge et tes objets de soin rendent beaucoup moins de vie.",
+        "tip1": "Mise sur les barrières, comme Plot Armor, Guardian Ward ou Divine Barrier : la réduction des soins ne les touche pas.",
+        "tip2": "Divine Barrier retire aussi cet effet d'un allié : utilise-le juste avant de le soigner."
+      },
+      "dive": {
+        "title": "Te sauter dessus",
+        "effect": "Tu perds la distance qui te garde en vie.",
+        "tip1": "Garde Captivating Read pour l'arrivée de l'ennemi sur toi ou sur ton carry, au lieu de le lancer en premier.",
+        "tip2": "Slowing Hex bloque les objets de déplacement comme Warp Stone et Majestic Leap.",
+        "tip3": "Knockdown étourdit plus longtemps une cible en l'air : parfait contre Majestic Leap."
+      },
+      "parry": {
+        "title": "Parer tes sorts",
+        "effect": "Une parade au bon moment annule ton sort pour le porteur.",
+        "tip1": "Captivating Read explose après un délai, ce qui laisse le temps de le parer : lance-le quand le porteur est occupé ou vient de rater sa parade.",
+        "tip2": "Vise les autres : la parade ne protège que celui qui la fait."
+      }
     }
   },
   "builds": {

@@ -51,9 +51,13 @@ const VICTOR_HEALING = 32_000;
 /** When Paige buys Weapon Shielding: well after the Vindicta became dangerous. */
 const PAIGE_WEAPON_SHIELDING_S = 1_700;
 
-/** The matches of each set of the answers. */
-const BASELINE_MATCHES = 24_000;
-const AGAINST_HERO_MATCHES = 3_000;
+/** The matches of a cohort of Paige players, whoever they faced. */
+export const BASELINE_MATCHES = 24_000;
+
+/** The matches of that cohort against each hero. */
+export const AGAINST_HERO_MATCHES = 3_000;
+
+/** The matches of the players who bought the item of a style: enough ones, then too few. */
 const STYLE_MATCHES = 1_240;
 const RARE_STYLE_MATCHES = 120;
 

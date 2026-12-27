@@ -441,6 +441,40 @@ export function itemRatesRequest(query: CohortQuery, includeItemId: number | nul
 }
 
 /**
+ * How many matches each hero played against each other hero in a cohort's period and ranks: one row
+ * per pair of heroes.
+ *
+ * `same_lane_filter=false` matters: deadlock-api otherwise counts the opponents of the same lane
+ * only, about a third of the matches two heroes meet in.
+ *
+ * @param query - The cohort: the period, the window and the badge range (the hero is not sent: the
+ *   endpoint has no such filter).
+ * @returns The request (analytics budget).
+ */
+export function heroMatchupsRequest(query: CohortQuery): ApiRequest {
+  return {
+    url: `${DEADLOCK_API_BASE_URL}/v1/analytics/hero-counter-stats?game_mode=normal&same_lane_filter=false&${cohortFilters(query)}`,
+    endpoint: '/v1/analytics/hero-counter-stats',
+    family: 'analytics',
+  };
+}
+
+/**
+ * The purchases of the opponents of a hero in a cohort: one row per item, with the players who
+ * bought it in a match against the hero.
+ *
+ * @param query - The cohort: the hero faced, the period, the window and the badge range.
+ * @returns The request (analytics budget).
+ */
+export function opponentItemsRequest(query: CohortQuery): ApiRequest {
+  return {
+    url: `${DEADLOCK_API_BASE_URL}/v1/analytics/item-stats?enemy_hero_ids=${String(query.heroId)}&game_mode=normal&${cohortFilters(query)}`,
+    endpoint: '/v1/analytics/item-stats',
+    family: 'analytics',
+  };
+}
+
+/**
  * Request the statistics of every hero of a cohort (`hero-stats`): their totals of kills, deaths,
  * assists, damage dealt and taken, which the purchase review turns into what each hero usually does
  * at a rank. It is the endpoint of {@link heroSampleRequest}; the name is apart so that each reader

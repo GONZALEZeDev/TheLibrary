@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createFixtureApi, jsonResponse } from '../../../adapters/dev/fixture-http-client.adapter';
@@ -14,8 +15,8 @@ import {
   type TestServices,
 } from '../../../test/create-test-services';
 import { AppProviders } from '../../app/AppProviders';
+import { createAppRouter } from '../../app/router';
 import { createI18n } from '../../i18n/i18n';
-import { PaigePage } from './PaigePage';
 
 /** Time of the tests. */
 const NOW = Date.UTC(2026, 10, 2, 12, 0, 0);
@@ -29,13 +30,15 @@ const NOW = Date.UTC(2026, 10, 2, 12, 0, 0);
  */
 async function renderPaige(test: TestServices, language: Language = 'en') {
   const i18n = await createI18n(language);
+  // The page links to the counter pages, so it needs the routes of the app.
+  const router = createAppRouter(createMemoryHistory({ initialEntries: ['/paige'] }));
   return render(
     <AppProviders
       services={test.services}
       queryClient={createTestQueryClient(test.logger)}
       i18n={i18n}
     >
-      <PaigePage />
+      <RouterProvider router={router} />
     </AppProviders>,
   );
 }

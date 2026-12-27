@@ -12,8 +12,8 @@
  * every match (checked live: 100 % of the hero's matches at high rank), so the rate of an item is its
  * matches divided by the most bought item's. That reads a rate slightly high when no item is in every
  * match, which only makes the review a little more cautious. (`hero-counter-stats`, which says how
- * many matches a hero played against another, counts lane matchups differently and was a third of
- * the item counts on the same filters, so it is not used.)
+ * many matches a hero played against another, counts the opponents of the same lane only unless told
+ * otherwise (see `heroMatchupsRequest`): the counter pages use it, this review does not.)
  *
  * Like the other readers, a row that does not fit is skipped on its own, and only a body that is not
  * a list is an error, which never quotes the payload.

@@ -23,6 +23,7 @@
  * @packageDocumentation
  */
 import type { HeroAverage, ItemRates } from '../core/analysis/purchases/purchase-reference';
+import type { ItemPurchasesAgainst } from '../core/counters/counter-stats';
 import type { CatalogueItem, CatalogueRank } from '../core/deadlock-api/assets.schema';
 import { userAgent, type ApiLanguage, type CohortQuery } from '../core/deadlock-api/endpoints';
 import type { HeroBuild } from '../core/deadlock-api/hero-build.schema';
@@ -388,6 +389,52 @@ export class DeadlockApiService {
     sinceUnixS: number,
   ): Promise<AnalyticsFetch<readonly ItemImbues[]>> {
     return this.#community.fetchItemImbues(heroId, sinceUnixS);
+  }
+
+  /**
+   * Download and validate the matches of a hero against each other hero: see
+   * `CommunityRequests.fetchMatchesAgainst`.
+   *
+   * @param query - The community.
+   * @returns The matches by enemy hero, or why they were not downloaded.
+   */
+  fetchMatchesAgainst(query: CohortQuery): Promise<AnalyticsFetch<ReadonlyMap<number, number>>> {
+    return this.#community.fetchMatchesAgainst(query);
+  }
+
+  /**
+   * Download and validate the matches each item was bought in: see
+   * `CommunityRequests.fetchItemPurchases`.
+   *
+   * @param query - The community.
+   * @returns The matches of each item, or why they were not downloaded.
+   */
+  fetchItemPurchases(query: CohortQuery): Promise<AnalyticsFetch<readonly ItemPurchases[]>> {
+    return this.#community.fetchItemPurchases(query);
+  }
+
+  /**
+   * Download and validate the matches each item was bought in by enemy hero: see
+   * `CommunityRequests.fetchPurchasesAgainst`.
+   *
+   * @param query - The community.
+   * @returns The matches of each item and enemy hero, or why they were not downloaded.
+   */
+  fetchPurchasesAgainst(
+    query: CohortQuery,
+  ): Promise<AnalyticsFetch<readonly ItemPurchasesAgainst[]>> {
+    return this.#community.fetchPurchasesAgainst(query);
+  }
+
+  /**
+   * Download and validate what the opponents of a hero bought: see
+   * `CommunityRequests.fetchOpponentPurchases`.
+   *
+   * @param query - The community.
+   * @returns The players who bought each item, or why they were not downloaded.
+   */
+  fetchOpponentPurchases(query: CohortQuery): Promise<AnalyticsFetch<readonly ItemPurchases[]>> {
+    return this.#community.fetchOpponentPurchases(query);
   }
 
   /**

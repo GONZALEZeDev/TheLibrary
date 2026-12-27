@@ -24,6 +24,7 @@ import {
 } from '../../core/deadlock-api/endpoints';
 import { parseAccountId, type AccountId } from '../../core/domain/account';
 import { PAIGE_HERO_ID } from '../../core/domain/hero';
+import { BADGES_PER_TIER, MAX_BADGE } from '../../core/domain/rank';
 import { parseMatchId } from '../../core/domain/match';
 import { OPENID_NS, STEAM_OPENID_ENDPOINT } from '../../core/steam/steam-openid';
 import type {
@@ -55,6 +56,11 @@ import {
   createPopularItemsFixture,
   isBuildAuthorFixture,
 } from './fixtures/builds.fixture';
+import {
+  createCounterBaselineFixture,
+  createMatchupsFixture,
+  createOpponentItemsFixture,
+} from './fixtures/counters.fixture';
 import {
   createCounterRatesFixture,
   createPurchaseBaselineFixture,
@@ -340,6 +346,12 @@ const PERFORMANCE_CURVE_PATH = /^\/v1\/analytics\/player-performance-curve(?:\?(
 const HERO_SAMPLE_PATH = /^\/v1\/analytics\/hero-stats(?:\?.*)?$/;
 
 /**
+ * The path of the matchups endpoint, once the base URL is cut off, then its query when there is one
+ * (`heroMatchupsRequest`). The query is ignored: the answer is always the same.
+ */
+const MATCHUPS_PATH = /^\/v1\/analytics\/hero-counter-stats(?:\?.*)?$/;
+
+/**
  * The path of the item statistics endpoint, once the base URL is cut off, then its query when there
  * is one. Its `bucket` tells what is asked: the imbued abilities (`itemImbuesRequest`), the
  * purchases by enemy hero or by minute, or, without one (`popularItemsRequest`), one row per item.
@@ -389,6 +401,9 @@ function answerCommunityRequest(path: string, trackedAccountId: AccountId): Http
   if (HERO_SAMPLE_PATH.test(path)) {
     return jsonResponse(createHeroSamplesFixture());
   }
+  if (MATCHUPS_PATH.test(path)) {
+    return jsonResponse(createMatchupsFixture());
+  }
   const itemStatsRoute = ITEM_STATS_PATH.exec(path);
   if (itemStatsRoute !== null) {
     const [, query = ''] = itemStatsRoute;
@@ -400,6 +415,17 @@ function answerCommunityRequest(path: string, trackedAccountId: AccountId): Http
     // items by its badge range, which the popular items never carry (both leave out the duration,
     // the review asking for every length). A review compared with every rank gets the popular
     // items instead, which have the same shape: the demo always has a tier to compare with.
+    // The counter pages ask for what the opponents buy, and for every tier from Oracle up at once,
+    // where the purchase review asks for one tier.
+    if (parameters.has('enemy_hero_ids')) {
+      return jsonResponse(createOpponentItemsFixture());
+    }
+    if (bucket === null && parameters.get('max_average_badge') === String(MAX_BADGE)) {
+      const minimum = Number(parameters.get('min_average_badge'));
+      if (MAX_BADGE - minimum > BADGES_PER_TIER) {
+        return jsonResponse(createCounterBaselineFixture());
+      }
+    }
     if (bucket === 'imbued_ability') {
       return jsonResponse(createItemImbuesFixture());
     }

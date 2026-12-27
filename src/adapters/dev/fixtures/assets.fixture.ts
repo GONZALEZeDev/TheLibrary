@@ -187,7 +187,13 @@ const SHOP_ITEM_SPECS: readonly ShopItemSpec[] = [
   { id: 9_100_002, name: 'Heroic Aura', slot: 'weapon', tier: 3, active: true },
   { id: 9_100_003, name: 'Trophy Collector', slot: 'vitality', tier: 2 },
   { id: 9_100_004, name: 'Guardian Ward', slot: 'vitality', tier: 2, active: true },
-  { id: 9_100_005, name: 'Reactive Barrier', slot: 'vitality', tier: 2 },
+  {
+    id: 9_100_005,
+    name: 'Reactive Barrier',
+    slot: 'vitality',
+    tier: 2,
+    className: 'upgrade_vex_barrier',
+  },
   {
     id: 112198670,
     name: 'Spirit Shielding',
@@ -216,7 +222,14 @@ const SHOP_ITEM_SPECS: readonly ShopItemSpec[] = [
     components: ['upgrade_duration_extender'],
   },
   { id: 9_100_015, name: 'Greater Expansion', slot: 'spirit', tier: 3 },
-  { id: 9_100_016, name: 'Knockdown', slot: 'spirit', tier: 3, active: true },
+  {
+    id: 9_100_016,
+    name: 'Knockdown',
+    slot: 'spirit',
+    tier: 3,
+    active: true,
+    className: 'upgrade_target_stun',
+  },
   { id: 9_100_017, name: 'Vortex Web', slot: 'spirit', tier: 4, active: true },
   {
     id: 9_100_018,
@@ -300,8 +313,8 @@ const SHOP_ITEM_SPECS: readonly ShopItemSpec[] = [
 ];
 
 /**
- * Shop items only the builds of the Builds tab use (see `builds.fixture.ts`): they complete the
- * build of the owner's screenshot and the popular items. They are kept out of
+ * Shop items only the builds of the Builds tab use (see `builds.fixture.ts`) and the counter pages:
+ * they complete the build of the owner's screenshot, the popular items and the items of the advice. They are kept out of
  * {@link FIXTURE_SHOP_ITEM_IDS}, so that the fixture matches, and every test built on them, buy
  * exactly what they bought before. Their ids are invented (from 9,100,101).
  */
@@ -337,6 +350,101 @@ const BUILD_ONLY_ITEM_SPECS: readonly ShopItemSpec[] = [
   { id: 9_100_117, name: 'High-Velocity Rounds', slot: 'weapon', tier: 1 },
   { id: 9_100_119, name: 'Grit', slot: 'vitality', tier: 1 },
   { id: 9_100_120, name: 'Rapid Recharge', slot: 'spirit', tier: 3 },
+  // The other items of the counter pages, with their real class names: the pages name them by it.
+  {
+    id: 9_100_121,
+    name: 'Slowing Hex',
+    slot: 'spirit',
+    tier: 2,
+    active: true,
+    className: 'upgrade_containment',
+  },
+  {
+    id: 9_100_122,
+    name: 'Cursed Relic',
+    slot: 'spirit',
+    tier: 4,
+    active: true,
+    className: 'upgrade_glitch',
+  },
+  {
+    id: 9_100_123,
+    name: 'Rusted Barrel',
+    slot: 'spirit',
+    tier: 1,
+    active: true,
+    className: 'upgrade_withering_whip',
+  },
+  {
+    id: 9_100_124,
+    name: 'Disarming Hex',
+    slot: 'spirit',
+    tier: 3,
+    active: true,
+    components: ['upgrade_withering_whip'],
+    className: 'upgrade_greater_withering_whip',
+  },
+  {
+    id: 9_100_125,
+    name: 'Counterspell',
+    slot: 'vitality',
+    tier: 3,
+    active: true,
+    className: 'upgrade_counterspell',
+  },
+  {
+    id: 9_100_126,
+    name: 'Unstoppable',
+    slot: 'vitality',
+    tier: 4,
+    active: true,
+    className: 'upgrade_unstoppable',
+  },
+  {
+    id: 9_100_127,
+    name: 'Debuff Reducer',
+    slot: 'vitality',
+    tier: 2,
+    className: 'upgrade_debuff_reducer',
+  },
+  {
+    id: 9_100_128,
+    name: 'Silencer',
+    slot: 'weapon',
+    tier: 4,
+    className: 'upgrade_proc_silence',
+  },
+  {
+    id: 9_100_129,
+    name: 'Toxic Bullets',
+    slot: 'weapon',
+    tier: 3,
+    className: 'upgrade_toxic_bullets',
+  },
+  {
+    id: 9_100_130,
+    name: 'Warp Stone',
+    slot: 'vitality',
+    tier: 3,
+    active: true,
+    className: 'upgrade_warp_stone',
+  },
+  {
+    id: 9_100_131,
+    name: 'Majestic Leap',
+    slot: 'vitality',
+    tier: 3,
+    active: true,
+    className: 'upgrade_rocket_booster',
+  },
+  {
+    id: 9_100_132,
+    name: 'Phantom Strike',
+    slot: 'vitality',
+    tier: 4,
+    active: true,
+    className: 'upgrade_phantom_strike',
+  },
 ];
 
 /** What a shop item of each tier costs, in souls (index 0 is tier 1). */

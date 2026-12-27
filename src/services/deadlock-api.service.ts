@@ -300,14 +300,23 @@ export class DeadlockApiService {
    * Download and validate the purchase rates of a cohort: see `CommunityRequests.fetchItemRates`.
    *
    * @param query - The community.
-   * @param includeItemId - Only the matches in which this item was bought, or `null` for all.
+   * @param matches - How many matches the community holds.
    * @returns The rates, or why they were not downloaded.
    */
-  fetchItemRates(
-    query: CohortQuery,
-    includeItemId: number | null,
-  ): Promise<AnalyticsFetch<ItemRates>> {
-    return this.#community.fetchItemRates(query, includeItemId);
+  fetchItemRates(query: CohortQuery, matches: number): Promise<AnalyticsFetch<ItemRates>> {
+    return this.#community.fetchItemRates(query, matches);
+  }
+
+  /**
+   * Download and validate the purchase rates among the players who bought an item: see
+   * `CommunityRequests.fetchStyleRates`.
+   *
+   * @param query - The community.
+   * @param itemId - The item those players bought.
+   * @returns The rates, or why they were not downloaded.
+   */
+  fetchStyleRates(query: CohortQuery, itemId: number): Promise<AnalyticsFetch<ItemRates>> {
+    return this.#community.fetchStyleRates(query, itemId);
   }
 
   /**
@@ -315,14 +324,16 @@ export class DeadlockApiService {
    * `CommunityRequests.fetchCounterRates`.
    *
    * @param query - The community.
+   * @param matchesAgainst - How many matches the community played against each hero, by hero id.
    * @param minRate - The lowest rate kept against a hero.
    * @returns The rates against each hero, or why they were not downloaded.
    */
   fetchCounterRates(
     query: CohortQuery,
+    matchesAgainst: ReadonlyMap<number, number>,
     minRate: number,
   ): Promise<AnalyticsFetch<ReadonlyMap<number, ItemRates>>> {
-    return this.#community.fetchCounterRates(query, minRate);
+    return this.#community.fetchCounterRates(query, matchesAgainst, minRate);
   }
 
   /**

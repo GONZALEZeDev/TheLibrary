@@ -33,6 +33,7 @@ const TIER_8: CohortRank = { kind: 'tier', tier: 8 };
 
 /** Paths. */
 const ITEM_STATS_PATH = '/v1/analytics/item-stats';
+const MATCHUPS_PATH = '/v1/analytics/hero-counter-stats';
 
 /** Items and heroes. */
 const MYSTIC_EXPANSION = 11;
@@ -55,7 +56,7 @@ function row(itemId: number, matches: number, bucket = 0) {
 }
 
 /**
- * What deadlock-api answers to the purchase review's requests: the item rates (of every match, or
+ * What deadlock-api answers to the purchase review's requests: the matchups, the item rates (of every match, or
  * of the players who bought Express Shot, `styleMatches` matches), the counters against Vindicta and
  * Victor, and the hero statistics (which also size the cohort).
  *
@@ -107,7 +108,17 @@ function purchaseApi(styleMatches = 4_456): FixtureHandler {
         total_player_damage_taken: 150_000_000,
       },
     ]);
-  return overriding(ITEM_STATS_PATH, items, overriding(HERO_STATS_PATH, heroes));
+  // More matches against Vindicta than her most bought item was in: the rates are shares of these.
+  const matchups: FixtureHandler = () =>
+    jsonResponse([
+      { hero_id: PAIGE_HERO_ID, enemy_hero_id: VINDICTA, matches_played: 5_000 },
+      { hero_id: PAIGE_HERO_ID, enemy_hero_id: VICTOR, matches_played: 2_000 },
+    ]);
+  return overriding(
+    ITEM_STATS_PATH,
+    items,
+    overriding(MATCHUPS_PATH, matchups, overriding(HERO_STATS_PATH, heroes)),
+  );
 }
 
 /**
@@ -131,20 +142,27 @@ describe('PurchaseBenchmarkService', () => {
     const read = await service.read(TIER_8);
 
     // The hero statistics both size the cohort and give the hero averages: asked once.
-    expect(requestedPaths(http)).toEqual([HERO_STATS_PATH, ITEM_STATS_PATH, ITEM_STATS_PATH]);
+    expect(requestedPaths(http)).toEqual([
+      HERO_STATS_PATH,
+      ITEM_STATS_PATH,
+      MATCHUPS_PATH,
+      ITEM_STATS_PATH,
+    ]);
     if (read.kind !== 'ready') {
       return expect.unreachable('the reference is cached');
     }
     expect(read.rank).toEqual(TIER_8);
     expect(read.stale).toBe(false);
     expect(read.reference.baseline.items.get(KNOCKDOWN)?.rate).toBeCloseTo(0.58);
-    // Against Victor, Healbane is bought in 56 % of the matches; against Vindicta (7 %) it is not kept.
+    // A share of the matches against her, not of the 4,500 her most bought item was in.
+    expect(read.reference.againstHero.get(VINDICTA)?.items.get(KNOCKDOWN)?.rate).toBeCloseTo(0.729);
+    // Against Victor, Healbane is bought in 56 % of the matches; against Vindicta (6 %) it is not kept.
     expect(read.reference.againstHero.get(VICTOR)?.items.get(HEALBANE)?.rate).toBeCloseTo(0.56);
     expect(read.reference.againstHero.get(VINDICTA)?.items.has(HEALBANE)).toBe(false);
     expect(read.reference.heroAverages.get(VINDICTA)?.kills).toBe(7);
     // A second refresh finds it fresh and asks for nothing.
     await expect(service.refresh(ACCOUNT_ID, TIER_8)).resolves.toBe('fresh');
-    expect(http.requests).toHaveLength(3);
+    expect(http.requests).toHaveLength(4);
   });
 
   it('reads a stale reference while offline, and says it is stale', async () => {
@@ -195,6 +213,7 @@ describe('PurchaseBenchmarkService', () => {
       HERO_STATS_PATH,
       HERO_STATS_PATH,
       ITEM_STATS_PATH,
+      MATCHUPS_PATH,
       ITEM_STATS_PATH,
     ]);
     expect(read).toMatchObject({ kind: 'ready', rank: { kind: 'all' } });
@@ -217,7 +236,7 @@ describe('PurchaseBenchmarkService', () => {
 
     await Promise.all([service.refresh(ACCOUNT_ID, TIER_8), service.refresh(ACCOUNT_ID, TIER_8)]);
 
-    expect(http.requests).toHaveLength(3);
+    expect(http.requests).toHaveLength(4);
   });
 
   it('downloads the rates of the players of a signature, on the rank the reference used', async () => {

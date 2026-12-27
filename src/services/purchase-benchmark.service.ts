@@ -6,12 +6,13 @@
  *
  * Two kinds of entries, both in the database (`api_cache`, as JSON) under the `analytics.` prefix,
  * so the purge of the community data covers them:
- * - the **reference** of a rank (`analytics.purchases.<rank>`): the hero statistics of the cohort,
+ * - the **reference** of a rank (`analytics.purchases.v2.<rank>`): the hero statistics of the cohort,
  *   which give both its size (the matches of Paige) and the averages of every hero, with the same
  *   choice of cohort as the analysis (a tier with fewer than {@link MIN_COHORT_MATCHES} matches
- *   falls back to every rank); then two requests — the purchase rates of every item, and the rates
- *   against each enemy hero (only the items bought in one match in five against a hero are kept,
- *   the counters need no rarer one). Three requests in all, four after a fallback;
+ *   falls back to every rank); then three requests — the purchase rates of every item, the matches
+ *   against each enemy hero, and the rates in them (only the items bought in one match in five
+ *   against a hero are kept, the counters need no rarer one). Four requests in all, five after a
+ *   fallback;
  * - the **style** of a signature item on a rank (`analytics.purchase-style.<rank>.<item>`): the
  *   purchase rates among the players who bought that item, cut from the same cohort as the
  *   reference, so it can only be downloaded once the reference is.
@@ -56,8 +57,11 @@ import type { ApiCacheRepository } from './api-cache.repository';
 import { cohortQuery, cohortRankSchema } from './benchmark.service';
 import type { AnalyticsFetch, DeadlockApiService } from './deadlock-api.service';
 
-/** The start of the cache keys of the reference of a rank. */
-const REFERENCE_KEY_PREFIX = `${ANALYTICS_KEY_PREFIX}purchases.`;
+/**
+ * The start of the cache keys of the reference of a rank. `v2`: the references kept before had rates
+ * a tenth too high (see `purchase-stats.schema`); a new key downloads them again at once.
+ */
+const REFERENCE_KEY_PREFIX = `${ANALYTICS_KEY_PREFIX}purchases.v2.`;
 
 /** The start of the cache keys of the style of a signature on a rank. */
 const STYLE_KEY_PREFIX = `${ANALYTICS_KEY_PREFIX}purchase-style.`;
@@ -334,7 +338,7 @@ export class PurchaseBenchmarkService {
       return 'unavailable';
     }
     const cohort: Cohort = { rank: reference.data.used, window: ANY_LENGTH_WINDOW };
-    const download = await this.#api.fetchItemRates(
+    const download = await this.#api.fetchStyleRates(
       cohortQuery(cohort, communityPeriodStartS(now)),
       itemId,
     );
@@ -423,11 +427,20 @@ export class PurchaseBenchmarkService {
     const { used, heroAverages } = choice.value;
     const query = cohortQuery(used, sinceUnixS);
     // One after the other: the analytics budget is shared, and a failure stops the rest.
-    const baseline = await this.#api.fetchItemRates(query, null);
+    const heroMatches = heroAverages.get(query.heroId)?.matches ?? 0;
+    const baseline = await this.#api.fetchItemRates(query, heroMatches);
     if (baseline.kind !== 'fetched') {
       return baseline;
     }
-    const againstHero = await this.#api.fetchCounterRates(query, COUNTER_MIN_RATE);
+    const matchesAgainst = await this.#api.fetchMatchesAgainst(query);
+    if (matchesAgainst.kind !== 'fetched') {
+      return matchesAgainst;
+    }
+    const againstHero = await this.#api.fetchCounterRates(
+      query,
+      matchesAgainst.value,
+      COUNTER_MIN_RATE,
+    );
     if (againstHero.kind !== 'fetched') {
       return againstHero;
     }

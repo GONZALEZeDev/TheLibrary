@@ -1,23 +1,17 @@
 /**
  * Synthetic answers of deadlock-api for the counter pages of the Paige tab: the matches of Paige
- * against each hero, what her players buy from Oracle up, and what her opponents buy.
+ * against each hero, and what her opponents buy.
  *
- * The purchases against each hero are the ones of the purchase review
- * (`createCounterRatesFixture`): Knockdown stands out against Vindicta and Healbane against Victor,
+ * What her players buy, in every match and against each hero, is the purchase review's
+ * (`createPurchaseBaselineFixture`, `createCounterRatesFixture`): Knockdown stands out against Vindicta and Healbane against Victor,
  * as in the real data, and nothing does against the other heroes.
  *
  * @packageDocumentation
  */
 import { PAIGE_HERO_ID } from '../../../core/domain/hero';
-import { createHeroSamplesFixture } from './analytics.fixture';
 import { FIXTURE_ITEM_CATALOGUE } from './assets.fixture';
 import { FIXTURE_HERO_CATALOGUE } from './heroes.fixture';
-import {
-  AGAINST_HERO_MATCHES,
-  BASELINE_MATCHES,
-  createPurchaseBaselineFixture,
-  type RawItemRateRow,
-} from './purchase-showcase.fixture';
+import { AGAINST_HERO_MATCHES, paigeMatchesFixture } from './purchase-showcase.fixture';
 
 /** One row of `hero-counter-stats` (only the fields the app reads). */
 export interface RawMatchupRow {
@@ -28,15 +22,6 @@ export interface RawMatchupRow {
 
 /** How many opponents a player has in a match. */
 const OPPONENTS_PER_MATCH = 6;
-
-/**
- * The matches of Paige in the hero statistics of the fixtures, which every rate is a share of.
- *
- * @returns The matches.
- */
-function paigeMatches(): number {
-  return createHeroSamplesFixture().find((row) => row.hero_id === PAIGE_HERO_ID)?.matches ?? 0;
-}
 
 /**
  * Imitate what deadlock-api answers to `GET /v1/analytics/hero-counter-stats`: Paige against every
@@ -53,20 +38,6 @@ export function createMatchupsFixture(): RawMatchupRow[] {
       matches_played: AGAINST_HERO_MATCHES,
     })),
   ];
-}
-
-/**
- * Imitate `item-stats` for the Paige players from Oracle up: the rates of the purchase review's
- * baseline, over the matches of the hero statistics.
- *
- * @returns The rows.
- */
-export function createCounterBaselineFixture(): RawItemRateRow[] {
-  const scale = paigeMatches() / BASELINE_MATCHES;
-  return createPurchaseBaselineFixture().map((row) => ({
-    ...row,
-    matches: Math.round(row.matches * scale),
-  }));
 }
 
 /** How often the opponents of Paige buy the items that counter her: real figures, 2026-12-27. */
@@ -96,7 +67,7 @@ const OPPONENT_SHARES: ReadonlyMap<string, number> = new Map([
  * @returns The rows (only the fields the app reads).
  */
 export function createOpponentItemsFixture(): { item_id: number; matches: number }[] {
-  const opponents = paigeMatches() * OPPONENTS_PER_MATCH;
+  const opponents = paigeMatchesFixture() * OPPONENTS_PER_MATCH;
   return FIXTURE_ITEM_CATALOGUE.flatMap((entry) => {
     const share = OPPONENT_SHARES.get(entry.class_name);
     return share === undefined

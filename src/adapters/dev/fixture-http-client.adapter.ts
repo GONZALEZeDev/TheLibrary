@@ -24,7 +24,6 @@ import {
 } from '../../core/deadlock-api/endpoints';
 import { parseAccountId, type AccountId } from '../../core/domain/account';
 import { PAIGE_HERO_ID } from '../../core/domain/hero';
-import { BADGES_PER_TIER, MAX_BADGE } from '../../core/domain/rank';
 import { parseMatchId } from '../../core/domain/match';
 import { OPENID_NS, STEAM_OPENID_ENDPOINT } from '../../core/steam/steam-openid';
 import type {
@@ -56,11 +55,7 @@ import {
   createPopularItemsFixture,
   isBuildAuthorFixture,
 } from './fixtures/builds.fixture';
-import {
-  createCounterBaselineFixture,
-  createMatchupsFixture,
-  createOpponentItemsFixture,
-} from './fixtures/counters.fixture';
+import { createMatchupsFixture, createOpponentItemsFixture } from './fixtures/counters.fixture';
 import {
   createCounterRatesFixture,
   createPurchaseBaselineFixture,
@@ -415,16 +410,9 @@ function answerCommunityRequest(path: string, trackedAccountId: AccountId): Http
     // items by its badge range, which the popular items never carry (both leave out the duration,
     // the review asking for every length). A review compared with every rank gets the popular
     // items instead, which have the same shape: the demo always has a tier to compare with.
-    // The counter pages ask for what the opponents buy, and for every tier from Oracle up at once,
-    // where the purchase review asks for one tier.
+    // The counter pages ask for what the opponents of Paige buy.
     if (parameters.has('enemy_hero_ids')) {
       return jsonResponse(createOpponentItemsFixture());
-    }
-    if (bucket === null && parameters.get('max_average_badge') === String(MAX_BADGE)) {
-      const minimum = Number(parameters.get('min_average_badge'));
-      if (MAX_BADGE - minimum > BADGES_PER_TIER) {
-        return jsonResponse(createCounterBaselineFixture());
-      }
     }
     if (bucket === 'imbued_ability') {
       return jsonResponse(createItemImbuesFixture());

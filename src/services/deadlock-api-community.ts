@@ -54,6 +54,7 @@ import {
   parseCounterRates,
   parseHeroAverages,
   parseItemRates,
+  parseStyleRates,
 } from '../core/deadlock-api/purchase-stats.schema';
 import type { AccountId } from '../core/domain/account';
 import type { HeroId } from '../core/domain/hero';
@@ -153,22 +154,36 @@ export class CommunityRequests {
   }
 
   /**
-   * Download and validate the purchase rates of the items of a cohort, one rate per item, in every
-   * match or only in the matches where the given item was bought (the purchase review's "players who
-   * built like you").
+   * Download and validate the purchase rates of the items of a cohort, one rate per item.
    *
    * Same rules as {@link CommunityRequests.fetchMetricBenchmark}.
    *
    * @param query - The community: a hero, a period, a duration window and a badge range.
-   * @param includeItemId - Only the matches in which this item was bought, or `null` for all.
+   * @param matches - How many matches the community holds (see `parseItemRates`).
    * @returns The rates, or why they were not downloaded.
    * @throws AppError, as {@link CommunityRequests.fetchMetricBenchmark}.
    */
-  fetchItemRates(
-    query: CohortQuery,
-    includeItemId: number | null,
-  ): Promise<AnalyticsFetch<ItemRates>> {
-    return this.#fetchCommunityData(itemRatesRequest(query, includeItemId), parseItemRates);
+  fetchItemRates(query: CohortQuery, matches: number): Promise<AnalyticsFetch<ItemRates>> {
+    return this.#fetchCommunityData(itemRatesRequest(query, null), (json) =>
+      parseItemRates(json, matches),
+    );
+  }
+
+  /**
+   * Download and validate the purchase rates of the items in the matches where a given item was
+   * bought: the purchase review's "players who built like you".
+   *
+   * Same rules as {@link CommunityRequests.fetchMetricBenchmark}.
+   *
+   * @param query - The community: a hero, a period, a duration window and a badge range.
+   * @param itemId - The item those players bought.
+   * @returns The rates, or why they were not downloaded.
+   * @throws AppError, as {@link CommunityRequests.fetchMetricBenchmark}.
+   */
+  fetchStyleRates(query: CohortQuery, itemId: number): Promise<AnalyticsFetch<ItemRates>> {
+    return this.#fetchCommunityData(itemRatesRequest(query, itemId), (json) =>
+      parseStyleRates(json, itemId),
+    );
   }
 
   /**
@@ -177,16 +192,19 @@ export class CommunityRequests {
    * Same rules as {@link CommunityRequests.fetchMetricBenchmark}.
    *
    * @param query - The community: a hero, a period, a duration window and a badge range.
+   * @param matchesAgainst - How many matches the community played against each hero, by hero id (see
+   *   {@link CommunityRequests.fetchMatchesAgainst}).
    * @param minRate - The lowest rate kept against a hero (see `parseCounterRates`).
    * @returns The rates against each hero, by hero id, or why they were not downloaded.
    * @throws AppError, as {@link CommunityRequests.fetchMetricBenchmark}.
    */
   fetchCounterRates(
     query: CohortQuery,
+    matchesAgainst: ReadonlyMap<number, number>,
     minRate: number,
   ): Promise<AnalyticsFetch<ReadonlyMap<number, ItemRates>>> {
     return this.#fetchCommunityData(counterItemStatsRequest(query), (json) =>
-      parseCounterRates(json, minRate),
+      parseCounterRates(json, matchesAgainst, minRate),
     );
   }
 

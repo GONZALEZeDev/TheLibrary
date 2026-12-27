@@ -8,12 +8,9 @@
  *   ({@link parseHeroAverages}).
  *
  * The item rows say in how many matches an item was bought, but not how many matches the cohort
- * holds. The most bought item stands for them: for Paige it is Mystic Expansion, bought in nearly
- * every match (checked live: 100 % of the hero's matches at high rank), so the rate of an item is its
- * matches divided by the most bought item's. That reads a rate slightly high when no item is in every
- * match, which only makes the review a little more cautious. (`hero-counter-stats`, which says how
- * many matches a hero played against another, counts the opponents of the same lane only unless told
- * otherwise (see `heroMatchupsRequest`): the counter pages use it, this review does not.)
+ * holds: the caller gives it, from the hero statistics and the matchups (`hero-counter-stats`). The
+ * most bought item cannot stand for it: it was in every match of Paige once, and in 90 % of them on
+ * 2026-12-27, which made every rate read a tenth too high.
  *
  * Like the other readers, a row that does not fit is skipped on its own, and only a body that is not
  * a list is an error, which never quotes the payload.
@@ -77,11 +74,15 @@ function readRows<Row>(body: unknown, schema: z.ZodType<Row>, what: string): Row
  * Turn item rows of one set of matches into rates.
  *
  * @param rows - The rows of the set.
+ * @param matches - How many matches the set holds.
  * @param minRate - The lowest rate kept (0 keeps them all).
- * @returns The rates, the most bought item standing for the matches.
+ * @returns The rates; at most 1, as the two counts come from two answers.
  */
-function ratesOf(rows: readonly z.infer<typeof itemRowSchema>[], minRate: number): ItemRates {
-  const matches = Math.max(0, ...rows.map((row) => row.matches));
+function ratesOf(
+  rows: readonly z.infer<typeof itemRowSchema>[],
+  matches: number,
+  minRate: number,
+): ItemRates {
   const items = new Map<number, ItemRate>();
   for (const row of rows) {
     const rate = matches === 0 ? 0 : Math.min(1, row.matches / matches);
@@ -101,23 +102,44 @@ function ratesOf(rows: readonly z.infer<typeof itemRowSchema>[], minRate: number
  * Read the purchase rates of the items in a cohort's matches.
  *
  * @param body - The parsed JSON body of `item-stats` without a bucket.
- * @returns The rates; no matches and no item for an empty answer.
+ * @param matches - How many matches the cohort holds.
+ * @returns The rates of the items.
  * @throws AppError of kind `invalid_payload` when the body is not a list.
  */
-export function parseItemRates(body: unknown): ItemRates {
-  return ratesOf(readRows(body, itemRowSchema, 'item rates'), 0);
+export function parseItemRates(body: unknown, matches: number): ItemRates {
+  return ratesOf(readRows(body, itemRowSchema, 'item rates'), matches, 0);
+}
+
+/**
+ * Read the purchase rates of the items among the players who all bought one given item.
+ *
+ * @param body - The parsed JSON body of `item-stats` with `include_item_ids`.
+ * @param itemId - The item they all bought: its matches are all the matches of the answer.
+ * @returns The rates; no matches and no item when the answer does not hold the item.
+ * @throws AppError of kind `invalid_payload` when the body is not a list.
+ */
+export function parseStyleRates(body: unknown, itemId: number): ItemRates {
+  const rows = readRows(body, itemRowSchema, 'item rates');
+  const matches = rows.find((row) => row.item_id === itemId)?.matches ?? 0;
+  return matches === 0 ? { matches, items: new Map() } : ratesOf(rows, matches, 0);
 }
 
 /**
  * Read the purchase rates of the items against each enemy hero.
  *
  * @param body - The parsed JSON body of `item-stats` with `bucket=enemy_hero`.
+ * @param matchesAgainst - How many matches the cohort played against each hero, by hero id.
  * @param minRate - The lowest rate kept against a hero: the counters need no rarer item, and the
  *   answer is large (an item per hero per item).
- * @returns The rates against each hero, by hero id, each with its own matches.
+ * @returns The rates against each hero, by hero id, each with its own matches; a hero whose matches
+ *   are not known is left out.
  * @throws AppError of kind `invalid_payload` when the body is not a list.
  */
-export function parseCounterRates(body: unknown, minRate: number): ReadonlyMap<number, ItemRates> {
+export function parseCounterRates(
+  body: unknown,
+  matchesAgainst: ReadonlyMap<number, number>,
+  minRate: number,
+): ReadonlyMap<number, ItemRates> {
   const byHero = new Map<number, z.infer<typeof itemRowSchema>[]>();
   for (const row of readRows(body, itemRowSchema, 'counter rates')) {
     // A row without a bucket is of no hero.
@@ -131,7 +153,10 @@ export function parseCounterRates(body: unknown, minRate: number): ReadonlyMap<n
   return new Map(
     [...byHero.entries()]
       .toSorted(([first], [second]) => first - second)
-      .map(([heroId, rows]) => [heroId, ratesOf(rows, minRate)]),
+      .flatMap(([heroId, rows]) => {
+        const matches = matchesAgainst.get(heroId) ?? 0;
+        return matches === 0 ? [] : [[heroId, ratesOf(rows, matches, minRate)] as const];
+      }),
   );
 }
 

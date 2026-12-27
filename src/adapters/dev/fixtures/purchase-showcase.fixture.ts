@@ -24,6 +24,8 @@
  *
  * @packageDocumentation
  */
+import { PAIGE_HERO_ID } from '../../../core/domain/hero';
+import { createHeroSamplesFixture } from './analytics.fixture';
 import { FIXTURE_EXPRESS_SHOT_ID, FIXTURE_ITEM_CATALOGUE } from './assets.fixture';
 import { FIXTURE_HERO_CATALOGUE } from './heroes.fixture';
 
@@ -51,11 +53,8 @@ const VICTOR_HEALING = 32_000;
 /** When Paige buys Weapon Shielding: well after the Vindicta became dangerous. */
 const PAIGE_WEAPON_SHIELDING_S = 1_700;
 
-/** The matches of a cohort of Paige players, whoever they faced. */
-export const BASELINE_MATCHES = 24_000;
-
-/** The matches of that cohort against each hero. */
-export const AGAINST_HERO_MATCHES = 3_000;
+/** The matches of the Paige players of a tier against each hero. */
+export const AGAINST_HERO_MATCHES = 1_200;
 
 /** The matches of the players who bought the item of a style: enough ones, then too few. */
 const STYLE_MATCHES = 1_240;
@@ -115,6 +114,15 @@ function rowsOf(
   });
 }
 
+/**
+ * The matches of Paige in the hero statistics of the fixtures, which every rate is a share of.
+ *
+ * @returns The matches.
+ */
+export function paigeMatchesFixture(): number {
+  return createHeroSamplesFixture().find((row) => row.hero_id === PAIGE_HERO_ID)?.matches ?? 0;
+}
+
 /** What every Paige player of a tier buys, shaped after a live answer (2026-12-14). */
 const BASELINE_RATES: readonly (readonly [string, number, number])[] = [
   ['Mystic Expansion', 1, 708],
@@ -144,7 +152,7 @@ const BASELINE_RATES: readonly (readonly [string, number, number])[] = [
  * @returns The rows.
  */
 export function createPurchaseBaselineFixture(): RawItemRateRow[] {
-  return rowsOf(BASELINE_MATCHES, BASELINE_RATES);
+  return rowsOf(paigeMatchesFixture(), BASELINE_RATES);
 }
 
 /** The items each hero lifts above the baseline, by hero id. */

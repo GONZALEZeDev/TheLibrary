@@ -2,4 +2,11 @@
 # justified here: keep this list short.
 
 [advisories]
-ignore = []
+ignore = [
+  # RUSTSEC-2026-0724, `zbus` (a local D-Bus message can cut a program off from the bus; fixed in
+  # 6.9.0). `zbus` is only listed in Cargo.lock: the opener and single-instance plugins use it on
+  # Linux, and the app is built for Windows only, where it is never compiled (CI checks it on every
+  # push) and D-Bus does not exist. No stable release of the two plugins accepts `zbus` 6 yet.
+  # Reviewed on 2026-12-27. Remove this entry once both plugins use `zbus` 6.9 or later.
+  "RUSTSEC-2026-0724",
+]

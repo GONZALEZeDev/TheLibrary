@@ -83,6 +83,28 @@ jobs:
       # The Rust unit tests of the shell (e.g. the navigation guard).
       - run: cargo test
         working-directory: src-tauri
+      # src-tauri/.cargo/audit.toml ignores RUSTSEC-2026-0724 because the `zbus` crate is listed in
+      # Cargo.lock for Linux but never compiled for Windows, the only system the app is built for.
+      # Prove it: this step fails as soon as it is compiled, and also when cargo cannot tell (a check
+      # that cannot run proves nothing).
+      - name: Check that the zbus crate is not compiled
+        shell: bash
+        working-directory: src-tauri
+        run: |
+          if ! tree=$(cargo tree --locked --invert zbus --edges normal,build --target x86_64-pc-windows-msvc 2>&1); then
+            case "$tree" in
+              # zbus left Cargo.lock: nothing can compile it (the audit exception can go too).
+              *"did not match any packages"*) exit 0 ;;
+            esac
+            echo "$tree"
+            echo "cargo tree failed: cannot prove that the zbus crate is not compiled"
+            exit 1
+          fi
+          if grep -q '^zbus v' <<< "$tree"; then
+            echo "$tree"
+            echo "The zbus crate is now compiled: review RUSTSEC-2026-0724 and src-tauri/.cargo/audit.toml"
+            exit 1
+          fi
       - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
         with:
           tool: cargo-audit

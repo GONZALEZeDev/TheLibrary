@@ -22,7 +22,6 @@
 import { z } from 'zod';
 import { MAX_PAUSE_MS } from '../core/deadlock-api/api-response';
 import { parseAccountId, type AccountId } from '../core/domain/account';
-import { AppError } from '../core/errors/app-error';
 import {
   accountSyncStateSchema,
   INITIAL_ACCOUNT_SYNC_STATE,
@@ -30,6 +29,7 @@ import {
 } from '../core/sync/sync-status';
 import type { Database } from '../ports/database.port';
 import type { Logger } from '../ports/logger.port';
+import { runStatement } from './database-access';
 
 /** Key of the times (Unix ms) of the recent match history requests. */
 const HISTORY_REQUESTS_KEY = 'api.history_requests';
@@ -169,13 +169,11 @@ export class SyncStateRepository {
    *   error: an unlink that is retried finds it already gone.
    */
   async deleteAccountState(accountId: AccountId): Promise<void> {
-    try {
-      await this.#database.execute('DELETE FROM sync_state WHERE key = $1', [
-        accountKey(accountId),
-      ]);
-    } catch (error) {
-      throw new AppError('storage', 'Could not delete the synchronisation state', { cause: error });
-    }
+    await runStatement(
+      () =>
+        this.#database.execute('DELETE FROM sync_state WHERE key = $1', [accountKey(accountId)]),
+      'Could not delete the synchronisation state',
+    );
   }
 
   /**
@@ -187,15 +185,14 @@ export class SyncStateRepository {
    * @throws AppError of kind `storage` when the database fails.
    */
   async hasAccountState(accountId: AccountId): Promise<boolean> {
-    try {
-      const rows = await this.#database.select(
-        'SELECT 1 AS present FROM sync_state WHERE key = $1',
-        [accountKey(accountId)],
-      );
-      return rows.length > 0;
-    } catch (error) {
-      throw new AppError('storage', 'Could not read the synchronisation state', { cause: error });
-    }
+    const rows = await runStatement(
+      () =>
+        this.#database.select('SELECT 1 AS present FROM sync_state WHERE key = $1', [
+          accountKey(accountId),
+        ]),
+      'Could not read the synchronisation state',
+    );
+    return rows.length > 0;
   }
 
   /**
@@ -210,15 +207,11 @@ export class SyncStateRepository {
    * @throws AppError of kind `storage` when the database fails.
    */
   async listAccountIds(): Promise<AccountId[]> {
-    let rows;
-    try {
-      // `LIKE` only narrows the rows read; `accountOfKey` decides which keys are accounts'.
-      rows = await this.#database.select(
-        "SELECT key FROM sync_state WHERE key LIKE 'account.%.sync'",
-      );
-    } catch (error) {
-      throw new AppError('storage', 'Could not list the synchronisation states', { cause: error });
-    }
+    // `LIKE` only narrows the rows read; `accountOfKey` decides which keys are accounts'.
+    const rows = await runStatement(
+      () => this.#database.select("SELECT key FROM sync_state WHERE key LIKE 'account.%.sync'"),
+      'Could not list the synchronisation states',
+    );
     const accountIds: AccountId[] = [];
     for (const row of rows) {
       const parsed = keyRowSchema.safeParse(row);
@@ -263,12 +256,10 @@ export class SyncStateRepository {
    * @throws AppError of kind `storage` when the database fails.
    */
   async #read<T>(key: string, schema: z.ZodType<T>, fallback: T): Promise<T> {
-    let rows;
-    try {
-      rows = await this.#database.select('SELECT value_json FROM sync_state WHERE key = $1', [key]);
-    } catch (error) {
-      throw new AppError('storage', 'Could not read the synchronisation state', { cause: error });
-    }
+    const rows = await runStatement(
+      () => this.#database.select('SELECT value_json FROM sync_state WHERE key = $1', [key]),
+      'Could not read the synchronisation state',
+    );
     if (rows.length === 0) {
       return fallback;
     }
@@ -292,15 +283,15 @@ export class SyncStateRepository {
    * @throws AppError of kind `storage` when the database fails.
    */
   async #write(key: string, value: unknown): Promise<void> {
-    try {
-      await this.#database.execute(
-        `INSERT INTO sync_state (key, value_json, updated_at) VALUES ($1, $2, $3)
+    await runStatement(
+      () =>
+        this.#database.execute(
+          `INSERT INTO sync_state (key, value_json, updated_at) VALUES ($1, $2, $3)
          ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
-        [key, JSON.stringify(value), this.#now()],
-      );
-    } catch (error) {
-      throw new AppError('storage', 'Could not save the synchronisation state', { cause: error });
-    }
+          [key, JSON.stringify(value), this.#now()],
+        ),
+      'Could not save the synchronisation state',
+    );
   }
 }
 

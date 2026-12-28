@@ -47,17 +47,17 @@ import type { CurvePoint } from '../core/deadlock-api/performance-curve.schema';
 import type { AccountId } from '../core/domain/account';
 import { PAIGE_HERO_ID } from '../core/domain/hero';
 import { RANK_TIER_NAMES } from '../core/domain/rank';
-import { describeFirstIssue } from '../core/errors/first-issue';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
 import {
-  AnalyticsCache,
   ANALYTICS_KEY_PREFIX,
+  AnalyticsCache,
+  type CohortRefresh,
   COMMUNITY_LOG_SCOPE,
   communityPeriodStartS,
-  isStale,
-  type CohortRefresh,
   type DecodedEntry,
+  decodeStoredJson,
+  isStale,
 } from './analytics-cache';
 import type { ApiCacheRepository } from './api-cache.repository';
 import type { AnalyticsFetch, DeadlockApiService } from './deadlock-api.service';
@@ -210,16 +210,10 @@ function encodeData(data: DownloadedData): string {
  *   of the JSON).
  */
 function decodeData(payloadJson: string): DecodedEntry<DownloadedData> {
-  let payload: unknown;
-  try {
-    payload = JSON.parse(payloadJson);
-  } catch {
-    return { kind: 'unreadable', issue: 'not_json' };
-  }
-  const stored = storedDataSchema.safeParse(payload);
-  return stored.success
-    ? { kind: 'decoded', value: { ...stored.data, benchmark: new Map(stored.data.benchmark) } }
-    : { kind: 'unreadable', issue: describeFirstIssue(stored.error) };
+  const stored = decodeStoredJson(payloadJson, storedDataSchema);
+  return stored.kind === 'decoded'
+    ? { kind: 'decoded', value: { ...stored.value, benchmark: new Map(stored.value.benchmark) } }
+    : stored;
 }
 
 /**

@@ -9,6 +9,7 @@
  */
 import type { RelativePoint } from '../../../../core/match-map/map-geometry';
 import { isDeadAt } from '../../../../core/match-map/match-replay';
+import { clamp } from '../../../../core/numbers/clamp';
 import type {
   ReplayView,
   ReplayViewMidBossKill,
@@ -110,7 +111,7 @@ export const FULL_MAP: MapViewport = { scale: 1, left: 0, top: 0 };
  * @returns The edge, kept inside the map.
  */
 function clampCorner(corner: number, scale: number): number {
-  return Math.min(Math.max(corner, 0), 1 - 1 / scale);
+  return clamp(corner, 0, 1 - 1 / scale);
 }
 
 /**
@@ -122,7 +123,7 @@ function clampCorner(corner: number, scale: number): number {
  * @returns The new viewport: the scale is clamped to [1, 8] and the window stays inside the map.
  */
 export function zoomAt(view: MapViewport, at: RelativePoint, factor: number): MapViewport {
-  const scale = Math.min(Math.max(view.scale * factor, MIN_SCALE), MAX_SCALE);
+  const scale = clamp(view.scale * factor, MIN_SCALE, MAX_SCALE);
   // Where the point sits in the window (0 to 1) must not change with the zoom.
   const fractionX = (at.left - view.left) * view.scale;
   const fractionY = (at.top - view.top) * view.scale;

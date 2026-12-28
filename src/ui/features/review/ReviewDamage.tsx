@@ -44,7 +44,7 @@ import type { DamageShareRow } from '../../../core/analysis/review/damage-review
 import type { Review, ReviewWindow } from '../../../services/review-view';
 import { ShareBar } from '../../components/ShareBar';
 import { formatShare, NO_VALUE } from '../match-detail/analysis-format';
-import { DamageSourceCell, SOURCE_CELL } from '../match-detail/DamageSourceCell';
+import { DamageSourceCell, FIGURE_CELL, SOURCE_CELL } from '../match-detail/DamageSourceCell';
 import { REVIEW_LIST_BOX, REVIEW_SECTION_TITLE } from './review-layout';
 import { ReviewFigure } from './ReviewFigure';
 
@@ -68,9 +68,6 @@ export interface ReviewDamageProps {
 
 /** The columns of the header and of every row. */
 const GRID = 'grid grid-cols-[minmax(0,1fr)_minmax(0,11rem)_5rem_minmax(0,8rem)]';
-
-/** The other cells of a row: the rule at their left, and the room around their figures. */
-const FIGURE_CELL = 'border-l border-border px-3 py-2';
 
 /** The names of the two windows' columns, written for the size of each window. */
 interface WindowColumns {

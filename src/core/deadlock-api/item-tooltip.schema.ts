@@ -19,9 +19,8 @@
  * @packageDocumentation
  */
 import { z } from 'zod';
-import { AppError } from '../errors/app-error';
-import { describeFirstIssue } from '../errors/first-issue';
-import { assetImageUrl, ASSET_IMAGE_ORIGIN } from './assets.schema';
+import { assetImageUrl, assetImageUrlSchema } from './assets.schema';
+import { readList } from './list-body';
 
 /** One value of a card: a bonus, a duration, a highlighted box. */
 export interface TooltipValue {
@@ -80,15 +79,12 @@ const COOLDOWN_KEY = 'AbilityCooldown';
 /** The token of the game that asks for the sign of a positive value. */
 const SIGN_TOKEN = '{s:sign}';
 
-/** An image link the cache may keep: on the asset bucket, or none. */
-const imageUrlSchema = z.string().startsWith(ASSET_IMAGE_ORIGIN).nullable();
-
 /** Schema of a kept value; the cache of the cards checks what it reads back with it. */
 const tooltipValueSchema = z.object({
   key: z.string().min(1),
   label: z.string().nullable(),
   value: z.string().min(1),
-  iconUrl: imageUrlSchema,
+  iconUrl: assetImageUrlSchema,
   conditional: z.boolean(),
 });
 
@@ -105,7 +101,7 @@ export const itemTooltipSchema: z.ZodType<ItemTooltip> = z.object({
       cooldown: tooltipValueSchema.nullable(),
       stats: z.array(tooltipValueSchema),
       highlights: z.array(tooltipValueSchema),
-      statuses: z.array(z.object({ label: z.string().min(1), iconUrl: imageUrlSchema })),
+      statuses: z.array(z.object({ label: z.string().min(1), iconUrl: assetImageUrlSchema })),
     }),
   ),
 });
@@ -160,9 +156,6 @@ const rawEntrySchema = z.looseObject({
   tooltip_sections: z.array(z.unknown()).optional().catch(undefined),
   properties: z.record(z.string(), z.unknown()).optional().catch(undefined),
 });
-
-/** The body of the answer: a list of anything, each entry being read on its own. */
-const bodySchema = z.array(z.unknown());
 
 /**
  * Write a value as the game does: its number, its sign when the game asks for one, and its unit.
@@ -309,13 +302,8 @@ function readSection(
  *   `<path>: <code>` of the first problem, never a value of the payload).
  */
 export function parseItemTooltips(body: unknown): ItemTooltip[] {
-  const entries = bodySchema.safeParse(body);
-  if (!entries.success) {
-    throw new AppError('invalid_payload', 'The item cards are invalid', {
-      context: { issue: describeFirstIssue(entries.error) },
-    });
-  }
-  return entries.data.flatMap((element) => {
+  const entries = readList(body, 'The item cards are invalid');
+  return entries.flatMap((element) => {
     const entry = rawEntrySchema.safeParse(element);
     if (!entry.success || entry.data.type !== 'upgrade') {
       return [];

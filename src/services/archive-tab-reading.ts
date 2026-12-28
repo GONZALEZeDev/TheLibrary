@@ -5,9 +5,13 @@
  *
  * @packageDocumentation
  */
+import type { AccountId } from '../core/domain/account';
 import type { MatchId } from '../core/domain/match';
 import { errorLogContext, isAppError, issueOf, toAppError } from '../core/errors/app-error';
+import type { ArchiveEnvelope } from '../core/match-detail/archive-envelope';
 import type { Logger } from '../ports/logger.port';
+import { archivedAccountOf } from './analysis-subject';
+import type { ArchiveReaderService } from './archive-reader.service';
 import type { ReportOnce } from './report-once';
 
 /** The two catalogues read together by {@link readCatalogues}, each `null` when it could not be read. */
@@ -93,4 +97,52 @@ export async function readCatalogues<First, Second>(
     });
   }
   return { first: firstRead, second: secondRead };
+}
+
+/** What {@link readArchivedPart} needs of a service. */
+export interface ArchivedPartDependencies {
+  /** What tells whether a match of the linked account is archived. */
+  readonly gate: Parameters<typeof archivedAccountOf>[0];
+  /** Reads the archive of a match. */
+  readonly reader: Pick<ArchiveReaderService, 'readArchive'>;
+  /** Where a payload problem is reported, once per match and message. */
+  readonly reports: ReportOnce;
+}
+
+/** What {@link readArchivedPart} found. */
+export type ArchivedPart<Part> =
+  /** No linked account, or the match is not archived. */
+  | { readonly kind: 'not_archived' }
+  /** The archive is gone or damaged, or lacks the part. */
+  | { readonly kind: 'unreadable' }
+  | { readonly kind: 'read'; readonly accountId: AccountId; readonly part: Part };
+
+/**
+ * Read a part of the archive of a match of the linked account, for a tab that needs nothing but the
+ * archive: no projection, so the tab is there before the analysis has run.
+ *
+ * @param dependencies - See {@link ArchivedPartDependencies}.
+ * @param matchId - The match.
+ * @param message - The line to log when the payload is not what is expected, see {@link readOrReport}.
+ * @param read - Reads the part out of the decoded archive.
+ * @returns The part, or why there is none. The reader of the archive tells why a file cannot be read.
+ * @throws AppError of kind `storage` when the database fails, or when the file cannot be read or the
+ *   compressor is broken: neither says anything about the match.
+ */
+export async function readArchivedPart<Part>(
+  dependencies: ArchivedPartDependencies,
+  matchId: MatchId,
+  message: string,
+  read: (envelope: ArchiveEnvelope) => Part,
+): Promise<ArchivedPart<Part>> {
+  const accountId = await archivedAccountOf(dependencies.gate, matchId);
+  if (accountId === null) {
+    return { kind: 'not_archived' };
+  }
+  const archive = await dependencies.reader.readArchive(accountId, matchId);
+  if (archive.kind === 'unreadable') {
+    return { kind: 'unreadable' };
+  }
+  const part = readOrReport(dependencies.reports, matchId, message, () => read(archive.envelope));
+  return part === null ? { kind: 'unreadable' } : { kind: 'read', accountId, part };
 }

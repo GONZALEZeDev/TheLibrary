@@ -46,17 +46,17 @@ import {
 } from '../core/analysis/cohort';
 import type { ItemStatsRow } from '../core/deadlock-api/item-stats.schema';
 import type { AccountId } from '../core/domain/account';
-import { describeFirstIssue } from '../core/errors/first-issue';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
 import {
-  AnalyticsCache,
   ANALYTICS_KEY_PREFIX,
+  AnalyticsCache,
+  type CohortRefresh,
   COMMUNITY_LOG_SCOPE,
   communityPeriodStartS,
-  isStale,
-  type CohortRefresh,
   type DecodedEntry,
+  decodeStoredJson,
+  isStale,
 } from './analytics-cache';
 import type { ApiCacheRepository } from './api-cache.repository';
 import { chooseCohort, cohortQuery, cohortRankSchema } from './benchmark.service';
@@ -216,17 +216,11 @@ function encodeData(data: DownloadedData): string {
  *   of the JSON).
  */
 function decodeData(payloadJson: string, wanted: CohortRank): DecodedEntry<DownloadedData> {
-  let payload: unknown;
-  try {
-    payload = JSON.parse(payloadJson);
-  } catch {
-    return { kind: 'unreadable', issue: 'not_json' };
+  const stored = decodeStoredJson(payloadJson, storedDataSchema);
+  if (stored.kind === 'unreadable') {
+    return stored;
   }
-  const stored = storedDataSchema.safeParse(payload);
-  if (!stored.success) {
-    return { kind: 'unreadable', issue: describeFirstIssue(stored.error) };
-  }
-  const { used, sampleMatches, items } = stored.data;
+  const { used, sampleMatches, items } = stored.value;
   return {
     kind: 'decoded',
     value: {

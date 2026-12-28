@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { clamp } from '../../../../core/numbers/clamp';
 
 /**
  * The longest stretch of real time one frame may move the clock by, in milliseconds. The browser
@@ -56,7 +57,7 @@ export function usePlayback(durationS: number): Playback {
   /** Move the clock to a moment, kept inside the match. */
   const moveTo = useCallback(
     (moment: number) => {
-      timeRef.current = Math.min(Math.max(moment, 0), durationS);
+      timeRef.current = clamp(moment, 0, durationS);
       setTimeS(timeRef.current);
     },
     [durationS],

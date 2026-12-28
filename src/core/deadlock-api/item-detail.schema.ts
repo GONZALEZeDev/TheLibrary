@@ -14,7 +14,7 @@
  */
 import { z } from 'zod';
 import { AppError } from '../errors/app-error';
-import { ASSET_IMAGE_ORIGIN, firstAssetImageUrl } from './assets.schema';
+import { assetImageUrlSchema, firstAssetImageUrl } from './assets.schema';
 
 /** The endpoint named in the errors and the log lines: a template, never a class name. */
 const ENDPOINT = '/v1/assets/items/{class_name}';
@@ -105,9 +105,6 @@ const rawWeaponSchema = z.object({
   }),
 });
 
-/** A picture of the card: on the asset bucket, the only image origin of a download. */
-const imageUrlSchema = z.string().startsWith(ASSET_IMAGE_ORIGIN).nullable();
-
 /** A property of an ability, as the ability window reads it. */
 const itemPropertySchema = z.object({
   /** The value as the API writes it (`"33"`, `"4m"`). */
@@ -117,7 +114,7 @@ const itemPropertySchema = z.object({
   /** The unit the game writes after the value (`s`, `m`), when there is one. */
   postfix: z.string().nullable(),
   /** The icon of the property. */
-  iconUrl: imageUrlSchema,
+  iconUrl: assetImageUrlSchema,
   /** The class the game styles the value with (`tech_damage` for spirit damage, say). */
   cssClass: z.string().nullable(),
   /** The factor of the spirit power on the value, when it has one. */
@@ -144,7 +141,9 @@ export type TierUpgrade = z.infer<typeof tierUpgradeSchema>;
 const importantPropertySchema = z.object({
   property: z.string().min(1),
   /** The status effect it applies (Immobilize, Stun), with the property that holds its value. */
-  statusEffect: z.object({ valueProperty: z.string().min(1), iconUrl: imageUrlSchema }).nullable(),
+  statusEffect: z
+    .object({ valueProperty: z.string().min(1), iconUrl: assetImageUrlSchema })
+    .nullable(),
 });
 
 /** A property the card puts forward. */
@@ -158,7 +157,7 @@ export const abilityDetailSchema = z.object({
   className: z.string().min(1),
   /** The name in the language of the answer: the page always shows the English one. */
   name: z.string().min(1),
-  imageUrl: imageUrlSchema,
+  imageUrl: assetImageUrlSchema,
   /** The description, as markup (see `description-markup.ts`). */
   description: z.string(),
   /** The texts of the three upgrade tiers, as markup. */

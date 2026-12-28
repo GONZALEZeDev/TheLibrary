@@ -15,6 +15,7 @@
  *
  * @packageDocumentation
  */
+import { clamp } from '../../numbers/clamp';
 import { PERCENTILE_SCALE } from '../insights/insights';
 import {
   AVOIDABLE_DEATHS_WEAK,
@@ -205,7 +206,7 @@ export function placeInHistogram(
   }
   // Multiplying before dividing keeps the exact result when the counts are whole numbers.
   const place = ((earlier + same / 2) * PERCENTILE_SCALE) / total;
-  return Math.min(HIGHEST_PLACEMENT, Math.max(LOWEST_PLACEMENT, place));
+  return clamp(place, LOWEST_PLACEMENT, HIGHEST_PLACEMENT);
 }
 
 /**

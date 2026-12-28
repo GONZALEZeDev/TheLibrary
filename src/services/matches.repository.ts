@@ -20,7 +20,7 @@
  * @packageDocumentation
  */
 import { z } from 'zod';
-import { parseAccountId, type AccountId } from '../core/domain/account';
+import { type AccountId } from '../core/domain/account';
 import type { HeroId } from '../core/domain/hero';
 import { matchIdSchema, type MatchId, type MatchSummary } from '../core/domain/match';
 import { AppError } from '../core/errors/app-error';
@@ -31,6 +31,7 @@ import {
   type DetailStatus,
 } from '../core/match-detail/detail-status';
 import type { Database, SqlValue } from '../ports/database.port';
+import { parseAccountIds, parseRow, runStatement } from './database-access';
 
 /**
  * A stored match: its summary, and where its detail stands in the detail queue.
@@ -110,13 +111,6 @@ const matchRowSchema = z.object({
   detail_status: z.enum(DETAIL_STATUSES),
 });
 
-/**
- * Schema of a row `listAccountIds` reads. It only tells a number from anything else: whether the
- * number is a Steam account id is `parseAccountId`'s to say, row by row, so that one damaged row
- * is skipped instead of failing the whole list.
- */
-const accountRowSchema = z.object({ account_id: z.int() });
-
 /** Reads and writes the `matches` table. */
 export class MatchesRepository {
   readonly #database: Database;
@@ -154,7 +148,7 @@ export class MatchesRepository {
       const changed = COMPARED_COLUMNS.map(
         (column) => `matches.${column} IS NOT excluded.${column}`,
       ).join(' OR ');
-      await this.#run(
+      await runStatement(
         () =>
           this.#database.execute(
             `INSERT INTO matches (${COLUMNS.join(', ')}) VALUES ${groups.join(', ')}
@@ -174,7 +168,7 @@ export class MatchesRepository {
    * @throws AppError of kind `storage` when the database fails or returns an unexpected row.
    */
   async count(accountId: AccountId): Promise<number> {
-    const rows = await this.#run(
+    const rows = await runStatement(
       () =>
         this.#database.select('SELECT COUNT(*) AS total FROM matches WHERE account_id = $1', [
           accountId,
@@ -202,7 +196,7 @@ export class MatchesRepository {
    *   or a detail status the app does not know included).
    */
   async get(accountId: AccountId, matchId: MatchId): Promise<StoredMatch | null> {
-    const rows = await this.#run(
+    const rows = await runStatement(
       () =>
         this.#database.select(
           `SELECT ${LIST_COLUMNS.join(', ')}
@@ -225,7 +219,7 @@ export class MatchesRepository {
    * @throws AppError of kind `storage` when the database fails.
    */
   async deleteAccount(accountId: AccountId): Promise<number> {
-    return this.#run(
+    return runStatement(
       () => this.#database.execute('DELETE FROM matches WHERE account_id = $1', [accountId]),
       'Could not delete the matches of the account',
     );
@@ -243,19 +237,11 @@ export class MatchesRepository {
    * @throws AppError of kind `storage` when the database fails.
    */
   async listAccountIds(): Promise<AccountId[]> {
-    const rows = await this.#run(
+    const rows = await runStatement(
       () => this.#database.select('SELECT DISTINCT account_id FROM matches ORDER BY account_id'),
       'Could not list the accounts',
     );
-    const accountIds: AccountId[] = [];
-    for (const row of rows) {
-      const parsed = accountRowSchema.safeParse(row);
-      const accountId = parsed.success ? parseAccountId(parsed.data.account_id) : null;
-      if (accountId !== null) {
-        accountIds.push(accountId);
-      }
-    }
-    return accountIds;
+    return parseAccountIds(rows);
   }
 
   /**
@@ -282,7 +268,7 @@ export class MatchesRepository {
     );
     // The limit is bound last, after the modes, because the placeholders are numbered as read.
     const limitPlaceholder = `$${String(fixedParams.length + ARCHIVED_MATCH_MODES.length + 1)}`;
-    const rows = await this.#run(
+    const rows = await runStatement(
       () =>
         this.#database.select(
           `SELECT ${LIST_COLUMNS.join(', ')}
@@ -330,7 +316,7 @@ export class MatchesRepository {
       params.push(filter.won ? 1 : 0);
       conditions.push(`won = $${String(params.length)}`);
     }
-    const rows = await this.#run(
+    const rows = await runStatement(
       () =>
         this.#database.select(
           `SELECT ${LIST_COLUMNS.join(', ')}
@@ -341,21 +327,6 @@ export class MatchesRepository {
       'Could not read the match history',
     );
     return rows.map((row) => parseStoredMatch(row, accountId));
-  }
-
-  /**
-   * Run a database call and wrap its failure in an `AppError` of kind `storage`.
-   *
-   * @param call - The database call.
-   * @param message - Description of the operation, for the logs.
-   * @returns The result of the call.
-   */
-  async #run<T>(call: () => Promise<T>, message: string): Promise<T> {
-    try {
-      return await call();
-    } catch (error) {
-      throw new AppError('storage', message, { cause: error });
-    }
   }
 }
 
@@ -398,13 +369,7 @@ function toParams(match: MatchSummary, syncedAt: number): SqlValue[] {
  *   found, never the value that caused it.
  */
 function parseStoredMatch(row: unknown, accountId: AccountId): StoredMatch {
-  const parsed = matchRowSchema.safeParse(row);
-  if (!parsed.success) {
-    throw new AppError('storage', 'A stored match is invalid', {
-      context: { issue: parsed.error.issues[0]?.message ?? 'unknown' },
-    });
-  }
-  return toStoredMatch(parsed.data, accountId);
+  return toStoredMatch(parseRow(matchRowSchema, row, 'A stored match is invalid'), accountId);
 }
 
 /**

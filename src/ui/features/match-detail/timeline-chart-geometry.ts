@@ -9,6 +9,7 @@
  *
  * @packageDocumentation
  */
+import { clamp } from '../../../core/numbers/clamp';
 import type { SoulsPoint } from '../../../services/match-timeline-view';
 
 /**
@@ -147,7 +148,7 @@ export function chartScales(
   const lengthS = Math.max(1, durationS);
   const mostSouls = Math.max(1, ...lines.flatMap((line) => (line ?? []).map((p) => p.souls)));
   return {
-    x: (timeS) => left + (Math.min(lengthS, Math.max(0, timeS)) / lengthS) * (right - left),
+    x: (timeS) => left + (clamp(timeS, 0, lengthS) / lengthS) * (right - left),
     y: (souls) => soulsBottom - (Math.max(0, souls) / mostSouls) * (soulsBottom - soulsTop),
   };
 }

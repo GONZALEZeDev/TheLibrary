@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 import { AppError, type AppErrorContext, type AppErrorKind } from '../errors/app-error';
+import { clamp } from '../numbers/clamp';
 import type { ApiRequest } from './endpoints';
 
 /** The parts of an HTTP response the rules look at. Header names are lower case. */
@@ -117,7 +118,7 @@ export function parseRetryAfter(value: string | undefined, now: number): number 
   if (Number.isNaN(delayMs)) {
     return DEFAULT_PAUSE_MS;
   }
-  return Math.min(Math.max(delayMs, MIN_PAUSE_MS), MAX_PAUSE_MS);
+  return clamp(delayMs, MIN_PAUSE_MS, MAX_PAUSE_MS);
 }
 
 /**

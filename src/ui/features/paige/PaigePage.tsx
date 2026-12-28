@@ -15,10 +15,10 @@
  * @packageDocumentation
  */
 import { Link } from '@tanstack/react-router';
-import { RotateCw, ShieldAlert, Swords, type LucideIcon } from 'lucide-react';
+import { ShieldAlert, Swords, type LucideIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../components/Button';
+import { LoadFailure } from '../../components/LoadFailure';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingGate } from '../../components/LoadingGate';
 import { StatusLine } from '../../components/StatusLine';
@@ -183,26 +183,15 @@ export function PaigePage() {
     return (
       <>
         <PageHeader title={t('paige.title')} />
-        {/* A failed query explains its error; a page the cache rules gave no data for (which
+        <LoadFailure query={page} retryLabel={t('paige.retry')}>
+          {/* A failed query explains its error; a page the cache rules gave no data for (which
             should not happen, as the page does not wait for an account) says it could not load. */}
-        {page.data === undefined ? (
-          <StatusLine kind="error" error={page.error} />
-        ) : (
-          <StatusLine kind="alert" text={t('paige.error')} />
-        )}
-        <div className="mt-3">
-          <Button
-            look="subtle"
-            icon={RotateCw}
-            spinning={page.isFetching}
-            disabled={page.isFetching}
-            onClick={() => {
-              void page.refetch();
-            }}
-          >
-            {t('paige.retry')}
-          </Button>
-        </div>
+          {page.data === undefined ? (
+            <StatusLine kind="error" error={page.error} />
+          ) : (
+            <StatusLine kind="alert" text={t('paige.error')} />
+          )}
+        </LoadFailure>
       </>
     );
   }

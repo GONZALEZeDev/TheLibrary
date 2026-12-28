@@ -41,17 +41,16 @@ import type {
 import { MIN_COHORT_MATCHES } from '../core/analysis/insights/thresholds';
 import { COUNTER_MIN_RATE } from '../core/analysis/purchases/purchase-rules';
 import type { AccountId } from '../core/domain/account';
-import { describeFirstIssue } from '../core/errors/first-issue';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
 import {
-  AnalyticsCache,
   ANALYTICS_KEY_PREFIX,
+  AnalyticsCache,
+  type CohortRefresh,
   COMMUNITY_LOG_SCOPE,
   communityPeriodStartS,
+  decodeStoredJson,
   isStale,
-  type CohortRefresh,
-  type DecodedEntry,
 } from './analytics-cache';
 import type { ApiCacheRepository } from './api-cache.repository';
 import { cohortQuery, cohortRankSchema } from './benchmark.service';
@@ -512,27 +511,6 @@ export class PurchaseBenchmarkService {
     key: string,
     schema: z.ZodType<Value>,
   ): Promise<{ readonly value: Value; readonly fetchedAt: number } | null> {
-    return this.#analytics.read(key, (payloadJson) => decodeEntry(payloadJson, schema));
+    return this.#analytics.read(key, (payloadJson) => decodeStoredJson(payloadJson, schema));
   }
-}
-
-/**
- * Read the JSON of an entry back, checking all of it.
- *
- * @param payloadJson - The JSON that was stored.
- * @param schema - The schema of the stored JSON.
- * @returns The value, or `unreadable` with the path and the code of the first problem (never a
- *   value of the JSON).
- */
-function decodeEntry<Value>(payloadJson: string, schema: z.ZodType<Value>): DecodedEntry<Value> {
-  let payload: unknown;
-  try {
-    payload = JSON.parse(payloadJson);
-  } catch {
-    return { kind: 'unreadable', issue: 'not_json' };
-  }
-  const parsed = schema.safeParse(payload);
-  return parsed.success
-    ? { kind: 'decoded', value: parsed.data }
-    : { kind: 'unreadable', issue: describeFirstIssue(parsed.error) };
 }

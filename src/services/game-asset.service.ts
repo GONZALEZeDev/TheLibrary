@@ -14,12 +14,13 @@
 import { z } from 'zod';
 import {
   ASSET_IMAGE_ORIGIN,
+  assetImageUrlSchema,
+  type CatalogueItem,
+  type CatalogueRank,
   ITEM_KINDS,
   ITEM_SLOTS,
   MAX_ITEM_TIER,
   MIN_ITEM_TIER,
-  type CatalogueItem,
-  type CatalogueRank,
 } from '../core/deadlock-api/assets.schema';
 import { apiLanguage } from '../core/deadlock-api/endpoints';
 import { itemTooltipSchema, type ItemTooltip } from '../core/deadlock-api/item-tooltip.schema';
@@ -33,7 +34,6 @@ import type { ApiCacheRepository } from './api-cache.repository';
 import {
   cachedCatalogue,
   cachedGameVersion,
-  cachedImageUrlSchema,
   type CachedCatalogueDependencies,
 } from './cached-catalogue';
 import type { DeadlockApiService } from './deadlock-api.service';
@@ -63,7 +63,7 @@ const cachedItemsSchema: z.ZodType<CatalogueItem[]> = z
       kind: z.enum(ITEM_KINDS),
       slot: z.enum(ITEM_SLOTS).nullable(),
       tier: z.int().min(MIN_ITEM_TIER).max(MAX_ITEM_TIER).nullable(),
-      imageUrl: cachedImageUrlSchema,
+      imageUrl: assetImageUrlSchema,
       // Required like the rest: a catalogue kept by an older version of the app, without them, counts
       // as nothing cached and is downloaded again once.
       cost: z.int().nonnegative().nullable(),
@@ -92,7 +92,7 @@ const olderCachedItemsSchema: z.ZodType<CatalogueItem[]> = z
         kind: z.enum(ITEM_KINDS),
         slot: z.enum(ITEM_SLOTS).nullable(),
         tier: z.int().min(MIN_ITEM_TIER).max(MAX_ITEM_TIER).nullable(),
-        imageUrl: cachedImageUrlSchema,
+        imageUrl: assetImageUrlSchema,
       })
       .transform((item) => ({
         ...item,
@@ -153,7 +153,7 @@ const cachedRanksSchema: z.ZodType<CatalogueRank[]> = z
     z.object({
       tier: z.int().nonnegative(),
       name: z.string().min(1),
-      imageUrl: cachedImageUrlSchema,
+      imageUrl: assetImageUrlSchema,
     }),
   )
   .min(1);

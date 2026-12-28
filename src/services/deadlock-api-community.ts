@@ -58,6 +58,7 @@ import {
 } from '../core/deadlock-api/purchase-stats.schema';
 import type { AccountId } from '../core/domain/account';
 import type { HeroId } from '../core/domain/hero';
+import { AppError } from '../core/errors/app-error';
 import { checkRateLimit } from '../core/rate-limit/sliding-window';
 import type { ItemPurchasesAgainst } from '../core/counters/counter-stats';
 import {
@@ -82,6 +83,21 @@ export type AnalyticsFetch<T> =
   | { readonly kind: 'paused'; readonly until: number }
   /** Not requested: the politeness budget allows the next request at `nextAllowedAt` (Unix ms). */
   | { readonly kind: 'budget_exhausted'; readonly nextAllowedAt: number };
+
+/**
+ * The value of a community request, for a caller that has no use for a request that was not sent.
+ *
+ * @param answer - What the request gave.
+ * @param message - What was not downloaded, for the error.
+ * @returns The value.
+ * @throws AppError of kind `rate_limited` when deadlock-api asked to pause or the budget is spent.
+ */
+export function fetchedValue<T>(answer: AnalyticsFetch<T>, message: string): T {
+  if (answer.kind !== 'fetched') {
+    throw new AppError('rate_limited', message, { context: { reason: answer.kind } });
+  }
+  return answer.value;
+}
 
 /** Why a request for community data is not sent: the budget of its window is spent. */
 type CommunityBudgetRefusal = Extract<AnalyticsFetch<never>, { kind: 'budget_exhausted' }>;

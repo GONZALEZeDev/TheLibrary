@@ -21,8 +21,11 @@
  *
  * @packageDocumentation
  */
+import type { z } from 'zod';
 import type { AccountId } from '../core/domain/account';
 import { errorLogContext, toAppError, type AppError } from '../core/errors/app-error';
+import { describeFirstIssue } from '../core/errors/first-issue';
+import { periodStartS } from '../core/time/durations';
 import type { AccountSource } from '../ports/account-source.port';
 import type { LogContext, Logger } from '../ports/logger.port';
 import type { ApiCacheRepository } from './api-cache.repository';
@@ -48,12 +51,6 @@ export const COMMUNITY_LOG_SCOPE = 'community';
 
 /** How many days the community is made of. */
 const COMMUNITY_PERIOD_DAYS = 30;
-
-/** Milliseconds in a day. */
-const MS_PER_DAY = 86_400_000;
-
-/** Seconds in a day. */
-const SECONDS_PER_DAY = 86_400;
 
 /**
  * What a refresh of community data did: `fresh` when the cached entry is less than a day old,
@@ -88,7 +85,7 @@ export function isStale(fetchedAt: number, now: number): boolean {
  * @returns The start of the period (Unix s).
  */
 export function communityPeriodStartS(now: number): number {
-  return (Math.floor(now / MS_PER_DAY) - COMMUNITY_PERIOD_DAYS) * SECONDS_PER_DAY;
+  return periodStartS(now, COMMUNITY_PERIOD_DAYS);
 }
 
 /**
@@ -108,6 +105,30 @@ export function unavailableContext(error: AppError): LogContext {
 export type DecodedEntry<Value> =
   | { readonly kind: 'decoded'; readonly value: Value }
   | { readonly kind: 'unreadable'; readonly issue: string };
+
+/**
+ * Read the JSON of an entry back, checking all of it.
+ *
+ * @param payloadJson - The JSON that was stored.
+ * @param schema - The schema of the stored JSON.
+ * @returns The value, or `unreadable` with the path and the code of the first problem (never a
+ *   value of the JSON).
+ */
+export function decodeStoredJson<Value>(
+  payloadJson: string,
+  schema: z.ZodType<Value>,
+): DecodedEntry<Value> {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(payloadJson);
+  } catch {
+    return { kind: 'unreadable', issue: 'not_json' };
+  }
+  const parsed = schema.safeParse(payload);
+  return parsed.success
+    ? { kind: 'decoded', value: parsed.data }
+    : { kind: 'unreadable', issue: describeFirstIssue(parsed.error) };
+}
 
 /** A cached entry read back, with the time of its download. */
 export interface CachedValue<Value> {

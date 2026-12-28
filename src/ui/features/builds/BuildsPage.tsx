@@ -11,12 +11,12 @@
  */
 import type { TFunction } from 'i18next';
 import { Link } from '@tanstack/react-router';
-import { RotateCw, TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BUILDS_PERIOD_DAYS, POPULAR_ITEM_MIN_PICK_RATE } from '../../../core/builds/build-rules';
 import type { BuildsPageView, BuildView } from '../../../services/builds-page.service';
-import { Button } from '../../components/Button';
+import { LoadFailure } from '../../components/LoadFailure';
 import { LoadingGate, useMinimumLoading } from '../../components/LoadingGate';
 import { PageHeader } from '../../components/PageHeader';
 import { Panel } from '../../components/Panel';
@@ -67,26 +67,15 @@ export function BuildsQueryGate({ title, children }: BuildsQueryGateProps) {
     return (
       <>
         <PageHeader title={title} />
-        {/* A failed query explains its error; a page the cache rules gave no data for (which
+        <LoadFailure query={page} retryLabel={t('builds.retry')}>
+          {/* A failed query explains its error; a page the cache rules gave no data for (which
             should not happen, as the page does not wait for an account) says it could not load. */}
-        {page.data === undefined ? (
-          <StatusLine kind="error" error={page.error} />
-        ) : (
-          <StatusLine kind="alert" text={t('builds.error')} />
-        )}
-        <div className="mt-3">
-          <Button
-            look="subtle"
-            icon={RotateCw}
-            spinning={page.isFetching}
-            disabled={page.isFetching}
-            onClick={() => {
-              void page.refetch();
-            }}
-          >
-            {t('builds.retry')}
-          </Button>
-        </div>
+          {page.data === undefined ? (
+            <StatusLine kind="error" error={page.error} />
+          ) : (
+            <StatusLine kind="alert" text={t('builds.error')} />
+          )}
+        </LoadFailure>
       </>
     );
   }

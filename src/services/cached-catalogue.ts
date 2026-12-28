@@ -22,7 +22,6 @@
  * @packageDocumentation
  */
 import { z } from 'zod';
-import { ASSET_IMAGE_ORIGIN } from '../core/deadlock-api/assets.schema';
 import { errorLogContext, toAppError } from '../core/errors/app-error';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
@@ -47,15 +46,6 @@ export interface CacheTimes {
 function freshForAWeek(cached: CacheTimes, now: number): boolean {
   return cached.expiresAt > now;
 }
-
-/**
- * Schema of the image link of a cached entry: a link on the asset bucket, or none.
- *
- * The cache is written from a download that was already validated, but the links are checked again
- * against the bucket: the release Content Security Policy only lets the app load images from there,
- * so nothing a catalogue gives may point anywhere else, whatever the cache holds.
- */
-export const cachedImageUrlSchema = z.string().startsWith(ASSET_IMAGE_ORIGIN).nullable();
 
 /** What a catalogue reader needs, shared by all the catalogues of a service. */
 export interface CachedCatalogueDependencies {

@@ -45,13 +45,11 @@ import {
   hasShopPurchases,
   itemBoughtAtKey,
 } from '../core/analysis/review/review-values';
+import { SECONDS_PER_MINUTE } from '../core/time/durations';
 import type { ItemBenchmarkRead, ItemTiming } from './item-benchmark.service';
 import type { RecentMatch } from './metrics.repository';
 import { UNJUDGED, pointMatchesOf, pointRowOf, type ReviewPoint } from './review-row';
 import type { ResistanceItemView, ResistanceReview, ReviewMatch } from './review-view';
-
-/** How many seconds make a minute: the purchases are stored in seconds, the rows show minutes. */
-const SECONDS_PER_MINUTE = 60;
 
 /** A point of the tab, on last matches that carry their tier data. */
 type ResistancePoint = ReviewPoint<ReviewMatch>;

@@ -11,10 +11,7 @@
  */
 import { z } from 'zod';
 import { AppError } from '../errors/app-error';
-import { describeFirstIssue } from '../errors/first-issue';
-
-/** The body of the answer: a list of anything, each version being checked on its own. */
-const bodySchema = z.array(z.unknown());
+import { readRows } from './list-body';
 
 /** One version: a whole positive number. */
 const versionSchema = z.int().positive();
@@ -28,16 +25,7 @@ const versionSchema = z.int().positive();
  *   `<path>: <code>` of the first problem, never a value of the payload), or holds no version.
  */
 export function parseLatestClientVersion(body: unknown): number {
-  const elements = bodySchema.safeParse(body);
-  if (!elements.success) {
-    throw new AppError('invalid_payload', 'The game versions are invalid', {
-      context: { issue: describeFirstIssue(elements.error) },
-    });
-  }
-  const versions = elements.data.flatMap((element) => {
-    const version = versionSchema.safeParse(element);
-    return version.success ? [version.data] : [];
-  });
+  const versions = readRows(body, versionSchema, 'The game versions are invalid');
   if (versions.length === 0) {
     throw new AppError('invalid_payload', 'The game versions are invalid', {
       context: { issue: 'no version' },

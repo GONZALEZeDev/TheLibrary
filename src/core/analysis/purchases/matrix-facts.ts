@@ -24,7 +24,12 @@
 import { z } from 'zod';
 import type { ArchiveEnvelope } from '../../match-detail/archive-envelope';
 import { findTrackedPlayer } from '../../match-detail/pruning';
-import { AGGREGATE_SOURCE_NAMES, DAMAGE_STAT_TYPE } from '../damage-matrix';
+import {
+  addRightAligned,
+  AGGREGATE_SOURCE_NAMES,
+  DAMAGE_STAT_TYPE,
+  sourceTableSchema,
+} from '../damage-matrix';
 
 /** The stat type of the healing a dealer gave to a target, themselves included. */
 const HEALING_STAT_TYPE = 1;
@@ -81,9 +86,7 @@ const KIND_OF_AGGREGATE: Readonly<Record<string, keyof DamageByKind | undefined>
 /** The header of the matrix: its time grid and its source table, as two parallel lists. */
 const headerSchema = z.looseObject({
   sample_time_s: z.array(z.number().nonnegative()),
-  source_details: z
-    .looseObject({ stat_type: z.array(z.int()), source_name: z.array(z.string()) })
-    .refine((details) => details.stat_type.length === details.source_name.length),
+  source_details: sourceTableSchema,
 });
 
 /** One dealer, loosely: an odd source or target is skipped on its own (see {@link readRow}). */
@@ -110,19 +113,6 @@ const seriesSchema = z.array(z.number().nonnegative());
 function readRow(damage: unknown, sampleCount: number): readonly number[] | null {
   const read = seriesSchema.safeParse(damage);
   return read.success && read.data.length <= sampleCount ? read.data : null;
-}
-
-/**
- * Add a right-aligned series into a sum of the grid's length.
- *
- * @param sum - The running sum, as long as the grid; modified.
- * @param series - The series, as long as the grid or shorter (its leading zeros trimmed).
- */
-function addRightAligned(sum: number[], series: readonly number[]): void {
-  const offset = sum.length - series.length;
-  for (const [position, value] of series.entries()) {
-    sum[offset + position] = (sum[offset + position] ?? 0) + value;
-  }
 }
 
 /**

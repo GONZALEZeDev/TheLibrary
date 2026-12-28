@@ -15,8 +15,10 @@
  * @packageDocumentation
  */
 import { z } from 'zod';
-import { AppError } from '../errors/app-error';
-import { describeFirstIssue } from '../errors/first-issue';
+import { readRows } from './list-body';
+
+/** What the error says when an answer of the endpoint is not a list. */
+const INVALID_STATISTICS = 'The item statistics are invalid';
 
 /** The purchases of one item in one minute of the game, among the players of a cohort. */
 export interface ItemStatsRow {
@@ -39,9 +41,6 @@ const itemStatsRowSchema = z.looseObject({
   matches: z.int().nonnegative(),
 });
 
-/** The body of the answer: a list of anything, each row being validated on its own. */
-const itemStatsBodySchema = z.array(z.unknown());
-
 /**
  * Read the purchases of every item by minute out of deadlock-api's item statistics.
  *
@@ -53,22 +52,11 @@ const itemStatsBodySchema = z.array(z.unknown());
  *   `<path>: <code>` of the first problem, never a value of the payload).
  */
 export function parseItemStats(body: unknown): readonly ItemStatsRow[] {
-  const elements = itemStatsBodySchema.safeParse(body);
-  if (!elements.success) {
-    throw new AppError('invalid_payload', 'The item statistics are invalid', {
-      context: { issue: describeFirstIssue(elements.error) },
-    });
-  }
-  // Purchases by item, then by minute.
+  // Purchases by item, then by minute. A repeated (item, minute) pair is added up rather than kept
+  // once.
   const purchasesByItem = new Map<number, Map<number, number>>();
-  for (const element of elements.data) {
-    const row = itemStatsRowSchema.safeParse(element);
-    // A row that does not fit the schema is skipped, never reported: one odd row must not hide the
-    // others, and a repeated (item, minute) pair is added up rather than kept once.
-    if (!row.success) {
-      continue;
-    }
-    const { item_id: itemId, bucket: minute, matches: purchases } = row.data;
+  for (const row of readRows(body, itemStatsRowSchema, INVALID_STATISTICS)) {
+    const { item_id: itemId, bucket: minute, matches: purchases } = row;
     const purchasesByMinute = purchasesByItem.get(itemId) ?? new Map<number, number>();
     purchasesByMinute.set(minute, (purchasesByMinute.get(minute) ?? 0) + purchases);
     purchasesByItem.set(itemId, purchasesByMinute);
@@ -107,22 +95,9 @@ const itemPurchasesRowSchema = z.looseObject({
  *   {@link parseItemStats}.
  */
 export function parseItemPurchases(body: unknown): readonly ItemPurchases[] {
-  const elements = itemStatsBodySchema.safeParse(body);
-  if (!elements.success) {
-    throw new AppError('invalid_payload', 'The item statistics are invalid', {
-      context: { issue: describeFirstIssue(elements.error) },
-    });
-  }
   const matchesByItem = new Map<number, number>();
-  for (const element of elements.data) {
-    const row = itemPurchasesRowSchema.safeParse(element);
-    // A row that does not fit the schema is skipped, as in `parseItemStats`.
-    if (row.success) {
-      matchesByItem.set(
-        row.data.item_id,
-        (matchesByItem.get(row.data.item_id) ?? 0) + row.data.matches,
-      );
-    }
+  for (const row of readRows(body, itemPurchasesRowSchema, INVALID_STATISTICS)) {
+    matchesByItem.set(row.item_id, (matchesByItem.get(row.item_id) ?? 0) + row.matches);
   }
   return [...matchesByItem]
     .toSorted(([first], [second]) => first - second)
@@ -157,16 +132,9 @@ const itemImbuesRowSchema = z.looseObject({
  *   {@link parseItemStats}.
  */
 export function parseItemImbues(body: unknown): readonly ItemImbues[] {
-  const elements = itemStatsBodySchema.safeParse(body);
-  if (!elements.success) {
-    throw new AppError('invalid_payload', 'The item statistics are invalid', {
-      context: { issue: describeFirstIssue(elements.error) },
-    });
-  }
-  return elements.data.flatMap((element) => {
-    const row = itemImbuesRowSchema.safeParse(element);
-    return row.success
-      ? [{ itemId: row.data.item_id, abilityId: row.data.bucket, matches: row.data.matches }]
-      : [];
-  });
+  return readRows(body, itemImbuesRowSchema, INVALID_STATISTICS).map((row) => ({
+    itemId: row.item_id,
+    abilityId: row.bucket,
+    matches: row.matches,
+  }));
 }

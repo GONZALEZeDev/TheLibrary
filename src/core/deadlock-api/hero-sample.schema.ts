@@ -15,8 +15,7 @@
  */
 import { z } from 'zod';
 import type { HeroId } from '../domain/hero';
-import { AppError } from '../errors/app-error';
-import { describeFirstIssue } from '../errors/first-issue';
+import { readRows } from './list-body';
 
 /**
  * One row of the answer (only the fields the app uses). The object is loose: the many counters of
@@ -26,9 +25,6 @@ const heroSampleRowSchema = z.looseObject({
   hero_id: z.int(),
   matches: z.int().nonnegative(),
 });
-
-/** The body of the answer: a list of anything, each row being validated on its own. */
-const heroSampleBodySchema = z.array(z.unknown());
 
 /**
  * Read the sample size of a hero out of deadlock-api's hero statistics.
@@ -41,19 +37,6 @@ const heroSampleBodySchema = z.array(z.unknown());
  *   `<path>: <code>` of the first problem, never a value of the payload).
  */
 export function parseHeroSample(body: unknown, heroId: HeroId): number {
-  const rows = heroSampleBodySchema.safeParse(body);
-  if (!rows.success) {
-    throw new AppError('invalid_payload', 'The hero statistics are invalid', {
-      context: { issue: describeFirstIssue(rows.error) },
-    });
-  }
-  for (const element of rows.data) {
-    const row = heroSampleRowSchema.safeParse(element);
-    // A row that does not fit the schema is skipped, never reported: one odd row must not hide the
-    // row of the hero.
-    if (row.success && row.data.hero_id === heroId) {
-      return row.data.matches;
-    }
-  }
-  return 0;
+  const rows = readRows(body, heroSampleRowSchema, 'The hero statistics are invalid');
+  return rows.find((row) => row.hero_id === heroId)?.matches ?? 0;
 }

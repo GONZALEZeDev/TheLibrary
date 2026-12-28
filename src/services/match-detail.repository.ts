@@ -20,7 +20,6 @@ import { PROJECTION_VERSION } from '../core/analysis/registry';
 import type { AccountId } from '../core/domain/account';
 import { PAIGE_HERO_ID } from '../core/domain/hero';
 import { matchIdSchema, type MatchId, type MatchSummary } from '../core/domain/match';
-import { AppError } from '../core/errors/app-error';
 import { ARCHIVE_FORMAT, type ArchiveFormat } from '../core/match-detail/archive-envelope';
 import {
   ARCHIVED_GAME_MODE,
@@ -32,6 +31,7 @@ import {
   type DetailStatus,
 } from '../core/match-detail/detail-status';
 import type { Database, SqlValue } from '../ports/database.port';
+import { parseRow, runStatement } from './database-access';
 
 // The statuses the queries name. They are typed as `DetailStatus`, so a status the core does not
 // know is a compile error, and they are bound as parameters instead of being written in the SQL.
@@ -274,27 +274,6 @@ function matchCondition(params: SqlParams, accountId: AccountId, matchId: MatchI
   return `account_id = ${params.bind(accountId)} AND match_id = ${params.bind(matchId)}`;
 }
 
-/**
- * Validate a row read from the database.
- *
- * @param schema - Schema of the row.
- * @param row - The row.
- * @param message - What was being read, for the logs.
- * @returns The validated row.
- * @throws AppError of kind `storage` when the row does not match the schema.
- */
-function parseRow<T>(schema: z.ZodType<T>, row: unknown, message: string): T {
-  const parsed = schema.safeParse(row);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    // Only the field and the kind of problem are kept, never the stored value.
-    throw new AppError('storage', message, {
-      context: { field: issue?.path.map(String).join('.') ?? '', code: issue?.code ?? 'unknown' },
-    });
-  }
-  return parsed.data;
-}
-
 /** Reads and writes the detail columns of the `matches` table. */
 export class MatchDetailRepository {
   readonly #database: Database;
@@ -353,7 +332,7 @@ export class MatchDetailRepository {
     const sql = `SELECT detail_status, detail_attempts, detail_next_attempt_at, detail_last_error,
               archived_bytes, archive_format, hero_id, game_mode, match_mode, start_time
        FROM matches WHERE ${matchCondition(params, accountId, matchId)}`;
-    const rows = await this.#run(
+    const rows = await runStatement(
       () => this.#database.select(sql, params.values),
       'Could not read the detail state of a match',
     );
@@ -433,7 +412,7 @@ export class MatchDetailRepository {
            archived_bytes = ${params.bind(archivedBytes)},
            archive_format = ${params.bind(archiveFormat)}
        WHERE ${matchCondition(params, accountId, matchId)}`;
-    await this.#run(
+    await runStatement(
       () => this.#database.execute(sql, params.values),
       'Could not record an archived match',
     );
@@ -457,7 +436,7 @@ export class MatchDetailRepository {
            detail_next_attempt_at = ${params.bind(state.nextAttemptAt)},
            detail_last_error = ${params.bind(state.lastError)}
        WHERE ${matchCondition(params, accountId, matchId)}`;
-    await this.#run(
+    await runStatement(
       () => this.#database.execute(sql, params.values),
       'Could not save the detail state of a match',
     );
@@ -481,7 +460,7 @@ export class MatchDetailRepository {
        SET archive_format = ${params.bind(1)}
        WHERE ${matchCondition(params, accountId, matchId)}
          AND detail_status = ${params.bind(READY)}`;
-    await this.#run(
+    await runStatement(
       () => this.#database.execute(sql, params.values),
       'Could not record a refresh that failed for good',
     );
@@ -500,7 +479,7 @@ export class MatchDetailRepository {
     const sql = `UPDATE matches
        SET ${pendingAssignments(params)}
        WHERE ${matchCondition(params, accountId, matchId)}`;
-    await this.#run(
+    await runStatement(
       () => this.#database.execute(sql, params.values),
       'Could not reset the detail state of a match',
     );
@@ -526,7 +505,7 @@ export class MatchDetailRepository {
        WHERE ${matchCondition(params, accountId, matchId)}
          AND detail_status = ${params.bind(READY)}`;
     // The statement changes one row (the account and the match make the key) or none.
-    const changed = await this.#run(
+    const changed = await runStatement(
       () => this.#database.execute(sql, params.values),
       'Could not record an evicted archive',
     );
@@ -570,7 +549,7 @@ export class MatchDetailRepository {
        WHERE ${matchCondition(evictedParams, accountId, matchId)}
          AND detail_status = ${evictedParams.bind(READY)}
          AND start_time < ${evictedParams.bind(windowStart)}`;
-    const evicted = await this.#run(
+    const evicted = await runStatement(
       () => this.#database.execute(evictedSql, evictedParams.values),
       'Could not record an evicted archive',
     );
@@ -609,7 +588,7 @@ export class MatchDetailRepository {
        WHERE ${matchCondition(params, accountId, matchId)}
          AND detail_status = ${params.bind(READY)}
          AND start_time < ${params.bind(windowStart)}`;
-    const rows = await this.#run(
+    const rows = await runStatement(
       () => this.#database.select(sql, params.values),
       'Could not read the detail state of a match',
     );
@@ -641,7 +620,7 @@ export class MatchDetailRepository {
          AND detail_status = ${params.bind(READY)}
          AND start_time >= ${params.bind(windowStart)}`;
     // The statement changes one row (the account and the match make the key) or none.
-    const reset = await this.#run(
+    const reset = await runStatement(
       () => this.#database.execute(sql, params.values),
       'Could not reset the detail state of a match',
     );
@@ -669,7 +648,7 @@ export class MatchDetailRepository {
     const sql = `SELECT detail_status, COUNT(*) AS total FROM matches
        WHERE ${eligibleConditions(params, accountId, now, READY)}
        GROUP BY detail_status`;
-    const rows = await this.#run(
+    const rows = await runStatement(
       () => this.#database.select(sql, params.values),
       'Could not count the details',
     );
@@ -753,7 +732,7 @@ export class MatchDetailRepository {
            ORDER BY start_time DESC, match_id DESC
            LIMIT ${params.bind(protectedCount)})
        ORDER BY m.start_time ASC, m.match_id ASC`;
-    const rows = await this.#run(
+    const rows = await runStatement(
       () => this.#database.select(sql, params.values),
       'Could not read the archives to evict',
     );
@@ -777,7 +756,7 @@ export class MatchDetailRepository {
     const sql = `SELECT COALESCE(SUM(archived_bytes), 0) AS total FROM matches
        WHERE account_id = ${params.bind(accountId)}
          AND detail_status = ${params.bind(READY)}`;
-    const rows = await this.#run(
+    const rows = await runStatement(
       () => this.#database.select(sql, params.values),
       'Could not sum the archive sizes',
     );
@@ -799,7 +778,7 @@ export class MatchDetailRepository {
        WHERE account_id = ${params.bind(accountId)}
          AND detail_status = ${params.bind(READY)}
          AND archive_format = ${params.bind(ARCHIVE_FORMAT)}`;
-    const rows = await this.#run(
+    const rows = await runStatement(
       () => this.#database.select(sql, params.values),
       'Could not average the archive sizes',
     );
@@ -818,7 +797,7 @@ export class MatchDetailRepository {
     const sql = `SELECT match_id FROM matches
        WHERE account_id = ${params.bind(accountId)}
          AND detail_status = ${params.bind(READY)}`;
-    const rows = await this.#run(
+    const rows = await runStatement(
       () => this.#database.select(sql, params.values),
       'Could not read the archived matches',
     );
@@ -865,27 +844,12 @@ export class MatchDetailRepository {
          AND ${statusCondition(params)}
          ${skip()}
        ORDER BY start_time DESC, match_id DESC LIMIT 1`;
-    const rows = await this.#run(() => this.#database.select(sql, params.values), message);
+    const rows = await runStatement(() => this.#database.select(sql, params.values), message);
     const [row] = rows;
     if (row === undefined) {
       return null;
     }
     const next = parseRow(dueRowSchema, row, 'A stored detail state is invalid');
     return { matchId: next.match_id, attempts: next.detail_attempts };
-  }
-
-  /**
-   * Run a database call and wrap its failure in an `AppError` of kind `storage`.
-   *
-   * @param call - The database call.
-   * @param message - Description of the operation, for the logs.
-   * @returns The result of the call.
-   */
-  async #run<T>(call: () => Promise<T>, message: string): Promise<T> {
-    try {
-      return await call();
-    } catch (error) {
-      throw new AppError('storage', message, { cause: error });
-    }
   }
 }

@@ -19,8 +19,7 @@
  */
 import { z } from 'zod';
 import type { HeroAverage, ItemRate, ItemRates } from '../analysis/purchases/purchase-reference';
-import { AppError } from '../errors/app-error';
-import { describeFirstIssue } from '../errors/first-issue';
+import { readRows } from './list-body';
 
 /** One item row: the item, the bucket (the enemy hero when asked), the matches and the buy time. */
 const itemRowSchema = z.looseObject({
@@ -40,35 +39,6 @@ const heroRowSchema = z.looseObject({
   total_player_damage: z.number().nonnegative(),
   total_player_damage_taken: z.number().nonnegative(),
 });
-
-/** The body of an answer: a list of anything, each row being validated on its own. */
-const bodySchema = z.array(z.unknown());
-
-/**
- * Read the rows of an answer that must be a list.
- *
- * @param body - The parsed JSON body.
- * @param schema - The schema of one row.
- * @param what - What the answer is, for the error.
- * @returns The rows that fit the schema.
- * @throws AppError of kind `invalid_payload` when the body is not a list.
- */
-function readRows<Row>(body: unknown, schema: z.ZodType<Row>, what: string): Row[] {
-  const elements = bodySchema.safeParse(body);
-  if (!elements.success) {
-    throw new AppError('invalid_payload', `The ${what} are invalid`, {
-      context: { issue: describeFirstIssue(elements.error) },
-    });
-  }
-  const rows: Row[] = [];
-  for (const element of elements.data) {
-    const row = schema.safeParse(element);
-    if (row.success) {
-      rows.push(row.data);
-    }
-  }
-  return rows;
-}
 
 /**
  * Turn item rows of one set of matches into rates.
@@ -107,7 +77,7 @@ function ratesOf(
  * @throws AppError of kind `invalid_payload` when the body is not a list.
  */
 export function parseItemRates(body: unknown, matches: number): ItemRates {
-  return ratesOf(readRows(body, itemRowSchema, 'item rates'), matches, 0);
+  return ratesOf(readRows(body, itemRowSchema, 'The item rates are invalid'), matches, 0);
 }
 
 /**
@@ -119,7 +89,7 @@ export function parseItemRates(body: unknown, matches: number): ItemRates {
  * @throws AppError of kind `invalid_payload` when the body is not a list.
  */
 export function parseStyleRates(body: unknown, itemId: number): ItemRates {
-  const rows = readRows(body, itemRowSchema, 'item rates');
+  const rows = readRows(body, itemRowSchema, 'The item rates are invalid');
   const matches = rows.find((row) => row.item_id === itemId)?.matches ?? 0;
   return matches === 0 ? { matches, items: new Map() } : ratesOf(rows, matches, 0);
 }
@@ -141,7 +111,7 @@ export function parseCounterRates(
   minRate: number,
 ): ReadonlyMap<number, ItemRates> {
   const byHero = new Map<number, z.infer<typeof itemRowSchema>[]>();
-  for (const row of readRows(body, itemRowSchema, 'counter rates')) {
+  for (const row of readRows(body, itemRowSchema, 'The counter rates are invalid')) {
     // A row without a bucket is of no hero.
     if (row.bucket === undefined) {
       continue;
@@ -169,7 +139,7 @@ export function parseCounterRates(
  */
 export function parseHeroAverages(body: unknown): ReadonlyMap<number, HeroAverage> {
   const averages = new Map<number, HeroAverage>();
-  for (const row of readRows(body, heroRowSchema, 'hero statistics')) {
+  for (const row of readRows(body, heroRowSchema, 'The hero statistics are invalid')) {
     if (row.matches <= 0 || averages.has(row.hero_id)) {
       continue;
     }

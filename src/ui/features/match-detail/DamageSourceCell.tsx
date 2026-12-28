@@ -30,6 +30,9 @@ export type DamageSourceCellProps = Pick<DamageSourceRow, 'name' | 'kind' | 'ite
  */
 export const SOURCE_CELL = 'flex items-center gap-2.5 px-3 py-2';
 
+/** The other cells of a row of the damage tables: the rule at their left, and room around their figures. */
+export const FIGURE_CELL = 'border-l border-border px-3 py-2';
+
 /**
  * The word that says what a source is, beside its name.
  *

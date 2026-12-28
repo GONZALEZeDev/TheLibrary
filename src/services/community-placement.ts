@@ -22,6 +22,7 @@
  * @packageDocumentation
  */
 import { communitySpan, type Cohort, type DurationWindow } from '../core/analysis/cohort';
+import { MEDIAN_PERCENTILE } from '../core/analysis/insights/insights';
 import type {
   CommunitySource,
   CurveStat,
@@ -38,6 +39,7 @@ import {
 } from '../core/analysis/references';
 import { communityWindowKey } from '../core/analysis/registry';
 import { PERCENTILE_POINTS, placeInPercentiles } from '../core/analysis/statistics';
+import { SECONDS_PER_MINUTE } from '../core/time/durations';
 import type { CohortData, CohortRead } from './benchmark.service';
 import type { MetricValues } from './metrics.repository';
 
@@ -144,12 +146,6 @@ interface CurveReading {
   /** Where the player's rate stands on the community's. */
   readonly placement: CurvePlacement;
 }
-
-/** How many seconds make a minute: a stretch of the curve is in seconds, its rates are per minute. */
-const SECONDS_PER_MINUTE = 60;
-
-/** The percentile point of the median, the community's own figure for a metric placed among them. */
-const MEDIAN_PERCENTILE = 50;
 
 /** Where the median is in a percentile table: the index of its point in `PERCENTILE_POINTS`. */
 const MEDIAN_INDEX = PERCENTILE_POINTS.indexOf(MEDIAN_PERCENTILE);

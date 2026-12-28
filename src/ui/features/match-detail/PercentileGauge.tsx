@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 import { useTranslation } from 'react-i18next';
+import { clamp } from '../../../core/numbers/clamp';
 import { percentileSentence } from './analysis-format';
 
 /** Props of {@link PercentileGauge}. */
@@ -28,7 +29,7 @@ const BAR_END = 100;
 export function PercentileGauge({ percentile }: PercentileGaugeProps) {
   const { t } = useTranslation();
   // A place outside the bar would draw the mark outside the box: the data never gives one.
-  const position = Math.min(BAR_END, Math.max(BAR_START, percentile));
+  const position = clamp(percentile, BAR_START, BAR_END);
 
   return (
     <div

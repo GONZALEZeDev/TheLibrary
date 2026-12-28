@@ -19,6 +19,7 @@ import { phaseMetricKey } from '../../../core/analysis/metrics/phase.metric';
 import { PHASE_STATS, PHASES, type Phase, type PhaseStat } from '../../../core/analysis/phases';
 import type { Difference } from '../../../core/analysis/references';
 import { MATCH_METRICS } from '../../../core/analysis/registry';
+import { HIGHEST_PLACEMENT, LOWEST_PLACEMENT } from '../../../core/analysis/statistics';
 import { AppError } from '../../../core/errors/app-error';
 import { formatDuration } from '../../format/duration';
 
@@ -302,12 +303,6 @@ export function formatShareGap(gap: number, language: string, t: TFunction): str
   return formatDifference({ kind: 'absolute', amount: gap }, 'percent', language, t);
 }
 
-/** The lowest place the community data can give: below it, a value is under the first percentile. */
-const LOWEST_PERCENTILE = 1;
-
-/** The highest place the community data can give: above it, a value is over the 99th percentile. */
-const HIGHEST_PERCENTILE = 99;
-
 /**
  * Write a place among the community.
  *
@@ -319,11 +314,11 @@ const HIGHEST_PERCENTILE = 99;
  * @returns The text.
  */
 export function percentileText(percentile: number): string {
-  if (percentile <= LOWEST_PERCENTILE) {
-    return `< ${String(LOWEST_PERCENTILE)}`;
+  if (percentile <= LOWEST_PLACEMENT) {
+    return `< ${String(LOWEST_PLACEMENT)}`;
   }
-  if (percentile >= HIGHEST_PERCENTILE) {
-    return `> ${String(HIGHEST_PERCENTILE)}`;
+  if (percentile >= HIGHEST_PLACEMENT) {
+    return `> ${String(HIGHEST_PLACEMENT)}`;
   }
   return String(Math.round(percentile));
 }

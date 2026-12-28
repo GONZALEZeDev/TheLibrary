@@ -27,6 +27,15 @@ import { describeFirstIssue } from '../errors/first-issue';
 export const ASSET_IMAGE_ORIGIN = 'https://assets-bucket.deadlock-api.com/';
 
 /**
+ * Schema of a picture the app keeps: a link on the asset bucket, or none.
+ *
+ * What is kept was validated when it was downloaded, but the links are checked again when they are
+ * read back: the release Content Security Policy only lets the app load the pictures of the game from
+ * there, so nothing a catalogue gives may point anywhere else, whatever the cache holds.
+ */
+export const assetImageUrlSchema = z.string().startsWith(ASSET_IMAGE_ORIGIN).nullable();
+
+/**
  * Keep an image link only when it points into the asset bucket.
  *
  * The trailing slash of {@link ASSET_IMAGE_ORIGIN} makes the prefix check exact: a host that merely

@@ -15,6 +15,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ObjectiveKind } from '../../../../core/match-map/map-objectives';
 import type { TeamIdentity } from '../../../../core/match-map/team-identity';
+import { clamp } from '../../../../core/numbers/clamp';
 import { Button } from '../../../components/Button';
 import { formatGameTime } from '../analysis-format';
 import { GameIcon } from './GameIcon';
@@ -127,7 +128,7 @@ export interface PlaybackBarProps {
  * @returns The percentage, kept between 0 and 100.
  */
 function percentOf(timeS: number, durationS: number): string {
-  const ratio = durationS > 0 ? Math.min(Math.max(timeS / durationS, 0), 1) : 0;
+  const ratio = durationS > 0 ? clamp(timeS / durationS, 0, 1) : 0;
   return `${String(ratio * 100)}%`;
 }
 

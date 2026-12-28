@@ -12,8 +12,7 @@
  * @packageDocumentation
  */
 import { z } from 'zod';
-import { AppError } from '../errors/app-error';
-import { describeFirstIssue } from '../errors/first-issue';
+import { readRows } from './list-body';
 
 /** The matches of one build of a hero. */
 export interface HeroBuildStatsRow {
@@ -35,9 +34,6 @@ const heroBuildStatsRowSchema = z.looseObject({
   wins: z.int().nonnegative(),
 });
 
-/** The body of the answer: a list of anything, each row being validated on its own. */
-const heroBuildStatsBodySchema = z.array(z.unknown());
-
 /**
  * Read the matches and wins of every build out of deadlock-api's build statistics.
  *
@@ -49,21 +45,10 @@ const heroBuildStatsBodySchema = z.array(z.unknown());
  *   `<path>: <code>` of the first problem, never a value of the payload).
  */
 export function parseHeroBuildStats(body: unknown): readonly HeroBuildStatsRow[] {
-  const elements = heroBuildStatsBodySchema.safeParse(body);
-  if (!elements.success) {
-    throw new AppError('invalid_payload', 'The build statistics are invalid', {
-      context: { issue: describeFirstIssue(elements.error) },
-    });
-  }
   // Matches and wins by build, added up across the rows that repeat a build.
   const totals = new Map<number, { matches: number; wins: number }>();
-  for (const element of elements.data) {
-    const row = heroBuildStatsRowSchema.safeParse(element);
-    // A row that does not fit the schema is skipped: one odd row must not hide the others.
-    if (!row.success) {
-      continue;
-    }
-    const { hero_build_id: buildId, matches, wins } = row.data;
+  for (const row of readRows(body, heroBuildStatsRowSchema, 'The build statistics are invalid')) {
+    const { hero_build_id: buildId, matches, wins } = row;
     const total = totals.get(buildId) ?? { matches: 0, wins: 0 };
     totals.set(buildId, { matches: total.matches + matches, wins: total.wins + wins });
   }

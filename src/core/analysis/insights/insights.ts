@@ -16,6 +16,7 @@
  *
  * @packageDocumentation
  */
+import { clamp } from '../../numbers/clamp';
 import type { MetricKey } from '../metric';
 import {
   COMMUNITY_WEIGHT,
@@ -90,7 +91,7 @@ interface GroupedInsight {
 export const PERCENTILE_SCALE = 100;
 
 /** The percentile of the median: the placement that is neither good nor bad. */
-const MEDIAN_PERCENTILE = 50;
+export const MEDIAN_PERCENTILE = 50;
 
 /** The distance from the median to either end of the percentile scale, which `c` is divided by. */
 const PERCENTILE_HALF_RANGE = 50;
@@ -220,8 +221,7 @@ function evaluate(candidate: InsightCandidate, match: InsightMatch): GroupedInsi
   const community =
     percentile === null ? null : (percentile - MEDIAN_PERCENTILE) / PERCENTILE_HALF_RANGE;
   // The personal signal s: the oriented z-score, brought to the same scale and clamped to it.
-  const personal =
-    z === null ? null : Math.max(-SIGNAL_LIMIT, Math.min(SIGNAL_LIMIT, z / PERSONAL_Z_DIVISOR));
+  const personal = z === null ? null : clamp(z / PERSONAL_Z_DIVISOR, -SIGNAL_LIMIT, SIGNAL_LIMIT);
 
   const score = scoreOf(community, personal);
   if (score === null) {

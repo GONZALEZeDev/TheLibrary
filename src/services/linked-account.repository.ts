@@ -34,10 +34,11 @@ import {
 } from '../core/account/linked-account';
 import { parseAccountId, type AccountId } from '../core/domain/account';
 import { MAX_BADGE } from '../core/domain/rank';
-import { AppError, errorLogContext, toAppError } from '../core/errors/app-error';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Database, SqlRow } from '../ports/database.port';
 import type { Logger } from '../ports/logger.port';
+import { parseRow, runStatement } from './database-access';
+import { ListenerSet } from './listener-set';
 
 /** The `id` of the one row of the table (the table refuses any other). */
 const LINKED_ACCOUNT_ROW_ID = 1;
@@ -122,32 +123,10 @@ export interface LinkedAccountRank {
   readonly fetchedAt: number;
 }
 
-/**
- * Validate a row, read from the table or about to be written.
- *
- * @param schema - Schema of the row.
- * @param row - The row.
- * @param message - What is wrong, for the logs.
- * @returns The validated row.
- * @throws AppError of kind `storage` when the row does not match the schema. Its context holds the
- *   column and the kind of problem of the first issue, never the value.
- */
-function parseRow<T>(schema: z.ZodType<T>, row: unknown, message: string): T {
-  const parsed = schema.safeParse(row);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    throw new AppError('storage', message, {
-      context: { field: issue?.path.map(String).join('.') ?? '', code: issue?.code ?? 'unknown' },
-    });
-  }
-  return parsed.data;
-}
-
 /** Reads and writes the `linked_account` table. */
 export class LinkedAccountRepository implements AccountSource {
   readonly #database: Database;
-  readonly #logger: Logger;
-  readonly #listeners = new Set<() => void>();
+  readonly #listeners: ListenerSet;
 
   /**
    * @param database - The app database.
@@ -155,7 +134,7 @@ export class LinkedAccountRepository implements AccountSource {
    */
   constructor(database: Database, logger: Logger) {
     this.#database = database;
-    this.#logger = logger;
+    this.#listeners = new ListenerSet(logger, 'account', 'A listener of the linked account failed');
   }
 
   /**
@@ -258,7 +237,7 @@ export class LinkedAccountRepository implements AccountSource {
       },
       'The linked account is invalid',
     );
-    await this.#run(
+    await runStatement(
       () =>
         this.#database.execute(
           `INSERT INTO linked_account
@@ -287,7 +266,7 @@ export class LinkedAccountRepository implements AccountSource {
         ),
       'Could not save the linked account',
     );
-    this.#notify();
+    this.#listeners.notify();
   }
 
   /**
@@ -312,7 +291,7 @@ export class LinkedAccountRepository implements AccountSource {
       { rank_badge: badge, rank_fetched_at: fetchedAt },
       'The rank is invalid',
     );
-    await this.#run(
+    await runStatement(
       () =>
         this.#database.execute(UPDATE_RANK, [
           rank.rank_badge,
@@ -331,12 +310,12 @@ export class LinkedAccountRepository implements AccountSource {
    * @throws AppError of kind `storage` when the database fails; the listeners are not told then.
    */
   async clearLinkedAccount(): Promise<void> {
-    await this.#run(
+    await runStatement(
       () =>
         this.#database.execute('DELETE FROM linked_account WHERE id = $1', [LINKED_ACCOUNT_ROW_ID]),
       'Could not clear the linked account',
     );
-    this.#notify();
+    this.#listeners.notify();
   }
 
   /**
@@ -346,12 +325,7 @@ export class LinkedAccountRepository implements AccountSource {
    *   account again if it needs it.
    * @returns A function that unsubscribes the listener.
    */
-  readonly subscribe = (listener: () => void): (() => void) => {
-    this.#listeners.add(listener);
-    return () => {
-      this.#listeners.delete(listener);
-    };
-  };
+  readonly subscribe = (listener: () => void): (() => void) => this.#listeners.subscribe(listener);
 
   /**
    * Read the one row of the table, as the database returns it (not validated).
@@ -361,44 +335,10 @@ export class LinkedAccountRepository implements AccountSource {
    * @throws AppError of kind `storage` when the database fails.
    */
   async #readRow(sql: string): Promise<SqlRow | undefined> {
-    const rows = await this.#run(
+    const rows = await runStatement(
       () => this.#database.select(sql, [LINKED_ACCOUNT_ROW_ID]),
       'Could not read the linked account',
     );
     return rows[0];
-  }
-
-  /**
-   * Tell every listener that the linked account changed. A failing listener is logged and skipped:
-   * it must neither fail the write that is already saved nor keep the other listeners uninformed.
-   */
-  #notify(): void {
-    for (const listener of this.#listeners) {
-      try {
-        listener();
-      } catch (error) {
-        this.#logger.log(
-          'warn',
-          'account',
-          'A listener of the linked account failed',
-          errorLogContext(toAppError(error)),
-        );
-      }
-    }
-  }
-
-  /**
-   * Run a database call and wrap its failure in an `AppError` of kind `storage`.
-   *
-   * @param call - The database call.
-   * @param message - Description of the operation, for the logs.
-   * @returns The result of the call.
-   */
-  async #run<T>(call: () => Promise<T>, message: string): Promise<T> {
-    try {
-      return await call();
-    } catch (error) {
-      throw new AppError('storage', message, { cause: error });
-    }
   }
 }

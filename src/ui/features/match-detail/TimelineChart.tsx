@@ -18,6 +18,7 @@
 import type { TFunction } from 'i18next';
 import { useId, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { clamp } from '../../../core/numbers/clamp';
 import type { TimelineTabView } from '../../../services/match-timeline-view';
 import { Panel } from '../../components/Panel';
 import { formatGameTime } from './analysis-format';
@@ -302,8 +303,7 @@ export function TimelineChart({
   }));
 
   // The cursor stays inside the match: the scale keeps a time outside it at its nearer end.
-  const cursorX =
-    cursorS === null ? null : scales.x(Math.min(Math.max(cursorS, 0), view.durationS));
+  const cursorX = cursorS === null ? null : scales.x(clamp(cursorS, 0, view.durationS));
 
   /**
    * Turn a click on the picture into the moment it points at, through the scale of the chart.
@@ -318,7 +318,7 @@ export function TimelineChart({
     // The scale only goes from a time to a place, so invert it between the two ends of the match.
     const startX = scales.x(0);
     const endX = scales.x(view.durationS);
-    const ratio = Math.min(1, Math.max(0, (frameX - startX) / (endX - startX)));
+    const ratio = clamp((frameX - startX) / (endX - startX), 0, 1);
     onPickTime(Math.round(ratio * view.durationS));
   };
 

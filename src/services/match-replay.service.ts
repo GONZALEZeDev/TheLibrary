@@ -37,9 +37,8 @@ import { readMatchReplay, type MatchReplay } from '../core/match-map/match-repla
 import { teamIdentityOf, type TeamIdentity } from '../core/match-map/team-identity';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
-import { archivedAccountOf } from './analysis-subject';
 import type { ArchiveReaderService } from './archive-reader.service';
-import { readCatalogues, readOrReport } from './archive-tab-reading';
+import { readArchivedPart, readCatalogues } from './archive-tab-reading';
 import type { GameAssetService } from './game-asset.service';
 import type { HeroCatalogService } from './hero-catalog.service';
 import type { MatchDetailRepository } from './match-detail.repository';
@@ -285,26 +284,16 @@ export class MatchReplayService {
    *   error of the reading of the archive is a bug and is not hidden behind a state.
    */
   async getReplay(matchId: MatchId): Promise<ReplayView> {
-    // Only the archive is needed: no projection, so the replay is there before the analysis has run.
-    const accountId = await archivedAccountOf(this.#gateDeps, matchId);
-    if (accountId === null) {
-      return { kind: 'not_archived' };
-    }
-
-    const archive = await this.#reader.readArchive(accountId, matchId);
-    if (archive.kind === 'unreadable') {
-      // The reader told why; the detail view of the match explains the archive.
-      return { kind: 'unreadable' };
-    }
-    const replay = readOrReport(
-      this.#reports,
+    const found = await readArchivedPart(
+      { gate: this.#gateDeps, reader: this.#reader, reports: this.#reports },
       matchId,
       'The replay of a match could not be read',
-      () => readMatchReplay(archive.envelope),
+      readMatchReplay,
     );
-    if (replay === null) {
-      return { kind: 'unreadable' };
+    if (found.kind !== 'read') {
+      return found;
     }
+    const { part: replay } = found;
 
     // A team that is neither 0 nor 1 is a field that cannot be read, like any malformed one: the
     // same single warning, with no value of the payload. It is checked before the catalogues, so

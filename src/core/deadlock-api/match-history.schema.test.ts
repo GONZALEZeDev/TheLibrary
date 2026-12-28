@@ -124,7 +124,7 @@ describe('parseMatchHistory', () => {
 
     expect(history.matches.map((match) => match.matchId)).toEqual([1]);
     expect(history.invalidRows).toBe(3);
-    expect(history.firstIssue).toMatch(/^\[1\]\.hero_id: /);
+    expect(history.firstIssue).toBe('[1].hero_id: invalid_type');
   });
 
   it('drops a row that describes another player', () => {

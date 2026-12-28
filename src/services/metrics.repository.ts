@@ -21,12 +21,12 @@
  * @packageDocumentation
  */
 import { z } from 'zod';
-import { parseAccountId, type AccountId } from '../core/domain/account';
+import { type AccountId } from '../core/domain/account';
 import { matchIdSchema, type MatchId } from '../core/domain/match';
 import { MAX_BADGE, MIN_BADGE } from '../core/domain/rank';
-import { AppError } from '../core/errors/app-error';
 import type { DetailStatus } from '../core/match-detail/detail-status';
 import type { Database, SqlRow, SqlValue } from '../ports/database.port';
+import { parseAccountIds, parseRow, runStatement } from './database-access';
 
 /** The values of the metrics of one match, by metric key; `null` when the metric was not computed. */
 export type MetricValues = ReadonlyMap<string, number | null>;
@@ -143,34 +143,6 @@ const recentMatchRowSchema = previousMatchRowSchema.extend({ start_time: z.int()
 const totalRowSchema = z.object({ total: z.int().nonnegative() });
 
 /**
- * Schema of a row `listAccountIds` reads. It only tells a number from anything else: whether the
- * number is a Steam account id is `parseAccountId`'s to say, row by row, so that one damaged row is
- * skipped instead of failing the whole list.
- */
-const accountRowSchema = z.object({ account_id: z.int() });
-
-/**
- * Validate a row, read from the database or about to be written.
- *
- * @param schema - Schema of the row.
- * @param row - The row.
- * @param message - What is wrong, for the logs.
- * @returns The validated row.
- * @throws AppError of kind `storage` when the row does not match the schema. Its context holds the
- *   column and the kind of problem of the first issue, never the value.
- */
-function parseRow<T>(schema: z.ZodType<T>, row: unknown, message: string): T {
-  const parsed = schema.safeParse(row);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    throw new AppError('storage', message, {
-      context: { field: issue?.path.map(String).join('.') ?? '', code: issue?.code ?? 'unknown' },
-    });
-  }
-  return parsed.data;
-}
-
-/**
  * Read the match ids of rows that hold one in a `match_id` column, in the order of the rows.
  *
  * @param rows - The rows of a query.
@@ -254,7 +226,7 @@ export class MetricsRepository {
 
     // 1. The projection row goes first: from now on the match is not done, and it stays so until
     // step 4, however this save ends.
-    await this.#run(
+    await runStatement(
       () =>
         this.#database.execute(
           'DELETE FROM match_projections WHERE account_id = $1 AND match_id = $2',
@@ -263,7 +235,7 @@ export class MetricsRepository {
       'Could not delete the old projection of a match',
     );
     // 2. The old metrics of the match: a key that the new values do not hold must be gone.
-    await this.#run(
+    await runStatement(
       () =>
         this.#database.execute(
           'DELETE FROM match_metrics WHERE account_id = $1 AND match_id = $2',
@@ -281,7 +253,7 @@ export class MetricsRepository {
         const first = index * METRIC_COLUMNS.length;
         return `(${METRIC_COLUMNS.map((__, column) => `$${String(first + column + 1)}`).join(', ')})`;
       });
-      await this.#run(
+      await runStatement(
         () =>
           this.#database.execute(
             `INSERT INTO match_metrics (${METRIC_COLUMNS.join(', ')}) VALUES ${groups.join(', ')}
@@ -297,7 +269,7 @@ export class MetricsRepository {
       );
     }
     // 4. The projection row, last: it says that the metrics above are complete.
-    await this.#run(
+    await runStatement(
       () =>
         this.#database.execute(
           `INSERT INTO match_projections
@@ -340,7 +312,7 @@ export class MetricsRepository {
    * @throws AppError of kind `storage` when the database fails.
    */
   async forgetProjection(accountId: AccountId, matchId: MatchId): Promise<void> {
-    await this.#run(
+    await runStatement(
       () =>
         this.#database.execute(
           'DELETE FROM match_projections WHERE account_id = $1 AND match_id = $2',
@@ -362,7 +334,7 @@ export class MetricsRepository {
    * @throws AppError of kind `storage` when the database fails or returns an invalid row.
    */
   async listToProject(accountId: AccountId, version: number): Promise<readonly MatchId[]> {
-    const rows = await this.#run(
+    const rows = await runStatement(
       () =>
         this.#database.select(
           `SELECT m.match_id
@@ -417,7 +389,7 @@ export class MetricsRepository {
     version: number,
     limit: number,
   ): Promise<readonly MatchId[]> {
-    const matchRows = await this.#run(
+    const matchRows = await runStatement(
       () =>
         this.#database.select(
           `SELECT m.match_id
@@ -441,7 +413,7 @@ export class MetricsRepository {
     // out the matches that failed with this version, as `listPrevious` does, so that what is
     // projected is exactly what the habits are made of. `$3` and `$4` are used twice: the same
     // parameter, bound once.
-    const earlierRows = await this.#run(
+    const earlierRows = await runStatement(
       () =>
         this.#database.select(
           `SELECT w.match_id
@@ -475,7 +447,7 @@ export class MetricsRepository {
    * @throws AppError of kind `storage` when the database fails or returns an invalid row.
    */
   async getProjection(accountId: AccountId, matchId: MatchId): Promise<StoredProjection | null> {
-    const rows = await this.#run(
+    const rows = await runStatement(
       () =>
         this.#database.select(
           `SELECT p.projection_version, p.player_badge, p.has_leaver, p.failed, p.projected_at,
@@ -513,7 +485,7 @@ export class MetricsRepository {
    * @throws AppError of kind `storage` when the database fails or returns an invalid row.
    */
   async getValues(accountId: AccountId, matchId: MatchId): Promise<MetricValues> {
-    const rows = await this.#run(
+    const rows = await runStatement(
       () =>
         this.#database.select(
           `SELECT metric_key, value FROM match_metrics
@@ -557,7 +529,7 @@ export class MetricsRepository {
     if (!isUsableLimit(limit)) {
       return [];
     }
-    const matchRows = await this.#run(
+    const matchRows = await runStatement(
       () =>
         this.#database.select(
           `SELECT m.match_id, m.duration_s
@@ -611,7 +583,7 @@ export class MetricsRepository {
     if (!isUsableLimit(limit)) {
       return [];
     }
-    const matchRows = await this.#run(
+    const matchRows = await runStatement(
       () =>
         this.#database.select(
           `SELECT m.match_id, m.start_time, m.duration_s
@@ -651,12 +623,12 @@ export class MetricsRepository {
    * @throws AppError of kind `storage` when the database fails.
    */
   async deleteAccount(accountId: AccountId): Promise<void> {
-    await this.#run(
+    await runStatement(
       () =>
         this.#database.execute('DELETE FROM match_projections WHERE account_id = $1', [accountId]),
       'Could not delete the projections of the account',
     );
-    await this.#run(
+    await runStatement(
       () => this.#database.execute('DELETE FROM match_metrics WHERE account_id = $1', [accountId]),
       'Could not delete the metrics of the account',
     );
@@ -671,7 +643,7 @@ export class MetricsRepository {
    * @throws AppError of kind `storage` when the database fails or returns an unexpected row.
    */
   async countAccount(accountId: AccountId): Promise<number> {
-    const rows = await this.#run(
+    const rows = await runStatement(
       () =>
         this.#database.select(
           `SELECT (SELECT COUNT(*) FROM match_projections WHERE account_id = $1)
@@ -695,7 +667,7 @@ export class MetricsRepository {
    * @throws AppError of kind `storage` when the database fails.
    */
   async listAccountIds(): Promise<readonly AccountId[]> {
-    const rows = await this.#run(
+    const rows = await runStatement(
       () =>
         this.#database.select(
           `SELECT account_id FROM match_projections
@@ -705,15 +677,7 @@ export class MetricsRepository {
         ),
       'Could not list the accounts',
     );
-    const accountIds: AccountId[] = [];
-    for (const row of rows) {
-      const parsed = accountRowSchema.safeParse(row);
-      const accountId = parsed.success ? parseAccountId(parsed.data.account_id) : null;
-      if (accountId !== null) {
-        accountIds.push(accountId);
-      }
-    }
-    return accountIds;
+    return parseAccountIds(rows);
   }
 
   /**
@@ -737,7 +701,7 @@ export class MetricsRepository {
       return valuesByMatch;
     }
     const placeholders = matchIds.map((_, index) => `$${String(index + 2)}`);
-    const metricRows = await this.#run(
+    const metricRows = await runStatement(
       () =>
         this.#database.select(
           `SELECT match_id, metric_key, value FROM match_metrics
@@ -754,20 +718,5 @@ export class MetricsRepository {
       valuesByMatch.set(metric.match_id, values);
     }
     return valuesByMatch;
-  }
-
-  /**
-   * Run a database call and wrap its failure in an `AppError` of kind `storage`.
-   *
-   * @param call - The database call.
-   * @param message - Description of the operation, for the logs.
-   * @returns The result of the call.
-   */
-  async #run<T>(call: () => Promise<T>, message: string): Promise<T> {
-    try {
-      return await call();
-    } catch (error) {
-      throw new AppError('storage', message, { cause: error });
-    }
   }
 }

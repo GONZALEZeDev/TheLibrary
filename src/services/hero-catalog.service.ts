@@ -9,12 +9,13 @@
  * @packageDocumentation
  */
 import { z } from 'zod';
+import { assetImageUrlSchema } from '../core/deadlock-api/assets.schema';
 import { SIGNATURE_ABILITY_COUNT } from '../core/deadlock-api/heroes.schema';
 import type { Hero, HeroAsset } from '../core/domain/hero';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
 import type { ApiCacheRepository } from './api-cache.repository';
-import { cachedCatalogue, cachedImageUrlSchema } from './cached-catalogue';
+import { cachedCatalogue } from './cached-catalogue';
 import type { DeadlockApiService } from './deadlock-api.service';
 
 /**
@@ -43,8 +44,8 @@ const cachedHeroesSchema: z.ZodType<HeroAsset[]> = z
     z.object({
       id: z.int().positive(),
       name: z.string().min(1),
-      imageUrl: cachedImageUrlSchema,
-      minimapImageUrl: cachedImageUrlSchema,
+      imageUrl: assetImageUrlSchema,
+      minimapImageUrl: assetImageUrlSchema,
       loadout: cachedLoadoutSchema.nullable(),
     }),
   )

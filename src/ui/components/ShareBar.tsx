@@ -13,6 +13,7 @@
  *
  * @packageDocumentation
  */
+import { clamp } from '../../core/numbers/clamp';
 
 /** Props of {@link ShareBar}. */
 export interface ShareBarProps {
@@ -36,7 +37,7 @@ const BAR_END = 100;
  * @returns The percentage, with one decimal at most. A share outside the track is held to its ends.
  */
 function positionOf(share: number): string {
-  const percent = Math.min(BAR_END, Math.max(BAR_START, share * BAR_END));
+  const percent = clamp(share * BAR_END, BAR_START, BAR_END);
   return `${String(Math.round(percent * 10) / 10)}%`;
 }
 

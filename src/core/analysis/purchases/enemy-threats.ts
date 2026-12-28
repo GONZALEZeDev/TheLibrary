@@ -22,6 +22,7 @@
  *
  * @packageDocumentation
  */
+import { clamp } from '../../numbers/clamp';
 import type { MatchContext, PlayerContext } from '../match-context';
 import { statAt } from '../match-context';
 import { finalStat } from '../metric';
@@ -200,7 +201,7 @@ function lateShareOf(context: MatchContext, player: PlayerContext): number {
   if (total === null || atLateStart === null || total <= 0) {
     return 0;
   }
-  return Math.min(1, Math.max(0, (total - atLateStart) / total));
+  return clamp((total - atLateStart) / total, 0, 1);
 }
 
 /**

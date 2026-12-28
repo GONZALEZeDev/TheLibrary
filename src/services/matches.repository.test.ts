@@ -226,7 +226,7 @@ describe('MatchesRepository', () => {
       kind: 'storage',
       message: 'A stored match is invalid',
       // The error names the problem; the stored value stays out of the logs.
-      context: { issue: expect.not.stringContaining('corrupt-status') as unknown },
+      context: { field: 'detail_status', code: 'invalid_value' },
     });
   });
 

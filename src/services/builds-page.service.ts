@@ -44,13 +44,15 @@ import type { CatalogueItem } from '../core/deadlock-api/assets.schema';
 import { heroBuildSchema, type HeroBuild } from '../core/deadlock-api/hero-build.schema';
 import type { ItemTooltip } from '../core/deadlock-api/item-tooltip.schema';
 import { PAIGE_HERO_ID } from '../core/domain/hero';
-import { AppError, errorLogContext, toAppError } from '../core/errors/app-error';
+import { errorLogContext, toAppError } from '../core/errors/app-error';
 import type { Language } from '../core/settings/language';
+import { startOfUtcDay } from '../core/time/durations';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
 import type { ApiCacheRepository } from './api-cache.repository';
 import { cachedCatalogue, type CacheTimes } from './cached-catalogue';
-import type { AnalyticsFetch, DeadlockApiService } from './deadlock-api.service';
+import { fetchedValue } from './deadlock-api-community';
+import type { DeadlockApiService } from './deadlock-api.service';
 import type { GameAssetService, ItemDataStatus } from './game-asset.service';
 
 /** How many builds the page shows at most. */
@@ -67,9 +69,6 @@ export const MAX_BUILD_LOOKUPS = 10;
  * every match of the period, whatever its length.
  */
 const ANY_MATCH_LENGTH_S = 7000;
-
-/** One day, in milliseconds. */
-const DAY_MS = 86_400_000;
 
 /** A build with how much it was played in the period. */
 export interface RankedBuild extends HeroBuild {
@@ -228,23 +227,6 @@ const legacyCachedPageSchema: z.ZodType<BuildsPageData[]> = z.preprocess(
   cachedPageSchema,
 );
 
-/**
- * The value of a community request, or the error that fails the refresh when it was not sent.
- *
- * @param answer - What the request gave.
- * @param what - What was asked for, for the error message.
- * @returns The value.
- * @throws AppError of kind `rate_limited` when deadlock-api asked to pause or the budget is spent.
- */
-function valueOf<T>(answer: AnalyticsFetch<T>, what: string): T {
-  if (answer.kind !== 'fetched') {
-    throw new AppError('rate_limited', `Builds page: ${what} was not downloaded`, {
-      context: { reason: answer.kind },
-    });
-  }
-  return answer.value;
-}
-
 /** Provides the Builds page. */
 export class BuildsPageService {
   readonly #dependencies: Required<BuildsPageServiceDependencies>;
@@ -271,7 +253,7 @@ export class BuildsPageService {
         requiresAccount: false,
         // Fresh while it was downloaded during the current UTC day.
         isFresh: (cached: CacheTimes, current: number) =>
-          cached.fetchedAt >= Math.floor(current / DAY_MS) * DAY_MS,
+          cached.fetchedAt >= startOfUtcDay(current),
       },
     );
   }
@@ -360,11 +342,11 @@ export class BuildsPageService {
     const periodStartUnixS = buildsPeriodStart(now());
     // The community statistics first: one of them refused fails the refresh before any build is
     // looked up (see the module comment).
-    const stats = valueOf(
+    const stats = fetchedValue(
       await api.fetchHeroBuildStats(PAIGE_HERO_ID, periodStartUnixS),
-      'the build statistics',
+      'Builds page: the build statistics were not downloaded',
     );
-    const heroMatches = valueOf(
+    const heroMatches = fetchedValue(
       await api.fetchHeroSample({
         heroId: PAIGE_HERO_ID,
         sinceUnixS: periodStartUnixS,
@@ -372,11 +354,11 @@ export class BuildsPageService {
         maxDurationS: ANY_MATCH_LENGTH_S,
         badge: null,
       }),
-      'the matches of the hero',
+      'Builds page: the matches of the hero were not downloaded',
     );
-    const purchases = valueOf(
+    const purchases = fetchedValue(
       await api.fetchPopularItems(PAIGE_HERO_ID, periodStartUnixS),
-      'the item purchases',
+      'Builds page: the item purchases were not downloaded',
     );
     const found: (HeroBuild & { readonly matches: number; readonly wins: number })[] = [];
     // The most played builds first; a build deadlock-api no longer holds is skipped.
@@ -395,9 +377,9 @@ export class BuildsPageService {
       this.#authorNames(found),
       this.#detail('the imbued abilities', [], async () =>
         popularImbueShares(
-          valueOf(
+          fetchedValue(
             await api.fetchItemImbues(PAIGE_HERO_ID, periodStartUnixS),
-            'the imbued abilities',
+            'Builds page: the imbued abilities were not downloaded',
           ),
           popular,
         ),

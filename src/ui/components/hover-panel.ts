@@ -12,6 +12,7 @@
  * @packageDocumentation
  */
 import { useLayoutEffect, useReducer, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { clamp } from '../../core/numbers/clamp';
 
 /** Which edge of the wrapper the panel is anchored to. */
 export type PanelPlacement = 'start' | 'end';
@@ -31,18 +32,6 @@ export interface ScreenBox {
 export interface ScreenSize {
   readonly width: number;
   readonly height: number;
-}
-
-/**
- * Keep a position inside a range, the start winning when the range is too small.
- *
- * @param value - The position wanted.
- * @param min - The lowest position allowed.
- * @param max - The highest position allowed.
- * @returns The position, moved into the range.
- */
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(value, max));
 }
 
 /**

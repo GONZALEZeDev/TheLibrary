@@ -12,19 +12,11 @@
  */
 import { z } from 'zod';
 import { AppError } from '../errors/app-error';
-import { ASSET_IMAGE_ORIGIN, firstAssetImageUrl } from './assets.schema';
+import { assetImageUrlSchema, firstAssetImageUrl } from './assets.schema';
+import { SIGNATURE_SLOTS, looseMapSchema } from './heroes.schema';
 
 /** The endpoint named in the errors and the log lines: a template, never an id. */
 const ENDPOINT = '/v1/assets/heroes/{hero_id}';
-
-/** The slots of the four signature abilities in the hero's `items`, in order (the ultimate last). */
-const SIGNATURE_SLOTS = ['signature1', 'signature2', 'signature3', 'signature4'] as const;
-
-/**
- * A map the page reads key by key (`images`, `colors`…). A value that is not such a map reads as
- * absent: these fields decorate the page and must not cost the hero its stats.
- */
-const looseMapSchema = z.record(z.string(), z.unknown()).optional().catch(undefined);
 
 /** A stat of `starting_stats`: its value, with fields the app does not read. */
 const startingStatSchema = z.object({ value: z.number() });
@@ -52,9 +44,6 @@ const heroEntrySchema = z.object({
   shop_stat_display: z.object({ weapon_stats_display: looseMapSchema }).optional().catch(undefined),
 });
 
-/** A picture the page may show: on the asset bucket, the only image origin of a download. */
-const imageUrlSchema = z.string().startsWith(ASSET_IMAGE_ORIGIN).nullable();
-
 /**
  * Schema of a kept hero. It is the shape {@link parseHeroDetail} gives, and the cache of the hero
  * page checks it again on every read, so a cached hero whose pictures point elsewhere, say, counts
@@ -68,13 +57,13 @@ export const heroDetailSchema = z.object({
   /** The reference colour of the hero, e.g. `#258F63`. */
   styleColor: z.string().regex(/^#[0-9a-f]{6}$/i),
   /** The stylised name (an SVG). */
-  nameImageUrl: imageUrlSchema,
+  nameImageUrl: assetImageUrlSchema,
   /** The backdrop of the hero's selection screen. */
-  backgroundImageUrl: imageUrlSchema,
+  backgroundImageUrl: assetImageUrlSchema,
   /** The bust of the hero card. */
-  cardImageUrl: imageUrlSchema,
+  cardImageUrl: assetImageUrlSchema,
   /** The picture of the weapon. */
-  weaponImageUrl: imageUrlSchema,
+  weaponImageUrl: assetImageUrlSchema,
   /** The base stats by key of `starting_stats` (`max_health`, `sprint_speed`…). */
   startingStats: z.record(z.string(), z.number()),
   /** What each level adds, by modifier (`MODIFIER_VALUE_BASE_HEALTH_FROM_LEVEL`…). */

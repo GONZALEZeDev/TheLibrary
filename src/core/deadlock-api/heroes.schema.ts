@@ -17,7 +17,7 @@ import { firstAssetImageUrl } from './assets.schema';
  * reader checks the one it needs. A value that is not such a map reads as absent, because these
  * fields only decorate a hero and must never cost it its place in the catalogue.
  */
-const looseMapSchema = z.record(z.string(), z.unknown()).optional().catch(undefined);
+export const looseMapSchema = z.record(z.string(), z.unknown()).optional().catch(undefined);
 
 /** One hero of the catalogue, as deadlock-api returns it (only the fields the app uses). */
 const catalogueHeroSchema = z.object({
@@ -51,7 +51,7 @@ function isPlayable(hero: CatalogueHero): boolean {
 }
 
 /** The slots of the four signature abilities in the hero's `items`, in order (the ultimate last). */
-const SIGNATURE_SLOTS = ['signature1', 'signature2', 'signature3', 'signature4'] as const;
+export const SIGNATURE_SLOTS = ['signature1', 'signature2', 'signature3', 'signature4'] as const;
 
 /**
  * The number of signature abilities of a hero's loadout: a loadout this module reads always has

@@ -6,8 +6,8 @@
  * @packageDocumentation
  */
 import { z } from 'zod';
-import { AppError } from '../core/errors/app-error';
 import type { Database } from '../ports/database.port';
+import { runStatement } from './database-access';
 
 /** A cached response. Times are Unix ms. */
 export interface CacheEntry {
@@ -68,15 +68,14 @@ export class ApiCacheRepository {
    * @throws AppError of kind `storage` when the database fails.
    */
   async get(key: string): Promise<CacheEntry | null> {
-    let rows;
-    try {
-      rows = await this.#database.select(
-        'SELECT payload_json, fetched_at, expires_at FROM api_cache WHERE cache_key = $1',
-        [key],
-      );
-    } catch (error) {
-      throw new AppError('storage', 'Could not read the API cache', { cause: error });
-    }
+    const rows = await runStatement(
+      () =>
+        this.#database.select(
+          'SELECT payload_json, fetched_at, expires_at FROM api_cache WHERE cache_key = $1',
+          [key],
+        ),
+      'Could not read the API cache',
+    );
     const row = rowSchema.safeParse(rows[0]);
     return row.success
       ? {
@@ -95,16 +94,16 @@ export class ApiCacheRepository {
    * @throws AppError of kind `storage` when the database fails.
    */
   async put(key: string, entry: CacheEntry): Promise<void> {
-    try {
-      await this.#database.execute(
-        `INSERT INTO api_cache (cache_key, payload_json, fetched_at, expires_at) VALUES ($1, $2, $3, $4)
+    await runStatement(
+      () =>
+        this.#database.execute(
+          `INSERT INTO api_cache (cache_key, payload_json, fetched_at, expires_at) VALUES ($1, $2, $3, $4)
          ON CONFLICT (cache_key) DO UPDATE SET payload_json = excluded.payload_json,
            fetched_at = excluded.fetched_at, expires_at = excluded.expires_at`,
-        [key, entry.payloadJson, entry.fetchedAt, entry.expiresAt],
-      );
-    } catch (error) {
-      throw new AppError('storage', 'Could not save the API cache', { cause: error });
-    }
+          [key, entry.payloadJson, entry.fetchedAt, entry.expiresAt],
+        ),
+      'Could not save the API cache',
+    );
   }
 
   /**
@@ -119,13 +118,13 @@ export class ApiCacheRepository {
    * @throws AppError of kind `storage` when the database fails.
    */
   async deleteOlderThan(prefix: string, before: number): Promise<void> {
-    try {
-      await this.#database.execute(
-        `DELETE FROM api_cache WHERE cache_key LIKE $1 ESCAPE '${LIKE_ESCAPE}' AND fetched_at < $2`,
-        [startsWithPattern(prefix), before],
-      );
-    } catch (error) {
-      throw new AppError('storage', 'Could not delete from the API cache', { cause: error });
-    }
+    await runStatement(
+      () =>
+        this.#database.execute(
+          `DELETE FROM api_cache WHERE cache_key LIKE $1 ESCAPE '${LIKE_ESCAPE}' AND fetched_at < $2`,
+          [startsWithPattern(prefix), before],
+        ),
+      'Could not delete from the API cache',
+    );
   }
 }

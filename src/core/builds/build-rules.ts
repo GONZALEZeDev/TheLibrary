@@ -10,6 +10,7 @@
 import type { CatalogueItem, ItemSlot } from '../deadlock-api/assets.schema';
 import type { HeroBuildCategory } from '../deadlock-api/hero-build.schema';
 import type { ItemImbues, ItemPurchases } from '../deadlock-api/item-stats.schema';
+import { periodStartS } from '../time/durations';
 
 /** How many days of matches the tab looks at: the builds and items popular right now. */
 export const BUILDS_PERIOD_DAYS = 7;
@@ -19,12 +20,6 @@ export const POPULAR_ITEM_MIN_PICK_RATE = 0.3;
 
 /** How many items the summary of a collapsed build shows at most: a full late-game inventory. */
 export const ENDGAME_INVENTORY_SIZE = 12;
-
-/** One day, in milliseconds. */
-const DAY_MS = 86_400_000;
-
-/** One day, in seconds. */
-const DAY_S = 86_400;
 
 /**
  * The start of the period the tab covers.
@@ -37,7 +32,7 @@ const DAY_S = 86_400;
  *   seconds.
  */
 export function buildsPeriodStart(nowMs: number): number {
-  return Math.floor(nowMs / DAY_MS) * DAY_S - BUILDS_PERIOD_DAYS * DAY_S;
+  return periodStartS(nowMs, BUILDS_PERIOD_DAYS);
 }
 
 /** How popular one item is among the matches of the hero. */

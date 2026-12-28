@@ -13,8 +13,7 @@
 import { z } from 'zod';
 import type { ItemPurchasesAgainst } from '../counters/counter-stats';
 import type { HeroId } from '../domain/hero';
-import { AppError } from '../errors/app-error';
-import { describeFirstIssue } from '../errors/first-issue';
+import { readRows } from './list-body';
 
 /** One row of the matchups (only the fields the app uses). */
 const matchupRowSchema = z.looseObject({
@@ -30,32 +29,6 @@ const purchaseRowSchema = z.looseObject({
   matches: z.int().nonnegative(),
 });
 
-/** The body of an answer: a list of anything, each row being validated on its own. */
-const bodySchema = z.array(z.unknown());
-
-/**
- * Read the rows of an answer that must be a list.
- *
- * @param body - The parsed JSON body.
- * @param schema - The schema of one row.
- * @param what - What the answer is, for the error.
- * @returns The rows that fit the schema.
- * @throws AppError of kind `invalid_payload` when the body is not a list (the context `issue` is
- *   `<path>: <code>` of the first problem, never a value of the payload).
- */
-function readRows<Row>(body: unknown, schema: z.ZodType<Row>, what: string): Row[] {
-  const elements = bodySchema.safeParse(body);
-  if (!elements.success) {
-    throw new AppError('invalid_payload', `The ${what} are invalid`, {
-      context: { issue: describeFirstIssue(elements.error) },
-    });
-  }
-  return elements.data.flatMap((element) => {
-    const row = schema.safeParse(element);
-    return row.success ? [row.data] : [];
-  });
-}
-
 /**
  * Read how many matches a hero played against each other hero.
  *
@@ -66,7 +39,7 @@ function readRows<Row>(body: unknown, schema: z.ZodType<Row>, what: string): Row
  */
 export function parseMatchesAgainst(body: unknown, heroId: HeroId): ReadonlyMap<number, number> {
   return new Map(
-    readRows(body, matchupRowSchema, 'matchups')
+    readRows(body, matchupRowSchema, 'The matchups are invalid')
       .filter((row) => row.hero_id === heroId)
       .map((row) => [row.enemy_hero_id, row.matches_played]),
   );
@@ -80,9 +53,11 @@ export function parseMatchesAgainst(body: unknown, heroId: HeroId): ReadonlyMap<
  * @throws AppError of kind `invalid_payload` when the body is not a list.
  */
 export function parsePurchasesAgainst(body: unknown): readonly ItemPurchasesAgainst[] {
-  return readRows(body, purchaseRowSchema, 'purchases by enemy hero').map((row) => ({
-    enemyHeroId: row.bucket,
-    itemId: row.item_id,
-    matches: row.matches,
-  }));
+  return readRows(body, purchaseRowSchema, 'The purchases by enemy hero are invalid').map(
+    (row) => ({
+      enemyHeroId: row.bucket,
+      itemId: row.item_id,
+      matches: row.matches,
+    }),
+  );
 }

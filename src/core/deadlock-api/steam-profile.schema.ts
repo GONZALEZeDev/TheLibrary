@@ -12,8 +12,7 @@
 import { z } from 'zod';
 import { avatarHashFromUrl, normalisePersonaName } from '../account/linked-account';
 import type { AccountId } from '../domain/account';
-import { AppError } from '../errors/app-error';
-import { describeFirstIssue } from '../errors/first-issue';
+import { readRows } from './list-body';
 
 /** The Steam profile of a player, reduced to what the interface shows. */
 export interface SteamProfile {
@@ -39,11 +38,11 @@ const steamProfileRowSchema = z.looseObject({
   avatarfull: z.string().nullish(),
 });
 
+/** What the error says when the answer is not a list. */
+const INVALID_PROFILES = 'The Steam profiles are invalid';
+
 /** One validated element of the answer. */
 type SteamProfileRow = z.infer<typeof steamProfileRowSchema>;
-
-/** The body of the answer: a list of anything, each element being validated on its own. */
-const steamProfilesSchema = z.array(z.unknown());
 
 /**
  * Read the profile of one account out of deadlock-api's answer.
@@ -55,21 +54,10 @@ const steamProfilesSchema = z.array(z.unknown());
  *   `<path>: <code>` of the first problem, never a value of the payload).
  */
 export function parseSteamProfiles(body: unknown, accountId: AccountId): SteamProfile | null {
-  const profiles = steamProfilesSchema.safeParse(body);
-  if (!profiles.success) {
-    throw new AppError('invalid_payload', 'The Steam profiles are invalid', {
-      context: { issue: describeFirstIssue(profiles.error) },
-    });
-  }
-  for (const element of profiles.data) {
-    const row = steamProfileRowSchema.safeParse(element);
-    // An element that does not fit the schema is skipped, never reported: one odd profile must not
-    // hide the others, and the profile is cosmetic.
-    if (row.success && row.data.account_id === accountId) {
-      return toSteamProfile(row.data);
-    }
-  }
-  return null;
+  const profile = readRows(body, steamProfileRowSchema, INVALID_PROFILES).find(
+    (row) => row.account_id === accountId,
+  );
+  return profile === undefined ? null : toSteamProfile(profile);
 }
 
 /**
@@ -83,22 +71,11 @@ export function parseSteamProfiles(body: unknown, accountId: AccountId): SteamPr
  *   `<path>: <code>` of the first problem, never a value of the payload).
  */
 export function parsePersonaNames(body: unknown): ReadonlyMap<number, string> {
-  const profiles = steamProfilesSchema.safeParse(body);
-  if (!profiles.success) {
-    throw new AppError('invalid_payload', 'The Steam profiles are invalid', {
-      context: { issue: describeFirstIssue(profiles.error) },
-    });
-  }
   const names = new Map<number, string>();
-  for (const element of profiles.data) {
-    const row = steamProfileRowSchema.safeParse(element);
-    // An element that does not fit the schema is skipped, as for a single profile.
-    const name =
-      row.success && row.data.personaname !== undefined && row.data.personaname !== null
-        ? normalisePersonaName(row.data.personaname)
-        : null;
-    if (row.success && name !== null) {
-      names.set(row.data.account_id, name);
+  for (const row of readRows(body, steamProfileRowSchema, INVALID_PROFILES)) {
+    const name = normalisePersonaName(row.personaname ?? '');
+    if (name !== null) {
+      names.set(row.account_id, name);
     }
   }
   return names;

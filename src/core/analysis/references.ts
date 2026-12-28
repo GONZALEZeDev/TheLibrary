@@ -16,6 +16,8 @@
  * @packageDocumentation
  */
 import type { CurvePoint } from '../deadlock-api/performance-curve.schema';
+import { clamp } from '../numbers/clamp';
+import { SECONDS_PER_MINUTE } from '../time/durations';
 import {
   CURVE_ABOVE_Z,
   CURVE_WELL_Z,
@@ -24,21 +26,13 @@ import {
 } from './insights/thresholds';
 import type { CurveStat } from './metric';
 import {
+  HIGHEST_PLACEMENT,
   interpolate,
+  LOWEST_PLACEMENT,
   median,
   medianAbsoluteDeviation,
   normalCdf,
-  PERCENTILE_POINTS,
 } from './statistics';
-
-/** How many seconds make a minute: the curve is read in seconds, its rates are per minute. */
-const SECONDS_PER_MINUTE = 60;
-
-/** The lowest placement on the curve: the same bound as a placement among community percentiles. */
-const LOWEST_PERCENTILE = Math.min(...PERCENTILE_POINTS);
-
-/** The highest placement on the curve: the same bound as a placement among community percentiles. */
-const HIGHEST_PERCENTILE = Math.max(...PERCENTILE_POINTS);
 
 /**
  * The point every cumulative counter starts from: nothing was earned at the start of the match, so
@@ -342,7 +336,7 @@ export function placeOnCurve(playerRate: number, community: CurveRate): CurvePla
   const z = (playerRate - community.rate) / community.sigma;
   return {
     z,
-    percentile: Math.min(HIGHEST_PERCENTILE, Math.max(LOWEST_PERCENTILE, 100 * normalCdf(z))),
+    percentile: clamp(100 * normalCdf(z), LOWEST_PLACEMENT, HIGHEST_PLACEMENT),
     label: curveLabel(z),
   };
 }

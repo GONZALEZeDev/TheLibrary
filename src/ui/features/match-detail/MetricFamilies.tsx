@@ -19,6 +19,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DURATION_WINDOWS, type DurationWindow } from '../../../core/analysis/cohort';
 import { RANK_TIER_NAMES } from '../../../core/domain/rank';
+import { SECONDS_PER_MINUTE } from '../../../core/time/durations';
 import type { FamilyView, MetricRowView } from '../../../services/analysis-view';
 import type { CommunityState } from '../../../services/community-placement';
 import { PANEL_CLASSES } from '../../components/Panel';
@@ -43,9 +44,6 @@ export interface MetricFamiliesProps {
   /** Whether the community data is being downloaded now: a comparison that is missing is coming. */
   readonly communityLoading: boolean;
 }
-
-/** How many seconds make a minute. */
-const SECONDS_PER_MINUTE = 60;
 
 /**
  * The look of a row: the arrow, the name, the value, the place among the community and the gap with

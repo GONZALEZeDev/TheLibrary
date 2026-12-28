@@ -49,9 +49,8 @@ import { isDetailEligible } from '../core/match-detail/detail-status';
 import { readTrackedItems, type ItemEntry } from '../core/match-detail/tracked-items';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
-import { archivedAccountOf } from './analysis-subject';
 import type { ArchiveReaderService } from './archive-reader.service';
-import { readCatalogues, readOrReport } from './archive-tab-reading';
+import { readArchivedPart, readCatalogues } from './archive-tab-reading';
 import type { GameAssetService, ItemCatalogue } from './game-asset.service';
 import type { HeroCatalogService } from './hero-catalog.service';
 import type { MatchDetailRepository } from './match-detail.repository';
@@ -348,26 +347,16 @@ export class MatchTimelineService {
    *   is not hidden behind a state.
    */
   async getTimelineTab(matchId: MatchId): Promise<TimelineTabView> {
-    // Only the archive is needed: no projection, so the tab is there before the analysis has run.
-    const accountId = await archivedAccountOf(this.#gateDeps, matchId);
-    if (accountId === null) {
-      return { kind: 'not_archived' };
-    }
-
-    const archive = await this.#reader.readArchive(accountId, matchId);
-    if (archive.kind === 'unreadable') {
-      // The reader told why; the detail view of the match explains the archive.
-      return { kind: 'unreadable' };
-    }
-    const read = readOrReport(
-      this.#reports,
+    const found = await readArchivedPart(
+      { gate: this.#gateDeps, reader: this.#reader, reports: this.#reports },
       matchId,
       'The timeline of a match could not be read',
-      () => readArchiveTimeline(archive.envelope),
+      readArchiveTimeline,
     );
-    if (read === null) {
-      return { kind: 'unreadable' };
+    if (found.kind !== 'read') {
+      return found;
     }
+    const { accountId, part: read } = found;
     const positions = await this.#positionsOf(accountId, matchId, read.judged.positionsKnown);
 
     // The catalogues are read last: a match that cannot be shown downloads nothing for them.

@@ -49,7 +49,7 @@ import {
   INSIGHT_STYLE,
   NO_VALUE,
 } from './analysis-format';
-import { DamageSourceCell, SOURCE_CELL } from './DamageSourceCell';
+import { DamageSourceCell, FIGURE_CELL, SOURCE_CELL } from './DamageSourceCell';
 import { EvidencePanel } from './EvidencePanel';
 import type { AbilityOrderView } from '../../../services/match-breakdown-view';
 import { AbilityOrderGrid } from '../builds/AbilityOrderGrid';
@@ -79,9 +79,6 @@ const FLAG_STYLE = { above: INSIGHT_STYLE.strength, below: INSIGHT_STYLE.weaknes
 
 /** The columns of the header and of every row. */
 const GRID = 'grid grid-cols-[minmax(0,1fr)_minmax(0,11rem)_5rem_minmax(0,9.5rem)]';
-
-/** The other cells of a row: the rule at their left, and the room around their figures. */
-const FIGURE_CELL = 'border-l border-border px-3 py-2';
 
 /** How strongly a figure of a row stands out. */
 type Emphasis = 'strong' | 'normal' | 'muted';

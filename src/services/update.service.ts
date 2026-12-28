@@ -20,6 +20,7 @@
 import { AppError, errorLogContext, toAppError } from '../core/errors/app-error';
 import type { Logger } from '../ports/logger.port';
 import type { AvailableUpdate, InstallProgress, UpdateGateway } from '../ports/update-gateway.port';
+import { ListenerSet } from './listener-set';
 
 // The interface reads these types through the service, never from the port.
 export type { AvailableUpdate, InstallProgress };
@@ -38,7 +39,7 @@ export class UpdateService {
   /** The newer version the interface offers, `null` when there is none or the player put it off. */
   #offered: AvailableUpdate | null = null;
   /** Called whenever {@link UpdateService.getOffered} changes. */
-  readonly #listeners = new Set<() => void>();
+  readonly #listeners: ListenerSet;
 
   /**
    * @param gateway - The update gateway, `null` where updates do not exist.
@@ -47,6 +48,7 @@ export class UpdateService {
   constructor(gateway: UpdateGateway | null, logger: Logger) {
     this.#gateway = gateway;
     this.#logger = logger;
+    this.#listeners = new ListenerSet(logger, LOG_SCOPE, 'A listener of the updates failed');
   }
 
   /**
@@ -108,12 +110,7 @@ export class UpdateService {
    * @param listener - Called after each change.
    * @returns A function that stops the calls.
    */
-  readonly subscribe = (listener: () => void): (() => void) => {
-    this.#listeners.add(listener);
-    return () => {
-      this.#listeners.delete(listener);
-    };
-  };
+  readonly subscribe = (listener: () => void): (() => void) => this.#listeners.subscribe(listener);
 
   /**
    * Withdraw the offered update: the player chose "Later". A later check offers it again.
@@ -174,7 +171,7 @@ export class UpdateService {
    */
   #setOffered(update: AvailableUpdate | null): void {
     this.#offered = update;
-    for (const listener of this.#listeners) listener();
+    this.#listeners.notify();
   }
 
   /**

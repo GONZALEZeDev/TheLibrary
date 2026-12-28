@@ -71,7 +71,7 @@ import { METADATA_MAX_CONCURRENCY } from '../core/deadlock-api/budgets';
 import { parseMatchMetadata } from '../core/deadlock-api/match-metadata.schema';
 import type { AccountId } from '../core/domain/account';
 import type { MatchId } from '../core/domain/match';
-import { AppError, errorLogContext, isAppError, toAppError } from '../core/errors/app-error';
+import { AppError, isAppError } from '../core/errors/app-error';
 import {
   ARCHIVE_FORMAT,
   createArchiveEnvelope,
@@ -86,6 +86,7 @@ import type { Compressor } from '../ports/compressor.port';
 import type { Logger } from '../ports/logger.port';
 import type { ArchiveReaderService } from './archive-reader.service';
 import type { DeadlockApiService, MetadataFetch } from './deadlock-api.service';
+import { ListenerSet } from './listener-set';
 import type {
   DetailSummary,
   DueMatch,
@@ -273,7 +274,7 @@ export class MatchDetailService {
   readonly #logger: Logger;
   readonly #now: () => number;
   readonly #random: () => number;
-  readonly #listeners = new Set<() => void>();
+  readonly #listeners: ListenerSet;
 
   /**
    * Why the last run that ended stopped, by account (`null`: it went through). An account has no
@@ -293,6 +294,11 @@ export class MatchDetailService {
     this.#reader = dependencies.reader;
     this.#projections = dependencies.projections;
     this.#logger = dependencies.logger;
+    this.#listeners = new ListenerSet(
+      dependencies.logger,
+      LOG_SCOPE,
+      'A listener of the detail queue failed',
+    );
     this.#now = dependencies.now ?? Date.now;
     this.#random = dependencies.random ?? Math.random;
   }
@@ -404,12 +410,7 @@ export class MatchDetailService {
    * @param listener - Called after each recorded match.
    * @returns A function that unsubscribes the listener.
    */
-  readonly subscribe = (listener: () => void): (() => void) => {
-    this.#listeners.add(listener);
-    return () => {
-      this.#listeners.delete(listener);
-    };
-  };
+  readonly subscribe = (listener: () => void): (() => void) => this.#listeners.subscribe(listener);
 
   /**
    * Count the details of the linked account by status, and tell why the last run of the queue
@@ -675,7 +676,7 @@ export class MatchDetailService {
         matchId,
         archivedBytes: attempt.archivedBytes,
       });
-      this.#notify();
+      this.#listeners.notify();
       return;
     }
     if (attempt.stopRun !== undefined) {
@@ -691,7 +692,7 @@ export class MatchDetailService {
     });
     if (attempt.failure === 'invalid' || attempt.lastError === NOT_FOUND_ERROR) {
       await this.#repository.markRefreshFinal(accountId, matchId);
-      this.#notify();
+      this.#listeners.notify();
     }
   }
 
@@ -720,7 +721,7 @@ export class MatchDetailService {
         matchId,
         archivedBytes: attempt.archivedBytes,
       });
-      this.#notify();
+      this.#listeners.notify();
       return;
     }
     if (attempt.stopRun !== undefined) {
@@ -758,7 +759,7 @@ export class MatchDetailService {
         lastError: state.lastError,
       },
     );
-    this.#notify();
+    this.#listeners.notify();
     if (attempt.body !== undefined) {
       // After the verdict is saved: the verdict matters more than the copy of the response. If the
       // copy fails, the run stops, but the match is not asked again.
@@ -1011,24 +1012,5 @@ export class MatchDetailService {
       stoppedBy: stop,
       ...(matchId === undefined ? {} : { matchId }),
     });
-  }
-
-  /**
-   * Tell every listener that a match was recorded. A failing listener is logged and skipped: it
-   * must neither break the run nor keep the other listeners uninformed.
-   */
-  #notify(): void {
-    for (const listener of this.#listeners) {
-      try {
-        listener();
-      } catch (error) {
-        this.#logger.log(
-          'warn',
-          LOG_SCOPE,
-          'A listener of the detail queue failed',
-          errorLogContext(toAppError(error)),
-        );
-      }
-    }
   }
 }

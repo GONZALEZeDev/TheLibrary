@@ -73,6 +73,7 @@ import {
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
 import type { DeadlockApiService } from './deadlock-api.service';
+import { ListenerSet } from './listener-set';
 import type { DetailRunReport, MatchDetailService } from './match-detail.service';
 import type { MatchesRepository } from './matches.repository';
 import type { PlayerRankService } from './player-rank.service';
@@ -230,7 +231,7 @@ export class SyncService {
    * resolves when the task has ended, whatever way: none of them ever rejects.
    */
   readonly #exclusive = new Set<Promise<void>>();
-  readonly #listeners = new Set<() => void>();
+  readonly #listeners: ListenerSet;
 
   /**
    * @param dependencies - See {@link SyncServiceDependencies}.
@@ -245,6 +246,11 @@ export class SyncService {
     this.#rank = dependencies.rank;
     this.#syncState = dependencies.syncState;
     this.#logger = dependencies.logger;
+    this.#listeners = new ListenerSet(
+      dependencies.logger,
+      'sync',
+      'A listener of the synchronisation failed',
+    );
     this.#now = dependencies.now ?? Date.now;
   }
 
@@ -280,10 +286,10 @@ export class SyncService {
     const syncRunId = crypto.randomUUID().slice(0, 8);
     const done = this.#run(trigger, syncRunId).finally(() => {
       this.#running = null;
-      this.#notify();
+      this.#listeners.notify();
     });
     this.#running = { syncRunId, done };
-    this.#notify();
+    this.#listeners.notify();
     return done;
   }
 
@@ -470,12 +476,7 @@ export class SyncService {
    * @param listener - Called at every start and end, and after a history step.
    * @returns A function that unsubscribes the listener.
    */
-  readonly subscribe = (listener: () => void): (() => void) => {
-    this.#listeners.add(listener);
-    return () => {
-      this.#listeners.delete(listener);
-    };
-  };
+  readonly subscribe = (listener: () => void): (() => void) => this.#listeners.subscribe(listener);
 
   /**
    * Everything the interface shows about the synchronisation.
@@ -656,7 +657,7 @@ export class SyncService {
       // The history step has saved its matches and its outcome: tell the listeners now, so that the
       // interface shows them at once instead of after the queue, which can take many seconds. A
       // `detail` run has no history step, so it has nothing new to show at this point.
-      this.#notify();
+      this.#listeners.notify();
       // After the notification, so that the interface does not wait for the rank request.
       await this.#refreshRank(accountId, syncRunId);
     }
@@ -678,7 +679,7 @@ export class SyncService {
     try {
       const report = await this.#projection.catchUp(accountId, syncRunId);
       if (report.projected + report.failed + report.reset + report.skipped > 0) {
-        this.#notify();
+        this.#listeners.notify();
       }
       return report.projected;
     } catch (error) {
@@ -863,25 +864,6 @@ export class SyncService {
         ...errorLogContext(toAppError(saveError)),
         syncRunId,
       });
-    }
-  }
-
-  /**
-   * Tell every listener that the running state changed. A failing listener is logged and skipped:
-   * it must neither break the synchronisation nor keep the other listeners uninformed.
-   */
-  #notify(): void {
-    for (const listener of this.#listeners) {
-      try {
-        listener();
-      } catch (error) {
-        this.#logger.log(
-          'warn',
-          'sync',
-          'A listener of the synchronisation failed',
-          errorLogContext(toAppError(error)),
-        );
-      }
     }
   }
 }

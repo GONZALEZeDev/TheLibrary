@@ -14,6 +14,7 @@ import { z } from 'zod';
 import type { AccountId } from '../domain/account';
 import { matchIdSchema, type MatchSummary } from '../domain/match';
 import { AppError } from '../errors/app-error';
+import { describeFirstIssue } from '../errors/first-issue';
 
 /** A count or a duration: an integer that cannot be negative. */
 const count = z.int().nonnegative();
@@ -131,15 +132,4 @@ function toMatchSummary(row: MatchHistoryRow, accountId: AccountId): MatchSummar
     denies: row.denies,
     rankDelta: row.ranked_delta ?? null,
   };
-}
-
-/**
- * Describe the first problem of a failed validation, e.g. `hero_id: Invalid input: expected int`.
- *
- * @param error - The validation error.
- * @returns The path and message of its first issue.
- */
-function describeFirstIssue(error: z.ZodError): string {
-  const [issue] = error.issues;
-  return issue === undefined ? 'invalid row' : `${issue.path.join('.')}: ${issue.message}`;
 }

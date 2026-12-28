@@ -20,8 +20,7 @@
  */
 import { z } from 'zod';
 import type { CurveStat } from '../analysis/metric';
-import { AppError } from '../errors/app-error';
-import { describeFirstIssue } from '../errors/first-issue';
+import { readRows } from './list-body';
 
 /** The counter of the curve a point may lack: the healing + barrier given. */
 type OptionalCurveStat = 'given_total';
@@ -67,9 +66,6 @@ const curvePointRowSchema = z.looseObject({
 
 /** One validated point of the answer. */
 type CurvePointRow = z.infer<typeof curvePointRowSchema>;
-
-/** The body of the answer: a list of anything, each point being validated on its own. */
-const curveBodySchema = z.array(z.unknown());
 
 /**
  * Map a validated point of the answer to the point the app keeps.
@@ -138,19 +134,11 @@ function givenTotalOf(row: CurvePointRow): { avg: number; std: number } | null {
  *   `<path>: <code>` of the first problem, never a value of the payload).
  */
 export function parsePerformanceCurve(body: unknown): readonly CurvePoint[] {
-  const elements = curveBodySchema.safeParse(body);
-  if (!elements.success) {
-    throw new AppError('invalid_payload', 'The performance curve is invalid', {
-      context: { issue: describeFirstIssue(elements.error) },
-    });
-  }
   const pointsByTime = new Map<number, CurvePoint>();
-  for (const element of elements.data) {
-    const row = curvePointRowSchema.safeParse(element);
-    // A point that does not fit the schema is skipped, never reported: one odd point must not hide
-    // the others, and the same goes for a repeated time (the first reading stays).
-    if (row.success && !pointsByTime.has(row.data.game_time)) {
-      pointsByTime.set(row.data.game_time, toCurvePoint(row.data));
+  for (const row of readRows(body, curvePointRowSchema, 'The performance curve is invalid')) {
+    // The first reading of a repeated time stays.
+    if (!pointsByTime.has(row.game_time)) {
+      pointsByTime.set(row.game_time, toCurvePoint(row));
     }
   }
   return [...pointsByTime.values()].toSorted((first, second) => first.timeS - second.timeS);

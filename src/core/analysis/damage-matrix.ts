@@ -88,19 +88,23 @@ function isNonDecreasing(values: readonly number[]): boolean {
 }
 
 /**
+ * The table of sources the dealers of a damage matrix refer to by index: two parallel lists, so a
+ * stat type without a name (or the reverse) is a payload problem rather than a source to guess.
+ */
+export const sourceTableSchema = z
+  .looseObject({ stat_type: z.array(z.int()), source_name: z.array(z.string()) })
+  .refine((details) => details.stat_type.length === details.source_name.length);
+
+/**
  * What the reader needs of a damage matrix besides its dealers: the time grid, and the table of
  * sources the dealers refer to by index.
  *
  * The grid never goes back (it is regular or not, and its last sample, the match end, may repeat the
- * one before it): whoever places a time on it relies on that. The two lists of the table are
- * parallel, so a stat type without a name (or the reverse) is a payload problem rather than a
- * source to guess.
+ * one before it): whoever places a time on it relies on that.
  */
 const matrixHeaderSchema = z.looseObject({
   sample_time_s: z.array(z.number().nonnegative()).refine(isNonDecreasing),
-  source_details: z
-    .looseObject({ stat_type: z.array(z.int()), source_name: z.array(z.string()) })
-    .refine((details) => details.stat_type.length === details.source_name.length),
+  source_details: sourceTableSchema,
 });
 
 /**
@@ -156,7 +160,7 @@ function zeros(sampleCount: number): number[] {
  * @param sum - The sum over the samples; it is modified.
  * @param series - The series to add, no longer than the sum.
  */
-function addRightAligned(sum: number[], series: readonly number[]): void {
+export function addRightAligned(sum: number[], series: readonly number[]): void {
   const offset = sum.length - series.length;
   for (const [position, value] of series.entries()) {
     sum[offset + position] = (sum[offset + position] ?? 0) + value;

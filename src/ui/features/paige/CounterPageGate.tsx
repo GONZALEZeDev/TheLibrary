@@ -9,12 +9,11 @@
  *
  * @packageDocumentation
  */
-import { RotateCw } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { counterRows, type CounterRow } from '../../../core/counters/counter-rows';
 import { PAIGE_THREATS } from '../../../core/counters/paige-threats';
-import { Button } from '../../components/Button';
+import { LoadFailure } from '../../components/LoadFailure';
 import { LoadingGate, useMinimumLoading } from '../../components/LoadingGate';
 import { StatusLine } from '../../components/StatusLine';
 import { useImagesLoaded } from '../../components/use-images-loaded';
@@ -103,20 +102,9 @@ export function CounterPageGate({ page, loadingText, children }: CounterPageGate
   if (itemData === undefined) {
     return (
       <>
-        <StatusLine kind="alert" text={t('counters.error')} />
-        <div className="mt-3">
-          <Button
-            look="subtle"
-            icon={RotateCw}
-            spinning={items.isFetching}
-            disabled={items.isFetching}
-            onClick={() => {
-              void items.refetch();
-            }}
-          >
-            {t('counters.retry')}
-          </Button>
-        </div>
+        <LoadFailure query={items} retryLabel={t('counters.retry')}>
+          <StatusLine kind="alert" text={t('counters.error')} />
+        </LoadFailure>
       </>
     );
   }

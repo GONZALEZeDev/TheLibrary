@@ -33,7 +33,8 @@ import type { Logger } from '../ports/logger.port';
 import { communityPeriodStartS } from './analytics-cache';
 import type { ApiCacheRepository } from './api-cache.repository';
 import { cachedCatalogue } from './cached-catalogue';
-import type { AnalyticsFetch, DeadlockApiService } from './deadlock-api.service';
+import { fetchedValue } from './deadlock-api-community';
+import type { DeadlockApiService } from './deadlock-api.service';
 import type { HeroCatalogService } from './hero-catalog.service';
 
 /** The figures of the two pages. */
@@ -70,6 +71,9 @@ export interface CountersServiceDependencies {
   readonly now?: () => number;
 }
 
+/** What the error says when a request was not sent. */
+const NOT_SENT = 'Counter statistics: a request was not sent';
+
 /** A share, from 0 to 1. */
 const shareSchema = z.number().min(0).max(1);
 
@@ -89,22 +93,6 @@ const cachedStatsSchema: z.ZodType<CounterStats[]> = z
     }),
   )
   .length(1);
-
-/**
- * The value of a community request, or the error that fails the refresh when it was not sent.
- *
- * @param answer - What the request gave.
- * @returns The value.
- * @throws AppError of kind `rate_limited` when deadlock-api asked to pause or the budget is spent.
- */
-function valueOf<T>(answer: AnalyticsFetch<T>): T {
-  if (answer.kind !== 'fetched') {
-    throw new AppError('rate_limited', 'Counter statistics: a request was not sent', {
-      context: { reason: answer.kind },
-    });
-  }
-  return answer.value;
-}
 
 /** Provides the data of the counter pages. */
 export class CountersService {
@@ -187,15 +175,15 @@ export class CountersService {
     };
     // One after the other: each one is heavy for deadlock-api, which answers a burst of them with
     // timeouts.
-    const heroMatches = valueOf(await api.fetchHeroSample(query));
+    const heroMatches = fetchedValue(await api.fetchHeroSample(query), NOT_SENT);
     if (heroMatches === 0) {
       // Nothing can be compared, and an empty answer must not be kept for a week.
       throw new AppError('invalid_payload', 'The counter statistics hold no match');
     }
-    const matchesAgainst = valueOf(await api.fetchMatchesAgainst(query));
-    const purchases = valueOf(await api.fetchItemPurchases(query));
-    const against = valueOf(await api.fetchPurchasesAgainst(query));
-    const opponentPurchases = valueOf(await api.fetchOpponentPurchases(query));
+    const matchesAgainst = fetchedValue(await api.fetchMatchesAgainst(query), NOT_SENT);
+    const purchases = fetchedValue(await api.fetchItemPurchases(query), NOT_SENT);
+    const against = fetchedValue(await api.fetchPurchasesAgainst(query), NOT_SENT);
+    const opponentPurchases = fetchedValue(await api.fetchOpponentPurchases(query), NOT_SENT);
     return {
       heroes: measuredHeroes({ heroMatches, purchases, against, matchesAgainst }),
       opponents: opponentRates(opponentPurchases, heroMatches),

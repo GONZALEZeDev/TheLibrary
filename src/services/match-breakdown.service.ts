@@ -54,13 +54,9 @@ import { placesOf, readScoreboard } from '../core/match-detail/scoreboard';
 import { finalBuildOf, readTrackedItems } from '../core/match-detail/tracked-items';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
-import {
-  analysisSubjectOf,
-  archivedAccountOf,
-  type AnalysisSubjectDependencies,
-} from './analysis-subject';
+import { analysisSubjectOf, type AnalysisSubjectDependencies } from './analysis-subject';
 import type { ArchiveReaderService } from './archive-reader.service';
-import { readCatalogues, readOrReport } from './archive-tab-reading';
+import { readArchivedPart, readCatalogues, readOrReport } from './archive-tab-reading';
 import type { GameAssetService, ItemCatalogue } from './game-asset.service';
 import type { HeroCatalogService } from './hero-catalog.service';
 import {
@@ -240,26 +236,16 @@ export class MatchBreakdownService {
    *   reading of the scoreboard is a bug and is not hidden behind a state.
    */
   async getPlayersTab(matchId: MatchId): Promise<PlayersTabView> {
-    // Only the archive is needed: no projection, so the tab is there before the analysis has run.
-    const accountId = await archivedAccountOf(this.#subjectDeps, matchId);
-    if (accountId === null) {
-      return { kind: 'not_archived' };
-    }
-
-    const archive = await this.#reader.readArchive(accountId, matchId);
-    if (archive.kind === 'unreadable') {
-      // The reader told why; the detail view of the match explains the archive.
-      return { kind: 'unreadable' };
-    }
-    const scoreboard = readOrReport(
-      this.#reports,
+    const found = await readArchivedPart(
+      { gate: this.#subjectDeps, reader: this.#reader, reports: this.#reports },
       matchId,
       'The scoreboard of a match could not be read',
-      () => readScoreboard(archive.envelope),
+      readScoreboard,
     );
-    if (scoreboard === null) {
-      return { kind: 'unreadable' };
+    if (found.kind !== 'read') {
+      return found;
     }
+    const { part: scoreboard } = found;
 
     // The catalogues are read last: a match that cannot be shown downloads nothing for them.
     const catalogues = await this.#readPlayerCatalogues(matchId);

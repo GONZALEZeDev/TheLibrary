@@ -20,10 +20,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { FALLBACK_LANGUAGE, isLanguage, type Language } from '../../../core/settings/language';
+import { DAY_MS, startOfUtcDay } from '../../../core/time/durations';
 import { useServices } from '../../app/ServicesContext';
-
-/** One day, in milliseconds. */
-const DAY_MS = 86_400_000;
 
 /**
  * How long a page read now stays fresh in memory: until the next UTC midnight, when the service
@@ -33,7 +31,7 @@ const DAY_MS = 86_400_000;
  */
 function untilNextUtcMidnight(): number {
   const now = Date.now();
-  return (Math.floor(now / DAY_MS) + 1) * DAY_MS - now;
+  return startOfUtcDay(now) + DAY_MS - now;
 }
 
 /**

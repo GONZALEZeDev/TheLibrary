@@ -19,8 +19,8 @@ import { interpretResponse, type ApiOutcome } from '../core/deadlock-api/api-res
 import {
   MAX_RESPONSE_BYTES,
   redactAccountIds,
-  REQUEST_TIMEOUT_MS,
   type ApiRequest,
+  requestTimeoutMs,
 } from '../core/deadlock-api/endpoints';
 import { AppError, errorLogContext, toAppError } from '../core/errors/app-error';
 import type { HttpClient, HttpResponse } from '../ports/http-client.port';
@@ -167,7 +167,7 @@ export class DeadlockApiTransport {
       response = await this.#http.get({
         url: request.url,
         headers: { 'User-Agent': this.#userAgent, Accept: 'application/json' },
-        timeoutMs: REQUEST_TIMEOUT_MS,
+        timeoutMs: requestTimeoutMs(request.family),
         maxBodyBytes: MAX_RESPONSE_BYTES,
       });
     } catch (error) {

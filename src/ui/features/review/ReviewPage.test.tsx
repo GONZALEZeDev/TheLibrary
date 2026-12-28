@@ -37,7 +37,7 @@ import { ApiCacheRepository } from '../../../services/api-cache.repository';
 import { MetricsRepository } from '../../../services/metrics.repository';
 import { cohortsByCoverage, type ReviewCommunityRefresh } from '../../../services/review.service';
 import type { Review, ReviewWindow } from '../../../services/review-view';
-import { HERO_STATS_PATH } from '../../../test/community-test-kit';
+import { isSizeRequest } from '../../../test/community-test-kit';
 import {
   createTestQueryClient,
   createTestServices,
@@ -830,7 +830,7 @@ describe('ReviewPage', () => {
       const handler: FixtureHandler = (request) => {
         const url = new URL(request.url);
         return failing.window !== null &&
-          url.pathname === HERO_STATS_PATH &&
+          isSizeRequest(request.url) &&
           windowKeyOf(url) === failing.window
           ? jsonResponse({}, 500)
           : api(request);

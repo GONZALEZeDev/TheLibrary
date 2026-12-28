@@ -33,7 +33,7 @@ import { ANALYTICS_RATE_LIMIT } from '../core/deadlock-api/budgets';
 import { heroesRequest, itemsRequest } from '../core/deadlock-api/endpoints';
 import { PAIGE_HERO_ID } from '../core/domain/hero';
 import { AppError } from '../core/errors/app-error';
-import { HERO_STATS_PATH } from '../test/community-test-kit';
+import { HERO_STATS_PATH, isSizeRequest, WINDOW_SIZE_PATH } from '../test/community-test-kit';
 import { createTestServices, projectArchivedMatches } from '../test/create-test-services';
 import { testAccountId, testLinkedAccount, testMatchId } from '../test/test-data';
 import { ApiCacheRepository } from './api-cache.repository';
@@ -189,7 +189,7 @@ function windowKeyOf(url: string): string {
  */
 function sizedWindows(context: TestContext): string[] {
   return communityRequests(context)
-    .filter((request) => new URL(request.url).pathname === HERO_STATS_PATH)
+    .filter((request) => isSizeRequest(request.url))
     .map((request) => windowKeyOf(request.url));
 }
 
@@ -261,7 +261,7 @@ async function setUpWithWindowAnswering(
   const failing: { window: string | null } = { window: null };
   const context = await setUp((request) =>
     failing.window !== null &&
-    new URL(request.url).pathname === HERO_STATS_PATH &&
+    isSizeRequest(request.url) &&
     windowKeyOf(request.url) === failing.window
       ? answer()
       : base(request),
@@ -665,7 +665,7 @@ describe('ReviewService.refreshCommunity', { timeout: SLOW_TEST_MS }, () => {
     const paths = communityRequests(context).map((request) => new URL(request.url).pathname);
     expect(paths).toEqual([
       ...windows.flatMap(() => [
-        HERO_STATS_PATH,
+        WINDOW_SIZE_PATH,
         '/v1/analytics/player-stats/metrics',
         '/v1/analytics/player-performance-curve',
       ]),
@@ -684,7 +684,7 @@ describe('ReviewService.refreshCommunity', { timeout: SLOW_TEST_MS }, () => {
     await expect(context.review.refreshCommunity()).resolves.toBe('fresh');
 
     const itemRequests = communityRequests(context).filter(
-      (request) => new URL(request.url).pathname === ITEM_STATS_PATH,
+      ({ url }) => new URL(url).pathname === ITEM_STATS_PATH && !isSizeRequest(url),
     );
     expect(itemRequests).toHaveLength(1);
     // The twelve resistance items of the catalogue are asked for in one request, and stored.
@@ -758,7 +758,7 @@ describe('ReviewService.refreshCommunity', { timeout: SLOW_TEST_MS }, () => {
 
     expect(
       communityRequests(context).some(
-        (request) => new URL(request.url).pathname === ITEM_STATS_PATH,
+        ({ url }) => new URL(url).pathname === ITEM_STATS_PATH && !isSizeRequest(url),
       ),
     ).toBe(false);
     await expect(context.cache.get(ITEMS_KEY)).resolves.toBeNull();

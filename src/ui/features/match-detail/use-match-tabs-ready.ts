@@ -16,7 +16,7 @@
  * Some of these reads download (a catalogue a week old, the community data of the day), at most two
  * requests a second for the catalogues (they wait for their turn, see `DeadlockApiService`). The
  * page waits for every one of them, however long they take: the player sees the match only once all
- * its data is there. Each wait has an end: every request has a timeout (`REQUEST_TIMEOUT_MS`), a
+ * its data is there. Each wait has an end: every request has a timeout (`requestTimeoutMs`), a
  * catalogue waits for its turn a bounded number of times, and a download that fails is an answer.
  *
  * @packageDocumentation

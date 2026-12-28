@@ -21,8 +21,18 @@ export const DEADLOCK_API_BASE_URL = 'https://api.deadlock-api.com';
 /** Public home of the project, advertised in the User-Agent of every request. */
 const REPOSITORY_URL = 'https://github.com/GONZALEZeDev/TheLibrary';
 
-/** Every request is abandoned after this delay, in milliseconds. */
+/**
+ * Every request is abandoned after this delay, in milliseconds, but the community statistics (see
+ * {@link requestTimeoutMs}).
+ */
 export const REQUEST_TIMEOUT_MS = 15_000;
+
+/**
+ * How long the community statistics are waited for, in milliseconds. deadlock-api computes them when
+ * they are asked for, over a month of matches: the matchups of a tier took 5 to 13 seconds on
+ * 2026-12-28. Its gateway gives up after 20 seconds with a 504, so waiting past that is of no use.
+ */
+export const ANALYTICS_TIMEOUT_MS = 25_000;
 
 /**
  * Largest response body accepted, in bytes, counted once decompressed. The largest payload the app
@@ -40,6 +50,16 @@ export const MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
  * the rank of a player (a separate, far stricter limit).
  */
 export type RequestFamily = 'history' | 'assets' | 'metadata' | 'profile' | 'analytics' | 'rank';
+
+/**
+ * How long to wait for the answer of a request.
+ *
+ * @param family - The family of the request.
+ * @returns The delay after which the request is abandoned, in milliseconds.
+ */
+export function requestTimeoutMs(family: RequestFamily): number {
+  return family === 'analytics' ? ANALYTICS_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+}
 
 /** A request to deadlock-api. */
 export interface ApiRequest {
@@ -299,6 +319,16 @@ export interface CohortQuery {
 const NO_MATCH_LASTS_S = 7_000;
 
 /**
+ * Whether a community only holds matches of some lengths.
+ *
+ * @param query - The community.
+ * @returns `false` when neither bound of its duration window excludes a match.
+ */
+export function boundsDuration(query: CohortQuery): boolean {
+  return query.minDurationS > 0 || query.maxDurationS < NO_MATCH_LASTS_S;
+}
+
+/**
  * The query parameters every community request shares once its own ones are written: the period,
  * the duration window and, when the cohort has one, the badge range. They always come in this order
  * so that two requests of the same cohort produce the same URL.
@@ -368,7 +398,9 @@ export function performanceCurveRequest(query: CohortQuery): ApiRequest {
 
 /**
  * The statistics of every hero in a duration window and a badge range: the sample the comparison
- * rests on, i.e. how many matches the community of the hero holds.
+ * rests on, i.e. how many matches the community of the hero holds. It is not asked for a community
+ * that only holds matches of some lengths ({@link boundsDuration}): deadlock-api no longer answers
+ * that one in time.
  *
  * This endpoint has no hero filter and answers one row per hero, so `hero_ids` is not sent and the
  * builder ignores `query.heroId`: the parser keeps the row of the hero it needs. The other

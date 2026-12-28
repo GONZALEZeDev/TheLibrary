@@ -19,7 +19,7 @@ import { AppError } from '../core/errors/app-error';
 import {
   communityLines,
   failingAt,
-  HERO_STATS_PATH,
+  WINDOW_SIZE_PATH,
   overriding,
   queryOf,
   requestedPaths,
@@ -44,6 +44,9 @@ const OTHER_ACCOUNT_ID = testAccountId(2000001);
 
 /** The start of the period the service asks for at `START`: 30 days before the UTC midnight, in s. */
 const SINCE_UNIX_S = Date.UTC(2026, 9, 20) / 1000 - 30 * 86_400;
+
+/** The start of the period of the curve at `START`: 14 days before the UTC midnight, in s. */
+const CURVE_SINCE_UNIX_S = Date.UTC(2026, 9, 20) / 1000 - 14 * 86_400;
 
 /** A cohort of tier 4 (Sentinel) in the window of the matches from 25 to 30 minutes. */
 const TIER_4: Cohort = { rank: { kind: 'tier', tier: 4 }, window: { minS: 1_500, maxS: 1_799 } };
@@ -120,6 +123,10 @@ function earlierFormatJson(): string {
   });
 }
 
+/** The start of the period each request asks for, in the order of the requests. */
+const periodsOf = (requests: readonly { readonly url: string }[]) =>
+  requests.map(({ url }) => Number(new URL(url).searchParams.get('min_unix_timestamp')));
+
 /** The data of a cohort that is cached, or a failure of the test. */
 function cachedData(read: CohortRead): CohortData {
   if (read.kind !== 'cached') {
@@ -137,16 +144,13 @@ describe('communityPeriodStartS', () => {
     expect(communityPeriodStartS(time)).toBe(SINCE_UNIX_S + sinceDays * 86_400);
   });
 
-  it('is the period the service asks for', async () => {
+  it('is the period the service asks for, but for the curve', async () => {
     const { service, http } = setUp();
 
     await service.refresh(ACCOUNT_ID, TIER_4);
 
-    for (const request of http.requests) {
-      expect(new URL(request.url).searchParams.get('min_unix_timestamp')).toBe(
-        String(communityPeriodStartS(START)),
-      );
-    }
+    expect(periodsOf(http.requests)).toEqual([SINCE_UNIX_S, SINCE_UNIX_S, CURVE_SINCE_UNIX_S]);
+    expect(communityPeriodStartS(START)).toBe(SINCE_UNIX_S);
   });
 });
 
@@ -163,7 +167,7 @@ describe('BenchmarkService.refresh', () => {
 
     await expect(service.read(TIER_4)).resolves.toEqual({ kind: 'missing' });
     await expect(service.refresh(ACCOUNT_ID, TIER_4)).resolves.toBe('updated');
-    expect(requestedPaths(http)).toEqual([HERO_STATS_PATH, BENCHMARK_PATH, CURVE_PATH]);
+    expect(requestedPaths(http)).toEqual([WINDOW_SIZE_PATH, BENCHMARK_PATH, CURVE_PATH]);
 
     await expect(service.refresh(ACCOUNT_ID, TIER_4)).resolves.toBe('fresh');
     expect(http.requests).toHaveLength(3);
@@ -211,9 +215,14 @@ describe('BenchmarkService.refresh', () => {
     await service.refresh(ACCOUNT_ID, TIER_4);
 
     expect(http.requests.map((request) => queryOf(request.url))).toEqual([
-      TIER_4_FILTERS,
       { hero_ids: String(PAIGE_HERO_ID), ...TIER_4_FILTERS },
-      { hero_ids: String(PAIGE_HERO_ID), resolution: '0', ...TIER_4_FILTERS },
+      { hero_ids: String(PAIGE_HERO_ID), ...TIER_4_FILTERS },
+      {
+        hero_ids: String(PAIGE_HERO_ID),
+        resolution: '0',
+        ...TIER_4_FILTERS,
+        min_unix_timestamp: String(CURVE_SINCE_UNIX_S),
+      },
     ]);
     for (const request of http.requests) {
       expect(request.url).not.toContain(String(ACCOUNT_ID));
@@ -226,9 +235,14 @@ describe('BenchmarkService.refresh', () => {
     await expect(service.refresh(ACCOUNT_ID, ALL_RANKS)).resolves.toBe('updated');
 
     expect(http.requests.map((request) => queryOf(request.url))).toEqual([
-      WINDOW_FILTERS,
       { hero_ids: String(PAIGE_HERO_ID), ...WINDOW_FILTERS },
-      { hero_ids: String(PAIGE_HERO_ID), resolution: '0', ...WINDOW_FILTERS },
+      { hero_ids: String(PAIGE_HERO_ID), ...WINDOW_FILTERS },
+      {
+        hero_ids: String(PAIGE_HERO_ID),
+        resolution: '0',
+        ...WINDOW_FILTERS,
+        min_unix_timestamp: String(CURVE_SINCE_UNIX_S),
+      },
     ]);
   });
 
@@ -236,19 +250,22 @@ describe('BenchmarkService.refresh', () => {
     { label: 'the first second of the day', time: Date.UTC(2026, 9, 20), sinceDays: 0 },
     { label: 'the last second of the day', time: Date.UTC(2026, 9, 20, 23, 59, 59), sinceDays: 0 },
     { label: 'the first second of the next day', time: Date.UTC(2026, 9, 21), sinceDays: 1 },
-  ])('asks for 30 days before the UTC midnight at $label', async ({ time, sinceDays }) => {
-    const { service, http, clock } = setUp();
-    clock.now = time;
+  ])(
+    'asks for 30 days, and 14 for the curve, before the UTC midnight at $label',
+    async ({ time, sinceDays }) => {
+      const { service, http, clock } = setUp();
+      clock.now = time;
 
-    await service.refresh(ACCOUNT_ID, TIER_4);
+      await service.refresh(ACCOUNT_ID, TIER_4);
 
-    expect(http.requests).toHaveLength(3);
-    for (const request of http.requests) {
-      expect(new URL(request.url).searchParams.get('min_unix_timestamp')).toBe(
-        String(SINCE_UNIX_S + sinceDays * 86_400),
-      );
-    }
-  });
+      const later = sinceDays * 86_400;
+      expect(periodsOf(http.requests)).toEqual([
+        SINCE_UNIX_S + later,
+        SINCE_UNIX_S + later,
+        CURVE_SINCE_UNIX_S + later,
+      ]);
+    },
+  );
 
   it('falls back to all ranks under 200 matches', async () => {
     const { service, http } = setUp({ handler: withSampleSizes({ tier: 199, all: 5_000 }) });
@@ -257,8 +274,8 @@ describe('BenchmarkService.refresh', () => {
 
     // The size of the tier, then the size of every rank, then the benchmark and the curve of the latter.
     expect(requestedPaths(http)).toEqual([
-      HERO_STATS_PATH,
-      HERO_STATS_PATH,
+      WINDOW_SIZE_PATH,
+      WINDOW_SIZE_PATH,
       BENCHMARK_PATH,
       CURVE_PATH,
     ]);
@@ -279,7 +296,7 @@ describe('BenchmarkService.refresh', () => {
 
     await service.refresh(ACCOUNT_ID, TIER_4);
 
-    expect(requestedPaths(http)).toEqual([HERO_STATS_PATH, BENCHMARK_PATH, CURVE_PATH]);
+    expect(requestedPaths(http)).toEqual([WINDOW_SIZE_PATH, BENCHMARK_PATH, CURVE_PATH]);
     expect(cachedData(await service.read(TIER_4))).toMatchObject({
       used: TIER_4,
       sampleMatches: 200,
@@ -292,7 +309,7 @@ describe('BenchmarkService.refresh', () => {
     await expect(service.refresh(ACCOUNT_ID, TIER_4)).resolves.toBe('updated');
 
     // No benchmark nor curve is requested for a cohort that cannot be used.
-    expect(requestedPaths(http)).toEqual([HERO_STATS_PATH, HERO_STATS_PATH]);
+    expect(requestedPaths(http)).toEqual([WINDOW_SIZE_PATH, WINDOW_SIZE_PATH]);
     await expect(service.read(TIER_4)).resolves.toEqual({
       kind: 'cached',
       stale: false,
@@ -315,7 +332,7 @@ describe('BenchmarkService.refresh', () => {
 
     await expect(service.refresh(ACCOUNT_ID, ALL_RANKS)).resolves.toBe('updated');
 
-    expect(requestedPaths(http)).toEqual([HERO_STATS_PATH]);
+    expect(requestedPaths(http)).toEqual([WINDOW_SIZE_PATH]);
     expect(cachedData(await service.read(ALL_RANKS))).toMatchObject({
       wanted: ALL_RANKS,
       used: null,
@@ -447,7 +464,7 @@ describe('BenchmarkService.refresh', () => {
       await expect(service.refresh(ACCOUNT_ID, TIER_4)).resolves.toBe('unavailable');
 
       // The size, then the benchmark that asked for the pause; the pause stops the other requests.
-      expect(requestedPaths(http)).toEqual([HERO_STATS_PATH, BENCHMARK_PATH]);
+      expect(requestedPaths(http)).toEqual([WINDOW_SIZE_PATH, BENCHMARK_PATH]);
       expect(communityLines(logger).map((entry) => [entry.level, entry.context])).toEqual([
         ['debug', { kind: 'paused' }],
         ['debug', { kind: 'paused' }],
@@ -485,8 +502,8 @@ describe('BenchmarkService.refresh', () => {
     it.each([
       {
         failure: 'the network drops at the size',
-        handler: failingAt(HERO_STATS_PATH),
-        context: { kind: 'network', endpoint: HERO_STATS_PATH },
+        handler: failingAt(WINDOW_SIZE_PATH),
+        context: { kind: 'network', endpoint: WINDOW_SIZE_PATH },
       },
       {
         failure: 'deadlock-api fails at the benchmark',
@@ -514,7 +531,7 @@ describe('BenchmarkService.refresh', () => {
       await service.refresh(ACCOUNT_ID, TIER_4);
       const data = cachedData(await service.read(TIER_4));
       clock.now = START + 3 * DAY;
-      answer.handler = failingAt(HERO_STATS_PATH);
+      answer.handler = failingAt(WINDOW_SIZE_PATH);
 
       await expect(service.refresh(ACCOUNT_ID, TIER_4)).resolves.toBe('unavailable');
 
@@ -601,7 +618,7 @@ describe('BenchmarkService.refresh', () => {
     });
 
     it('shares a failure too, and tries again at the next call', async () => {
-      const { service, http, answer, logger } = setUp({ handler: failingAt(HERO_STATS_PATH) });
+      const { service, http, answer, logger } = setUp({ handler: failingAt(WINDOW_SIZE_PATH) });
 
       await expect(
         Promise.all([service.refresh(ACCOUNT_ID, TIER_4), service.refresh(ACCOUNT_ID, TIER_4)]),

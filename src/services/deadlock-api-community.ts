@@ -12,6 +12,7 @@
 import type { HeroAverage, ItemRates } from '../core/analysis/purchases/purchase-reference';
 import { ANALYTICS_RATE_LIMIT, RANK_RATE_LIMIT } from '../core/deadlock-api/budgets';
 import {
+  boundsDuration,
   counterItemStatsRequest,
   heroAveragesRequest,
   heroBuildStatsRequest,
@@ -156,14 +157,25 @@ export class CommunityRequests {
    * played in, within the duration window and the badge range of the query.
    *
    * The statistics of every hero are downloaded (the endpoint has no hero filter) and the row of the
-   * hero is kept. Same rules as {@link CommunityRequests.fetchMetricBenchmark}.
+   * hero is kept. For a cohort of matches of some lengths, deadlock-api takes more than its 20
+   * seconds to compute them (504, on 2026-12-28), so the matches the most bought item was in stand
+   * for the size: it is answered in 2 seconds, and is a little low (that item is in 90 % of the
+   * matches of Paige), which is on the safe side of the one use of that size, telling whether the
+   * cohort is large enough to compare with.
+   *
+   * Same rules as {@link CommunityRequests.fetchMetricBenchmark}.
    *
    * @param query - The community: a hero, a period, a duration window and a badge range.
-   * @returns The number of matches of the hero (0 when the answer has no row for it), or why it was
-   *   not downloaded.
+   * @returns The number of matches of the hero (0 when the answer has none), or why it was not
+   *   downloaded.
    * @throws AppError, as {@link CommunityRequests.fetchMetricBenchmark}.
    */
   fetchHeroSample(query: CohortQuery): Promise<AnalyticsFetch<number>> {
+    if (boundsDuration(query)) {
+      return this.#fetchCommunityData(itemRatesRequest(query, null), (json) =>
+        Math.max(0, ...parseItemPurchases(json).map(({ matches }) => matches)),
+      );
+    }
     return this.#fetchCommunityData(heroSampleRequest(query), (json) =>
       parseHeroSample(json, query.heroId),
     );

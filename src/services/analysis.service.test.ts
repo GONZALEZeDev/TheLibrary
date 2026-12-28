@@ -96,7 +96,7 @@ const LONG_HISTORY_COUNT = 120;
 const CURRENT_TIER = Math.floor(createPlayerRankFixture().badge / 10);
 
 /** The paths of the three community requests of a cohort. */
-const HERO_STATS_PATH = '/v1/analytics/hero-stats';
+const WINDOW_SIZE_PATH = '/v1/analytics/item-stats';
 const BENCHMARK_PATH = '/v1/analytics/player-stats/metrics';
 const CURVE_PATH = '/v1/analytics/player-performance-curve';
 
@@ -1191,13 +1191,13 @@ describe('AnalysisService.refreshCommunity', () => {
 
     // The cohort of the match and the tier above it (for the support block), side by side: both
     // are sized before either downloads its data.
-    expect(communityPaths(context).slice(0, 2)).toEqual([HERO_STATS_PATH, HERO_STATS_PATH]);
+    expect(communityPaths(context).slice(0, 2)).toEqual([WINDOW_SIZE_PATH, WINDOW_SIZE_PATH]);
     expect(communityPaths(context).toSorted()).toEqual(
       [
-        HERO_STATS_PATH,
+        WINDOW_SIZE_PATH,
         BENCHMARK_PATH,
         CURVE_PATH,
-        HERO_STATS_PATH,
+        WINDOW_SIZE_PATH,
         BENCHMARK_PATH,
         CURVE_PATH,
       ].toSorted(),

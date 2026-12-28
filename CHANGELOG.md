@@ -10,6 +10,14 @@ Fixed and Removed.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-28
+
+### Fixed
+
+- The comparison of a match with the community could be missing: deadlock-api no longer answered two of its requests in time. The app now asks for lighter ones, and the curves over the match cover the last 14 days instead of 30.
+- The figures of the counter pages, and the comparison of the Purchases tab, could be missing for the same reason. The app now waits longer for them.
+- Two lines of the log files could copy the text of a validation error. They now only name the field and the kind of problem.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

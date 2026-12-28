@@ -1647,7 +1647,7 @@ describe('DeadlockApiService community requests', () => {
     },
     {
       method: 'fetchHeroSample',
-      run: (api) => api.fetchHeroSample(query),
+      run: (api) => api.fetchHeroSample(itemsQuery),
       endpoint: '/v1/analytics/hero-stats',
       invalidBody: {},
     },
@@ -1687,6 +1687,7 @@ describe('DeadlockApiService community requests', () => {
 
     await api.fetchMetricBenchmark(query);
     await api.fetchPerformanceCurve(query);
+    await api.fetchHeroSample(itemsQuery);
     await api.fetchHeroSample(query);
     await api.fetchPlayerRank(FIXTURE_ACCOUNT_ID);
 
@@ -1695,13 +1696,16 @@ describe('DeadlockApiService community requests', () => {
         `${BASE_URL}/v1/analytics/player-stats/metrics?hero_ids=67&game_mode=normal&${FILTERS}`,
         `${BASE_URL}/v1/analytics/player-performance-curve?hero_ids=67&game_mode=normal&resolution=0&${FILTERS}`,
         // The hero statistics have no hero filter: the hero is not sent.
-        `${BASE_URL}/v1/analytics/hero-stats?game_mode=normal&${FILTERS}`,
+        `${BASE_URL}/v1/analytics/hero-stats?game_mode=normal&min_unix_timestamp=1789344000&min_average_badge=41&max_average_badge=46`,
+        // The size of one duration window is read from the purchases.
+        `${BASE_URL}/v1/analytics/item-stats?hero_ids=67&game_mode=normal&${FILTERS}`,
         `${BASE_URL}/v1/players/1000001/rank`,
       ].map((url) => ({
         method: 'GET',
         url,
         headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-        timeoutMs: 15_000,
+        // The statistics are computed when they are asked for: they get longer than the rest.
+        timeoutMs: url.includes('/analytics/') ? 25_000 : 15_000,
         maxBodyBytes: 10 * 1024 * 1024,
       })),
     );
@@ -1724,8 +1728,10 @@ describe('DeadlockApiService community requests', () => {
     const { api } = setUp();
 
     // Another hero of the statistics, then a hero the answer has no row for.
-    expect(fetchedValue(await api.fetchHeroSample({ ...query, heroId: 1 }))).toBeGreaterThan(0);
-    expect(fetchedValue(await api.fetchHeroSample({ ...query, heroId: 999 }))).toBe(0);
+    expect(fetchedValue(await api.fetchHeroSample({ ...itemsQuery, heroId: 1 }))).toBeGreaterThan(
+      0,
+    );
+    expect(fetchedValue(await api.fetchHeroSample({ ...itemsQuery, heroId: 999 }))).toBe(0);
   });
 
   it('fetches the item stats of a cohort', async () => {
@@ -1739,7 +1745,7 @@ describe('DeadlockApiService community requests', () => {
         method: 'GET',
         url: ITEM_STATS_URL,
         headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-        timeoutMs: 15_000,
+        timeoutMs: 25_000,
         maxBodyBytes: 10 * 1024 * 1024,
       },
     ]);

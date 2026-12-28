@@ -58,6 +58,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { TauriHttpClient } from '../../adapters/tauri/tauri-http-client.adapter';
 import { judgeDeaths } from '../../core/analysis/avoidable-deaths';
+import { periodStartS } from '../../core/time/durations';
 import { ANY_LENGTH_WINDOW, type Cohort } from '../../core/analysis/cohort';
 import { readDamageMatrix } from '../../core/analysis/damage-matrix';
 import { damageSourceKey, projectDamageSources } from '../../core/analysis/damage-sources';
@@ -71,7 +72,7 @@ import type { ApiRequest } from '../../core/deadlock-api/endpoints';
 import {
   DEADLOCK_API_BASE_URL,
   MAX_RESPONSE_BYTES,
-  REQUEST_TIMEOUT_MS,
+  requestTimeoutMs,
   heroesRequest,
   itemStatsRequest,
   itemsRequest,
@@ -101,7 +102,7 @@ import { findTrackedPlayer, pruneForPlayer } from '../../core/match-detail/pruni
 import { readScoreboard } from '../../core/match-detail/scoreboard';
 import { finalBuildOf, readTrackedItems } from '../../core/match-detail/tracked-items';
 import { communityPeriodStartS } from '../../services/analytics-cache';
-import { cohortQuery } from '../../services/benchmark.service';
+import { cohortQuery, CURVE_PERIOD_DAYS } from '../../services/benchmark.service';
 import { compressBytes, decompressBytes } from '../../workers/zstd-codec';
 
 /** Replaced by Vite with the version of package.json (see `define` in vitest.canary.config.ts). */
@@ -211,6 +212,13 @@ const MAX_PURCHASE_MINUTE = Math.ceil(ANY_LENGTH_WINDOW.maxS / 60);
 const MIN_CURVE_POINTS = 2;
 
 /**
+ * How far back the list looks, in seconds: two days. Without a start, deadlock-api searches every
+ * match it holds, which it no longer did within the timeout on 2026-12-28; two days hold far more
+ * Paige matches than the canary needs.
+ */
+const LISTED_PERIOD_S = 2 * 86_400;
+
+/**
  * The list of the most recent normal-mode Paige matches. It is the bulk endpoint of deadlock-api:
  * its rows only describe the matches themselves (id, times, modes, badges), and it is used here
  * only to find match ids, never to archive anything.
@@ -218,7 +226,7 @@ const MIN_CURVE_POINTS = 2;
 const LIST_REQUEST: ApiRequest = {
   // No `match_mode` parameter: the endpoint defaults it to `ranked,unranked`, so private lobbies
   // (whose players all have the account id 0) are already left out on the server side.
-  url: `${DEADLOCK_API_BASE_URL}/v1/matches/metadata?hero_ids=${String(PAIGE_HERO_ID)}&game_mode=normal&limit=${String(LISTED_MATCHES)}&order_by=match_id&order_direction=desc`,
+  url: `${DEADLOCK_API_BASE_URL}/v1/matches/metadata?hero_ids=${String(PAIGE_HERO_ID)}&game_mode=normal&limit=${String(LISTED_MATCHES)}&order_by=match_id&order_direction=desc&min_unix_timestamp=${String(Math.floor(Date.now() / 1000) - LISTED_PERIOD_S)}`,
   endpoint: '/v1/matches/metadata',
   family: 'metadata',
 };
@@ -323,7 +331,7 @@ function createCountingApi(): CountingApi {
           url: request.url,
           // The headers of `DeadlockApiService`, see `#exchange` in deadlock-api.service.ts.
           headers: { 'User-Agent': userAgent(__APP_VERSION__), Accept: 'application/json' },
-          timeoutMs: REQUEST_TIMEOUT_MS,
+          timeoutMs: requestTimeoutMs(request.family),
           maxBodyBytes: MAX_RESPONSE_BYTES,
         });
       } catch (error) {
@@ -987,7 +995,9 @@ describe('deadlock-api match detail', () => {
     // --- 11. The deaths of tier 7 over the match: what the deaths of a phase are placed on ---
     const curve = await fetchCommunityAnswer(
       api,
-      performanceCurveRequest(cohortQuery(CURVE_COHORT, sinceUnixS)),
+      performanceCurveRequest(
+        cohortQuery(CURVE_COHORT, periodStartS(Date.now(), CURVE_PERIOD_DAYS)),
+      ),
       'performance curve',
       parsePerformanceCurve,
     );

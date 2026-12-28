@@ -27,8 +27,30 @@ import { DeadlockApiService } from '../services/deadlock-api.service';
 import { SyncStateRepository } from '../services/sync-state.repository';
 import { createTestDatabase } from './test-data';
 
-/** The path of the requests for the size of a cohort (the statistics of every hero). */
+/**
+ * The path of the requests for the size of a cohort of every length of match (the statistics of
+ * every hero).
+ */
 export const HERO_STATS_PATH = '/v1/analytics/hero-stats';
+
+/** The path of the requests for the size of a cohort of one duration window (the purchases). */
+export const WINDOW_SIZE_PATH = '/v1/analytics/item-stats';
+
+/**
+ * Whether a request asks for the size of a cohort.
+ *
+ * @param url - The URL of the request.
+ * @returns `true` for the statistics of every hero, and for the purchases of a duration window (the
+ *   other requests for purchases are for every length of match).
+ */
+export function isSizeRequest(url: string): boolean {
+  const { pathname, searchParams } = new URL(url);
+  return (
+    pathname === HERO_STATS_PATH ||
+    (pathname === WINDOW_SIZE_PATH &&
+      (searchParams.has('min_duration_s') || searchParams.has('max_duration_s')))
+  );
+}
 
 /** The time the fixture API of the handlers built here is made at: nothing community reads it. */
 const BASE_FIXTURE_NOW = Date.UTC(2026, 9, 20, 15, 30, 0);
@@ -154,7 +176,7 @@ export interface SampleSizes {
 }
 
 /**
- * Build a handler that answers the hero statistics with a given number of matches of Paige: one
+ * Build a handler that answers the size of a cohort with a given number of matches of Paige: one
  * number for the requests with a badge range (a tier), another for the ones without (every rank).
  * The other requests are answered like the fixture API.
  *
@@ -162,15 +184,19 @@ export interface SampleSizes {
  * @param base - Answers the other requests; a fixture API of the community by default.
  * @returns The handler.
  */
-export function withSampleSizes(sizes: SampleSizes, base?: FixtureHandler): FixtureHandler {
-  return overriding(
-    HERO_STATS_PATH,
-    (request) => {
-      const ranked = new URL(request.url).searchParams.has('min_average_badge');
-      return jsonResponse([{ hero_id: PAIGE_HERO_ID, matches: ranked ? sizes.tier : sizes.all }]);
-    },
-    base,
-  );
+export function withSampleSizes(
+  sizes: SampleSizes,
+  base: FixtureHandler = communityFixtureApi(),
+): FixtureHandler {
+  return (request) => {
+    if (!isSizeRequest(request.url)) {
+      return base(request);
+    }
+    const ranked = new URL(request.url).searchParams.has('min_average_badge');
+    // One row that reads as the hero in the statistics, and as the most bought item otherwise.
+    const matches = ranked ? sizes.tier : sizes.all;
+    return jsonResponse([{ hero_id: PAIGE_HERO_ID, item_id: 1, matches }]);
+  };
 }
 
 /**

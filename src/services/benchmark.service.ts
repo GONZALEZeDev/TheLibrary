@@ -47,6 +47,7 @@ import type { CurvePoint } from '../core/deadlock-api/performance-curve.schema';
 import type { AccountId } from '../core/domain/account';
 import { PAIGE_HERO_ID } from '../core/domain/hero';
 import { RANK_TIER_NAMES } from '../core/domain/rank';
+import { periodStartS } from '../core/time/durations';
 import type { AccountSource } from '../ports/account-source.port';
 import type { Logger } from '../ports/logger.port';
 import {
@@ -178,6 +179,14 @@ const storedDataSchema = z.object({
   benchmark: z.array(z.tuple([benchmarkKeySchema, percentileTableSchema])),
   curve: z.array(curvePointSchema),
 });
+
+/**
+ * How many days of matches the curve is made of. The rest of the community data covers 30 days, but
+ * deadlock-api takes about 20 seconds to compute the curve of a duration window over them, which is
+ * when its gateway gives up (504, on 2026-12-28); over 14 days it takes about 10. The curve only
+ * gives averages and spreads, which half of the matches give as well.
+ */
+export const CURVE_PERIOD_DAYS = 14;
 
 /** The data of a cohort once downloaded, before it is stored: everything but the time. */
 type DownloadedData = Omit<CohortData, 'fetchedAt'>;
@@ -374,7 +383,7 @@ export class BenchmarkService {
     if (cached !== null && !isStale(cached.fetchedAt, now)) {
       return 'fresh';
     }
-    const download = await this.#download(wanted, communityPeriodStartS(now));
+    const download = await this.#download(wanted, now);
     if (download.kind !== 'fetched') {
       return this.#analytics.skipped(download.kind);
     }
@@ -411,11 +420,12 @@ export class BenchmarkService {
    * next ones.
    *
    * @param wanted - The cohort the match is compared with.
-   * @param sinceUnixS - The start of the period (Unix s).
+   * @param now - The current time (Unix ms), which the periods end at.
    * @returns The data, or why a request was not sent (a pause, or the budget).
    * @throws AppError when a request fails or its answer is invalid.
    */
-  async #download(wanted: Cohort, sinceUnixS: number): Promise<AnalyticsFetch<DownloadedData>> {
+  async #download(wanted: Cohort, now: number): Promise<AnalyticsFetch<DownloadedData>> {
+    const sinceUnixS = communityPeriodStartS(now);
     const choice = await chooseCohort(this.#api, wanted, sinceUnixS);
     if (choice.kind !== 'fetched') {
       return choice;
@@ -432,7 +442,9 @@ export class BenchmarkService {
     if (benchmark.kind !== 'fetched') {
       return benchmark;
     }
-    const curve = await this.#api.fetchPerformanceCurve(query);
+    const curve = await this.#api.fetchPerformanceCurve(
+      cohortQuery(used, periodStartS(now, CURVE_PERIOD_DAYS)),
+    );
     if (curve.kind !== 'fetched') {
       return curve;
     }

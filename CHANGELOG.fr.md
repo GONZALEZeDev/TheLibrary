@@ -10,6 +10,14 @@ Ajouts, Modifications, Corrections et Suppressions.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-28
+
+### Corrections
+
+- La comparaison d'une partie avec la communauté pouvait manquer : deadlock-api ne répondait plus à temps à deux de ses requêtes. L'app en envoie maintenant de plus légères, et les courbes au fil de la partie portent sur les 14 derniers jours au lieu de 30.
+- Les chiffres des pages de counters, et la comparaison de l'onglet Achats, pouvaient manquer pour la même raison. L'app les attend maintenant plus longtemps.
+- Deux lignes des fichiers de log pouvaient recopier le texte d'une erreur de validation. Elles ne donnent plus que le champ et le type de problème.
+
 ## [0.4.0] - 2026-12-27
 
 ### Ajouts

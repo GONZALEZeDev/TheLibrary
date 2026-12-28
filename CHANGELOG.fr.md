@@ -12,6 +12,10 @@ Ajouts, Modifications, Corrections et Suppressions.
 
 ## [0.4.1] - 2026-12-28
 
+### Modifications
+
+- Le code a été simplifié : des parties écrites plusieurs fois (lecture de la base de données, vérification des réponses de deadlock-api, messages d'erreur) n'existent plus qu'une fois. Cela ne change rien à l'utilisation de l'app.
+
 ### Corrections
 
 - La comparaison d'une partie avec la communauté pouvait manquer : deadlock-api ne répondait plus à temps à deux de ses requêtes. L'app en envoie maintenant de plus légères, et les courbes au fil de la partie portent sur les 14 derniers jours au lieu de 30.

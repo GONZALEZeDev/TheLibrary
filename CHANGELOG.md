@@ -12,6 +12,10 @@ Fixed and Removed.
 
 ## [0.4.1] - 2026-12-28
 
+### Changed
+
+- The code was simplified: parts written several times (reading the database, checking the answers of deadlock-api, error messages) now exist only once. This changes nothing in how the app is used.
+
 ### Fixed
 
 - The comparison of a match with the community could be missing: deadlock-api no longer answered two of its requests in time. The app now asks for lighter ones, and the curves over the match cover the last 14 days instead of 30.
